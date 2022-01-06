@@ -3,7 +3,9 @@ import 'dart:io' as io;
 import 'dart:io';
 
 import 'package:code_text_field/code_text_field.dart';
+import 'package:dev_cleaner/row_column_spacer.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
+import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -79,6 +81,7 @@ class MyApp extends StatelessWidget {
           outlinedButtonTheme: outlinedButtonTheme,
           textButtonTheme: textButtonTheme,
           textTheme: textTheme,
+          useMaterial3: true,
         ),
         darkTheme: ThemeData(
           brightness: Brightness.dark,
@@ -100,6 +103,7 @@ class MyApp extends StatelessWidget {
           outlinedButtonTheme: outlinedButtonTheme,
           textButtonTheme: textButtonTheme,
           textTheme: textTheme,
+          useMaterial3: true,
         ),
         home: const Scaffold(body: Home4()),
       ),
@@ -119,14 +123,14 @@ class MyApp extends StatelessWidget {
 //   }
 // }
 
-int computationallyExpensiveTask(int value) {
-  var sum = 0;
-  for (var i = 0; i <= value; i++) {
-    sum += i;
-  }
-  print('finished');
-  return sum;
-}
+// int computationallyExpensiveTask(int value) {
+//   var sum = 0;
+//   for (var i = 0; i <= value; i++) {
+//     sum += i;
+//   }
+//   print('finished');
+//   return sum;
+// }
 
 // void getInside(String path) {
 //   final List<io.FileSystemEntity> files = io.Directory(path).listSync();
@@ -269,10 +273,24 @@ class _Home4State extends State<Home4> {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<DataCubit, ItemModel?>(builder: (context, state) {
+      final tailwindColor = AppColorsEnum.orange;
+
       final colorScheme = ColorScheme.fromSeed(
-        seedColor: appColorsMap[AppColorsEnum.amber]![500]!,
-        brightness: Brightness.dark,
+        seedColor: appColorsMap[tailwindColor]![500]!,
+        brightness: Theme.of(context).brightness,
+      ).copyWith(
+        background: Color.alphaBlend(
+            appColorsMap[AppColorsEnum.gray]![900]!.withOpacity(0.90),
+            appColorsMap[tailwindColor]![900]!),
       );
+      final containerColor = (colorScheme.brightness == Brightness.dark)
+          ? colorScheme.secondaryContainer.withOpacity(0.07)
+          : Color.alphaBlend(
+              Colors.black.withOpacity(0.85), colorScheme.secondaryContainer);
+
+      final plusBackgroundColor = (colorScheme.brightness == Brightness.dark)
+          ? colorScheme.onBackground.withOpacity(0.75)
+          : colorScheme.background.withOpacity(0.75);
 
       if (state == null) {
         return const SizedBox();
@@ -283,20 +301,27 @@ class _Home4State extends State<Home4> {
               child: Scaffold(
                 backgroundColor: colorScheme.background,
                 appBar: AppBar(
-                  title: Text(state.name),
+                  title: Text(
+                    state.name,
+                    style: TextStyle(
+                      color: colorScheme.onBackground,
+                    ),
+                  ),
                   backgroundColor: colorScheme.background,
                   actions: [],
                   elevation: 0,
                   bottom: PreferredSize(
                     preferredSize: const Size.fromHeight(36),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        elevation: 0,
-                        primary: colorScheme.onBackground.withOpacity(0.10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                          elevation: 0,
+                          backgroundColor:
+                              colorScheme.onBackground.withOpacity(0.07),
+                          primary: colorScheme.onBackground,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(32),
+                          ),
+                          minimumSize: Size(32, 32)),
                       onPressed: () {},
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -314,9 +339,10 @@ class _Home4State extends State<Home4> {
                                   .textTheme
                                   .bodySmall!
                                   .copyWith(
-                                      color: colorScheme.onBackground,
-                                      fontWeight: FontWeight.w400,
-                                      fontSize: 14),
+                                    color: colorScheme.onBackground,
+                                    fontWeight: FontWeight.w400,
+                                    fontSize: 14,
+                                  ),
                               overflow: TextOverflow.ellipsis,
                               maxLines: 1,
                             ),
@@ -356,148 +382,209 @@ class _Home4State extends State<Home4> {
                       }
                     }
                   },
-                  backgroundColor: colorScheme.primary,
-                  child: Icon(PhosphorIcons.playFill),
+                  backgroundColor: colorScheme.primaryContainer,
+                  child: Icon(
+                    PhosphorIcons.playFill,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
                 ),
-                body: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color:
-                              colorScheme.secondaryContainer.withOpacity(0.10),
-                          borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(16),
-                            topRight: Radius.circular(16),
-                            bottomLeft: Radius.circular(16),
-                            // bottomRight: Radius.circular(16),
+                body: Center(
+                  child: SingleChildScrollView(
+                    controller: ScrollController(),
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: containerColor,
+                            borderRadius: BorderRadius.only(
+                              topLeft: Radius.circular(16),
+                              topRight: Radius.circular(16),
+                              bottomLeft: Radius.circular(16),
+                              // bottomRight: Radius.circular(16),
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (int i = 0; i < state.actions.length; i++) ...[
-                              if (i != 0) SizedBox(height: 16),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  elevation: 0,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: spaceColumn(
+                              16,
+                              [
+                                for (int i = 0; i < state.actions.length; i++)
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      elevation: 0,
+                                      padding: EdgeInsets.zero,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      primary: colorScheme.primary,
+                                      backgroundColor:
+                                          containerColor.withOpacity(0.1),
+                                      side: BorderSide
+                                          .none, //BorderSide(width: 0, color: colorScheme.onPrimaryContainer)
+                                      // backgroundColor: colorScheme
+                                      //     .secondaryContainer
+                                      //     .withOpacity(0.14)
+                                      // backgroundColor: appColorsMap[
+                                      //     getColorNameFromActionType(
+                                      //         state.actions[i].type)]![500],
+                                    ),
+                                    onPressed: () {},
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12.0),
+                                      child: Row(
+                                        children: [
+                                          ActionIcon(
+                                              type: state.actions[i].type),
+                                          SizedBox(width: 12),
+                                          Text(
+                                            state.actions[i].value,
+                                            style: GoogleFonts.jetBrainsMono(
+                                              fontSize: 14,
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w400,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                DottedBorder(
+                                  borderType: BorderType.RRect,
+                                  color: colorScheme.secondaryContainer,
+                                  radius: Radius.circular(16),
+                                  strokeCap: StrokeCap.round,
                                   padding: EdgeInsets.zero,
-                                  // backgroundColor: colorScheme.onBackground
-                                  //     .withOpacity(0.10),
-                                  // backgroundColor: colorScheme.onBackground.withOpacity(0.20),
-                                  // primary: appColorsMap[
-                                  //     getColorNameFromActionType(
-                                  //         state.actions[i].type)]![200],
-                                  primary: appColorsMap[
-                                      getColorNameFromActionType(
-                                          state.actions[i].type)]![500],
-                                ),
-                                onPressed: () {},
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12.0),
-                                  child: Row(
-                                    children: [
-                                      ActionIcon(type: state.actions[i].type),
-                                      SizedBox(width: 16),
-                                      Text(
-                                        state.actions[i].value,
-                                        style: GoogleFonts.jetBrainsMono(
-                                          fontSize: 14,
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w400,
+                                  dashPattern: [8, 8],
+                                  child: TextButton(
+                                    style: TextButton.styleFrom(
+                                      primary: colorScheme.onBackground,
+                                      padding: EdgeInsets.zero,
+                                      elevation: 0,
+                                      backgroundColor: Colors.transparent,
+                                      // (Theme.of(context).brightness ==
+                                      //         Brightness.dark)
+                                      //     ? colorScheme.background
+                                      //     : colorScheme.onSurface,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    onPressed: () {},
+                                    child: SizedBox(
+                                      width: double.infinity,
+                                      child: Center(
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(12),
+                                          child: Container(
+                                            // padding: EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                                // color: (Theme.of(context).brightness ==
+                                                //         Brightness.dark)
+                                                //     ? colorScheme.secondaryContainer
+                                                //     : colorScheme.secondaryContainer,
+                                                // borderRadius: BorderRadius.circular(12),
+                                                ),
+                                            child: Icon(
+                                              PhosphorIcons.plus,
+                                              size: 16,
+                                              color: colorScheme
+                                                  .secondaryContainer,
+                                              // color: (Theme.of(context).brightness ==
+                                              //         Brightness.dark)
+                                              //     ? colorScheme.onSecondaryContainer
+                                              //     : colorScheme.onBackground,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                            SizedBox(height: 16),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                elevation: 0,
-                                primary:
-                                    colorScheme.onBackground.withOpacity(0.75),
-                              ),
-                              onPressed: () {},
-                              child: Container(
-                                padding: EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.onBackground
-                                      .withOpacity(0.75),
-                                  backgroundBlendMode: BlendMode.hardLight,
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Icon(
-                                  PhosphorIcons.plusBold,
-                                  size: 16,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          padding: EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: colorScheme.secondaryContainer
-                                .withOpacity(0.10),
-                            borderRadius: BorderRadius.only(
-                              bottomLeft: Radius.circular(16),
-                              bottomRight: Radius.circular(16),
+                              ],
                             ),
                           ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    elevation: 0,
-                                    primary: colorScheme.onBackground
-                                        .withOpacity(0.75),
-                                  ),
-                                  onPressed: () {},
-                                  child: Icon(
-                                    PhosphorIcons.speakerHigh,
-                                    size: 16,
+                              // The top right curve.
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: containerColor,
+                                ),
+                                foregroundDecoration: BoxDecoration(
+                                  color: colorScheme.background,
+                                  borderRadius: BorderRadius.only(
+                                    topRight: Radius.circular(16),
                                   ),
                                 ),
                               ),
-                              SizedBox(width: 8),
-                              SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    elevation: 0,
-                                    primary: colorScheme.onBackground
-                                        .withOpacity(0.75),
+                              Container(
+                                padding: EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: containerColor,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(16),
+                                    bottomRight: Radius.circular(16),
                                   ),
-                                  onPressed: () {},
-                                  child: Icon(
-                                    PhosphorIcons.notification,
-                                    size: 16,
-                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: OutlinedButton(
+                                        style: OutlinedButton.styleFrom(
+                                          padding: EdgeInsets.zero,
+                                          elevation: 0,
+                                          primary: colorScheme.onBackground
+                                              .withOpacity(0.75),
+                                        ),
+                                        onPressed: () {},
+                                        child: Icon(
+                                          PhosphorIcons.speakerSlash,
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: OutlinedButton(
+                                        style: OutlinedButton.styleFrom(
+                                          padding: EdgeInsets.zero,
+                                          elevation: 0,
+                                          primary: colorScheme.onBackground
+                                              .withOpacity(0.75),
+                                        ),
+                                        onPressed: () {},
+                                        child: Icon(
+                                          PhosphorIcons.notification,
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                      )
-                    ],
+                        )
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -510,7 +597,7 @@ class _Home4State extends State<Home4> {
                   child: Container(
                     clipBehavior: Clip.hardEdge,
                     decoration: BoxDecoration(
-                      color: colorScheme.secondaryContainer.withOpacity(0.10),
+                      color: containerColor,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: ListView.builder(
