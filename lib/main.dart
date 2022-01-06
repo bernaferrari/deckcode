@@ -4,12 +4,9 @@ import 'dart:io';
 
 import 'package:code_text_field/code_text_field.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_highlight/themes/monokai-sublime.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:highlight/languages/bash.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'data/action_type.dart';
@@ -110,17 +107,17 @@ class MyApp extends StatelessWidget {
   }
 }
 
-String detectFramework(String parentPath, List<io.FileSystemEntity> files) {
-  // Also remove the '/'
-  final List<String> fileNames =
-      files.map((e) => e.path.substring(parentPath.length + 1)).toList();
-
-  if (fileNames.contains('pubspec.yaml') && fileNames.contains('ios')) {
-    return 'flutter';
-  } else {
-    return 'other';
-  }
-}
+// String detectFramework(String parentPath, List<io.FileSystemEntity> files) {
+//   // Also remove the '/'
+//   final List<String> fileNames =
+//       files.map((e) => e.path.substring(parentPath.length + 1)).toList();
+//
+//   if (fileNames.contains('pubspec.yaml') && fileNames.contains('ios')) {
+//     return 'flutter';
+//   } else {
+//     return 'other';
+//   }
+// }
 
 int computationallyExpensiveTask(int value) {
   var sum = 0;
@@ -131,18 +128,18 @@ int computationallyExpensiveTask(int value) {
   return sum;
 }
 
-void getInside(String path) {
-  final List<io.FileSystemEntity> files = io.Directory(path).listSync();
-  for (var file in files) {
-    final stat = file.statSync();
-    if (stat.type == io.FileSystemEntityType.directory) {
-      final List<io.FileSystemEntity> innerFiles =
-          io.Directory(file.path).listSync();
-      final framework = detectFramework(file.path, innerFiles);
-      print("framework: $framework");
-    }
-  }
-}
+// void getInside(String path) {
+//   final List<io.FileSystemEntity> files = io.Directory(path).listSync();
+//   for (var file in files) {
+//     final stat = file.statSync();
+//     if (stat.type == io.FileSystemEntityType.directory) {
+//       final List<io.FileSystemEntity> innerFiles =
+//           io.Directory(file.path).listSync();
+//       final framework = detectFramework(file.path, innerFiles);
+//       print("framework: $framework");
+//     }
+//   }
+// }
 
 class CodeEditor extends StatefulWidget {
   final CodeController? codeController;
@@ -273,8 +270,9 @@ class _Home4State extends State<Home4> {
   Widget build(BuildContext context) {
     return BlocBuilder<DataCubit, ItemModel?>(builder: (context, state) {
       final colorScheme = ColorScheme.fromSeed(
-          seedColor: appColorsMap[AppColorsEnum.red]![500]!,
-          brightness: Brightness.dark);
+        seedColor: appColorsMap[AppColorsEnum.amber]![500]!,
+        brightness: Brightness.dark,
+      );
 
       if (state == null) {
         return const SizedBox();
@@ -287,114 +285,249 @@ class _Home4State extends State<Home4> {
                 appBar: AppBar(
                   title: Text(state.name),
                   backgroundColor: colorScheme.background,
-                  actions: [
-                    IconButton(
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      onPressed: () async {
-                        for (int i = 0; i < state.actions.length; i++) {
-                          final action = state.actions[i];
-                          if (action.type == ActionType.sh) {
-                            final command = 'pastel random';
-
-                            var process = await Process.start(
-                              'sh',
-                              ['-c', command],
-                              runInShell: true,
-                            );
-
-                            output.add('~\n➜ $command');
-
-                            io.stderr.addStream(process.stderr);
-                            await process.stdout
-                                .transform(utf8.decoder)
-                                .forEach((event) {
-                              print(event);
-                              setState(() {
-                                output.add(event);
-                              });
-                            });
-                          }
-                        }
-                      },
-                    ),
-                  ],
-                ),
-                floatingActionButton: FloatingActionButton.extended(
-                  onPressed: () {},
-                  backgroundColor: colorScheme.primary,
-                  icon: Icon(Icons.add_rounded),
-                  label: Text("Add action"),
-                ),
-                body: ListView(
-                  controller: ScrollController(),
-                  padding: EdgeInsets.all(48),
-                  children: [
-                    for (int i = 0; i < state.actions.length; i++)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                  actions: [],
+                  elevation: 0,
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(36),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        elevation: 0,
+                        primary: colorScheme.onBackground.withOpacity(0.10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      onPressed: () {},
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (i != 0)
-                            Center(
-                              child: Container(
-                                width: 2,
-                                height: 12,
-                                decoration: BoxDecoration(
-                                  color: appColorsMap[AppColorsEnum.gray]![500],
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            ),
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              backgroundColor: appColorsMap[
-                                      getColorNameFromActionType(
-                                          state.actions[i].type)]![700]!
-                                  .withOpacity(0.75),
-                              primary: appColorsMap[getColorNameFromActionType(
-                                  state.actions[i].type)]![200],
-                            ),
-                            onPressed: () {},
-                            child: Padding(
-                              padding: const EdgeInsets.all(12.0),
-                              child: Row(
-                                children: [
-                                  ActionIcon(type: state.actions[i].type),
-                                  SizedBox(width: 16),
-                                  Text(
-                                    state.actions[i].value,
-                                    style: GoogleFonts.jetBrainsMono(
-                                      fontSize: 14,
-                                      color: Colors.white,
+                          Icon(
+                            PhosphorIcons.folderBold,
+                            color: colorScheme.onBackground,
+                            size: 16,
+                          ),
+                          SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'codelessly/firebase',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall!
+                                  .copyWith(
+                                      color: colorScheme.onBackground,
                                       fontWeight: FontWeight.w400,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                      fontSize: 14),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                  ),
+                ),
+                floatingActionButton: FloatingActionButton(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  onPressed: () async {
+                    for (int i = 0; i < state.actions.length; i++) {
+                      final action = state.actions[i];
+                      if (action.type == ActionType.sh) {
+                        final command = 'pastel random';
+
+                        var process = await Process.start(
+                          'sh',
+                          ['-c', command],
+                          runInShell: true,
+                        );
+
+                        output.add('~\n➜ $command');
+
+                        io.stderr.addStream(process.stderr);
+                        await process.stdout
+                            .transform(utf8.decoder)
+                            .forEach((event) {
+                          print(event);
+                          setState(() {
+                            output.add(event);
+                          });
+                        });
+                      }
+                    }
+                  },
+                  backgroundColor: colorScheme.primary,
+                  child: Icon(PhosphorIcons.playFill),
+                ),
+                body: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color:
+                              colorScheme.secondaryContainer.withOpacity(0.10),
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(16),
+                            topRight: Radius.circular(16),
+                            bottomLeft: Radius.circular(16),
+                            // bottomRight: Radius.circular(16),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int i = 0; i < state.actions.length; i++) ...[
+                              if (i != 0) SizedBox(height: 16),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  elevation: 0,
+                                  padding: EdgeInsets.zero,
+                                  // backgroundColor: colorScheme.onBackground
+                                  //     .withOpacity(0.10),
+                                  // backgroundColor: colorScheme.onBackground.withOpacity(0.20),
+                                  // primary: appColorsMap[
+                                  //     getColorNameFromActionType(
+                                  //         state.actions[i].type)]![200],
+                                  primary: appColorsMap[
+                                      getColorNameFromActionType(
+                                          state.actions[i].type)]![500],
+                                ),
+                                onPressed: () {},
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12.0),
+                                  child: Row(
+                                    children: [
+                                      ActionIcon(type: state.actions[i].type),
+                                      SizedBox(width: 16),
+                                      Text(
+                                        state.actions[i].value,
+                                        style: GoogleFonts.jetBrainsMono(
+                                          fontSize: 14,
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            SizedBox(height: 16),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                elevation: 0,
+                                primary:
+                                    colorScheme.onBackground.withOpacity(0.75),
+                              ),
+                              onPressed: () {},
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.onBackground
+                                      .withOpacity(0.75),
+                                  backgroundBlendMode: BlendMode.hardLight,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Icon(
+                                  PhosphorIcons.plusBold,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          padding: EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: colorScheme.secondaryContainer
+                                .withOpacity(0.10),
+                            borderRadius: BorderRadius.only(
+                              bottomLeft: Radius.circular(16),
+                              bottomRight: Radius.circular(16),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    elevation: 0,
+                                    primary: colorScheme.onBackground
+                                        .withOpacity(0.75),
+                                  ),
+                                  onPressed: () {},
+                                  child: Icon(
+                                    PhosphorIcons.speakerHigh,
+                                    size: 16,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    elevation: 0,
+                                    primary: colorScheme.onBackground
+                                        .withOpacity(0.75),
+                                  ),
+                                  onPressed: () {},
+                                  child: Icon(
+                                    PhosphorIcons.notification,
+                                    size: 16,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       )
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
             Expanded(
               child: Scaffold(
-                backgroundColor: colorScheme.shadow,
-                body: ListView.builder(
+                backgroundColor: colorScheme.background,
+                body: Padding(
                   padding: const EdgeInsets.all(16.0),
-                  itemCount: output.length,
-                  itemBuilder: (context, index) {
-                    return Text(
-                      output[index],
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 13,
-                        color: Color(0xffc7c7c7),
-                        fontWeight: FontWeight.w300,
-                      ),
-                    );
-                  },
+                  child: Container(
+                    clipBehavior: Clip.hardEdge,
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer.withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16.0),
+                      itemCount: output.length,
+                      itemBuilder: (context, index) {
+                        return Text(
+                          output[index],
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 13,
+                            color: Color(0xffc7c7c7),
+                            fontWeight: FontWeight.w300,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
             )
@@ -405,174 +538,174 @@ class _Home4State extends State<Home4> {
   }
 }
 
-class Home3 extends StatefulWidget {
-  const Home3({Key? key}) : super(key: key);
+// class Home3 extends StatefulWidget {
+//   const Home3({Key? key}) : super(key: key);
+//
+//   @override
+//   _Home3State createState() => _Home3State();
+// }
 
-  @override
-  _Home3State createState() => _Home3State();
-}
+// class _Home3State extends State<Home3> {
+//   late final CodeController? _codeController = CodeController(
+//     language: bash,
+//     theme: monokaiSublimeTheme,
+//   );
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Row(
+//       children: [
+//         Expanded(
+//           child: CodeEditor(codeController: _codeController),
+//         ),
+//         Expanded(
+//           child: Column(
+//             children: [
+//               ElevatedButton(
+//                 onPressed: () async {
+//                   print("data is ${_codeController!.rawText}");
+//                   var process = await Process.run(
+//                     'sh',
+//                     ['-c', _codeController!.rawText],
+//                   );
+//                   print(process.stdout);
+//                   print(process.stderr);
+//                 },
+//                 child: Icon(Icons.play_arrow),
+//               ),
+//               Text('output'),
+//             ],
+//           ),
+//         )
+//       ],
+//     );
+//   }
+// }
 
-class _Home3State extends State<Home3> {
-  late final CodeController? _codeController = CodeController(
-    language: bash,
-    theme: monokaiSublimeTheme,
-  );
+// class Home2 extends StatelessWidget {
+//   const Home2({Key? key}) : super(key: key);
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return GridView.builder(
+//         padding: const EdgeInsets.all(20),
+//         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+//           maxCrossAxisExtent: 200,
+//           childAspectRatio: 5 / 3,
+//           crossAxisSpacing: 20,
+//           mainAxisSpacing: 20,
+//         ),
+//         itemCount: 8,
+//         itemBuilder: (BuildContext ctx, index) {
+//           return ElevatedButton(
+//             style: ElevatedButton.styleFrom(
+//               primary: appColorsMap[AppColorsEnum.yellow]![600],
+//               padding: EdgeInsets.zero,
+//               shape: RoundedRectangleBorder(
+//                 borderRadius: BorderRadius.circular(10),
+//               ),
+//             ),
+//             child: Container(
+//                 height: double.infinity,
+//                 width: double.infinity,
+//                 decoration: BoxDecoration(
+//                   borderRadius: BorderRadius.circular(10),
+//                   gradient: const LinearGradient(
+//                     colors: [
+//                       Color(0x0AFFFFFF),
+//                       Color(0x00000000),
+//                     ],
+//                     begin: Alignment.topCenter,
+//                     end: Alignment.bottomCenter,
+//                   ),
+//                 ),
+//                 child: Padding(
+//                   padding: const EdgeInsets.all(16.0),
+//                   child: Column(
+//                     mainAxisAlignment: MainAxisAlignment.start,
+//                     crossAxisAlignment: CrossAxisAlignment.start,
+//                     children: [
+//                       Icon(
+//                         Icons.map,
+//                         color: Colors.white,
+//                         size: 24,
+//                       ),
+//                       Spacer(),
+//                       Text(
+//                         'Firebase',
+//                         style: TextStyle(
+//                           color: Colors.white,
+//                           fontSize: 16,
+//                         ),
+//                       ),
+//                     ],
+//                   ),
+//                 )),
+//             onPressed: () {},
+//           );
+//         });
+//   }
+// }
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: CodeEditor(codeController: _codeController),
-        ),
-        Expanded(
-          child: Column(
-            children: [
-              ElevatedButton(
-                onPressed: () async {
-                  print("data is ${_codeController!.rawText}");
-                  var process = await Process.run(
-                    'sh',
-                    ['-c', _codeController!.rawText],
-                  );
-                  print(process.stdout);
-                  print(process.stderr);
-                },
-                child: Icon(Icons.play_arrow),
-              ),
-              Text('output'),
-            ],
-          ),
-        )
-      ],
-    );
-  }
-}
-
-class Home2 extends StatelessWidget {
-  const Home2({Key? key}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-        padding: const EdgeInsets.all(20),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 200,
-          childAspectRatio: 5 / 3,
-          crossAxisSpacing: 20,
-          mainAxisSpacing: 20,
-        ),
-        itemCount: 8,
-        itemBuilder: (BuildContext ctx, index) {
-          return ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              primary: appColorsMap[AppColorsEnum.yellow]![600],
-              padding: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: Container(
-                height: double.infinity,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0x0AFFFFFF),
-                      Color(0x00000000),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.map,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                      Spacer(),
-                      Text(
-                        'Firebase',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                )),
-            onPressed: () {},
-          );
-        });
-  }
-}
-
-class HomePage extends StatefulWidget {
-  const HomePage({Key? key}) : super(key: key);
-
-  @override
-  _HomePageState createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  String? selected;
-  List<io.FileSystemEntity>? files;
-
-  @override
-  Widget build(BuildContext context) {
-    if (files != null) {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text("$selected"),
-          const SizedBox(height: 16),
-          for (final file in files!)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(),
-                  onPressed: () {},
-                  child: Column(
-                    children: [
-                      Text(file.path.substring(selected!.length + 1)),
-                      const Text('Kotlin | 22MB'),
-                    ],
-                  ),
-                ),
-              ),
-            )
-        ],
-      );
-    }
-
-    return Center(
-      child: ElevatedButton(
-        onPressed: () async {
-          final String? path = await getDirectoryPath();
-          // final sum = await compute(computationallyExpensiveTask, 1000000000);
-
-          if (path != null) {
-            getInside(path);
-            setState(() {
-              selected = path;
-              files = io.Directory(path).listSync();
-            });
-          }
-        },
-        child: const Text("Button"),
-      ),
-    );
-  }
-}
+// class HomePage extends StatefulWidget {
+//   const HomePage({Key? key}) : super(key: key);
+//
+//   @override
+//   _HomePageState createState() => _HomePageState();
+// }
+//
+// class _HomePageState extends State<HomePage> {
+//   String? selected;
+//   List<io.FileSystemEntity>? files;
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     if (files != null) {
+//       return Column(
+//         mainAxisAlignment: MainAxisAlignment.center,
+//         crossAxisAlignment: CrossAxisAlignment.center,
+//         mainAxisSize: MainAxisSize.min,
+//         children: [
+//           Text("$selected"),
+//           const SizedBox(height: 16),
+//           for (final file in files!)
+//             Padding(
+//               padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4),
+//               child: SizedBox(
+//                 width: double.infinity,
+//                 height: 56,
+//                 child: OutlinedButton(
+//                   style: OutlinedButton.styleFrom(),
+//                   onPressed: () {},
+//                   child: Column(
+//                     children: [
+//                       Text(file.path.substring(selected!.length + 1)),
+//                       const Text('Kotlin | 22MB'),
+//                     ],
+//                   ),
+//                 ),
+//               ),
+//             )
+//         ],
+//       );
+//     }
+//
+//     return Center(
+//       child: ElevatedButton(
+//         onPressed: () async {
+//           final String? path = await getDirectoryPath();
+//           // final sum = await compute(computationallyExpensiveTask, 1000000000);
+//
+//           if (path != null) {
+//             getInside(path);
+//             setState(() {
+//               selected = path;
+//               files = io.Directory(path).listSync();
+//             });
+//           }
+//         },
+//         child: const Text("Button"),
+//       ),
+//     );
+//   }
+// }
