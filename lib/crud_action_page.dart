@@ -1,18 +1,21 @@
+import 'package:dev_cleaner/app/cubit/data_cubit.dart';
+import 'package:dev_cleaner/data/action_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'app/app.dart';
 import 'data/action_type.dart';
+import 'details/widgets/action_icon.dart';
 import 'dialog_screen_base.dart';
 import 'main.dart';
 
-
-
 class CRUDActionPage extends StatefulWidget {
-  final int? previousWallet;
-  final int userId;
+  final ActionModel? model;
+  final int? index;
 
   const CRUDActionPage({
-    this.userId = 0,
-    this.previousWallet,
+    this.model,
+    this.index,
     Key? key,
   }) : super(key: key);
 
@@ -23,18 +26,21 @@ class CRUDActionPage extends StatefulWidget {
 class _CRUDActionPageState extends State<CRUDActionPage> {
   final _formKey = GlobalKey<FormState>();
 
-  late final TextEditingController nameEditingController =
-      TextEditingController(); //text: widget.previousWallet?.name);
+  late final TextEditingController valueEditingController =
+      TextEditingController(text: widget.model?.value ?? '');
 
   late final TextEditingController targetEditingController =
       TextEditingController();
 
-  late ActionType dropdownValue = ActionType.sh;
+  late ActionType dropdownValue = widget.model?.type ?? ActionType.sh;
+
+  late final focus = FocusNode();
 
   @override
   void dispose() {
-    nameEditingController.dispose();
+    valueEditingController.dispose();
     targetEditingController.dispose();
+    focus.dispose();
     super.dispose();
   }
 
@@ -47,216 +53,171 @@ class _CRUDActionPageState extends State<CRUDActionPage> {
     final backgroundDialogColor = getBackgroundDialogColor(context, colorName);
     final surfaceDialogColor = getSurfaceDialogColor(context, colorName);
 
-    return Form(
-      key: _formKey,
-      child: DialogScreenBase(
-        appBarTitle: widget.previousWallet == null ? 'Add' : 'Edit',
-        backgroundDialogColor: backgroundDialogColor,
-        colorName: colorName,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: primaryColorWeaker.withOpacity(0.40),
-                  width: 1,
-                ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: DropdownButton<ActionType>(
-                value: dropdownValue,
-                icon: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: Icon(
-                    Icons.keyboard_arrow_down,
-                    color: primaryColorWeaker,
+    final maxWidth = MediaQuery.of(context).size.width / 2;
+    final maxHeight = MediaQuery.of(context).size.height - 32;
+
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Form(
+        key: _formKey,
+        child: SizedBox(
+          width: maxWidth,
+          child: Dialog(
+            clipBehavior: Clip.hardEdge,
+            backgroundColor: surfaceDialogColor,
+
+            // appBarTitle: widget.model == null ? 'Add' : 'Edit',
+            // colorName: colorName,
+            // width: maxWidth,
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.model == null ? 'Add' : 'Edit',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: primaryColor,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                iconSize: 16,
-                elevation: 8,
-                isExpanded: true,
-                borderRadius: BorderRadius.circular(10),
-                dropdownColor: surfaceDialogColor,
-                style: const TextStyle(color: Colors.white),
-                underline: const SizedBox(),
-                onChanged: (ActionType? newValue) {
-                  setState(() {
-                    dropdownValue = newValue!;
-                  });
-                },
-                items: ActionType.values
-                    .map<DropdownMenuItem<ActionType>>((ActionType value) {
-                  return DropdownMenuItem<ActionType>(
-                    value: value,
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 8),
-                        ActionIcon(type: value),
-                        SizedBox(width: 8),
-                        Text(value.name),
-                      ],
+                  SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      clipBehavior: Clip.hardEdge,
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: primaryColorWeaker.withOpacity(0.40),
+                          width: 1,
+                        ),
+                        borderRadius:
+                            BorderRadius.circular(defaultBorderRadius),
+                      ),
+                      child: DropdownButton<ActionType>(
+                        value: dropdownValue,
+                        icon: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                          child: Icon(
+                            Icons.keyboard_arrow_down,
+                            color: primaryColorWeaker,
+                          ),
+                        ),
+                        iconSize: 16,
+                        elevation: 0,
+                        isExpanded: true,
+                        borderRadius:
+                            BorderRadius.circular(defaultBorderRadius),
+                        dropdownColor: surfaceDialogColor,
+                        style: const TextStyle(color: Colors.white),
+                        underline: const SizedBox(),
+                        onChanged: (ActionType? newValue) {
+                          setState(() {
+                            dropdownValue = newValue!;
+                            FocusScope.of(context).requestFocus(focus);
+                          });
+                        },
+                        autofocus: false,
+                        items: ActionType.values
+                            .map<DropdownMenuItem<ActionType>>(
+                                (ActionType value) {
+                          return DropdownMenuItem<ActionType>(
+                            value: value,
+                            child: Row(
+                              children: [
+                                const SizedBox(width: 8),
+                                ActionIcon(type: value),
+                                SizedBox(width: 8),
+                                Text(value.name),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
                     ),
-                  );
-                }).toList(),
+                  ),
+                  SizedBox(height: 16),
+                  TextFormField(
+                    controller: valueEditingController,
+                    onFieldSubmitted: onSubmit,
+                    autofocus: true,
+                    focusNode: focus,
+                    textCapitalization: TextCapitalization.sentences,
+                    validator: (value) {
+                      // if (value == null || value.isEmpty) {
+                      //   return AppLocalizations.of(context).mainDialogValidator;
+                      // }
+                      return null;
+                    },
+                    decoration: InputDecoration(
+                      filled: true,
+                      labelText: 'Value',
+                      // labelText: AppLocalizations.of(context).dialogAssetName,
+                      labelStyle: TextStyle(color: primaryColor),
+                      // border is used when there is an error
+                      // border: getInputDecorationBorder(primaryColor),
+                      // focusedBorder is used when focused
+                      // focusedBorder: getInputDecorationBorder(primaryColor),
+                      // enabledBorder is the default, first shown, border.
+                      // enabledBorder: getInputDecorationBorder(primaryColor),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      primary: primaryColor,
+                      onPrimary: backgroundDialogColor,
+                    ),
+                    label: Text('Save'),
+                    icon: const Icon(Icons.check_rounded),
+                    onPressed: onSubmit,
+                  ),
+                  if (widget.model != null) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(primary: primaryColor),
+                      label: Text('Delete'),
+                      icon: const Icon(Icons.delete_outline_outlined),
+                      onPressed: onDelete,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(primary: primaryColor),
+                    label: Text('Cancel'),
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ),
             ),
           ),
-          SizedBox(height: 16),
-          TextFormField(
-            controller: nameEditingController,
-            onFieldSubmitted: onSubmit,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            validator: (value) {
-              // if (value == null || value.isEmpty) {
-              //   return AppLocalizations.of(context).mainDialogValidator;
-              // }
-              return null;
-            },
-            decoration: InputDecoration(
-              filled: true,
-              labelText: 'Value',
-              // labelText: AppLocalizations.of(context).dialogAssetName,
-              labelStyle: TextStyle(color: primaryColor),
-              // border is used when there is an error
-              border: getInputDecorationBorder(primaryColor),
-              // focusedBorder is used when focused
-              focusedBorder: getInputDecorationBorder(primaryColor),
-              // enabledBorder is the default, first shown, border.
-              enabledBorder: getInputDecorationBorder(primaryColor),
-            ),
-          ),
-          const SizedBox(height: 16),
-          // Container(
-          //   decoration: BoxDecoration(
-          //     color: primaryColorWeaker.withOpacity(0.10),
-          //     borderRadius: BorderRadius.circular(16.0),
-          //   ),
-          //   padding: const EdgeInsets.all(20),
-          //   child: Row(
-          //     children: [
-          //       Expanded(
-          //         child: Column(
-          //           mainAxisAlignment: MainAxisAlignment.start,
-          //           crossAxisAlignment: CrossAxisAlignment.start,
-          //           mainAxisSize: MainAxisSize.min,
-          //           children: [
-          //             Text(
-          //               'optional',
-          //               style: Theme.of(context)
-          //                   .textTheme
-          //                   .overline!
-          //                   .copyWith(color: primaryColor),
-          //             ),
-          //             const SizedBox(height: 8),
-          //             Text(
-          //               'how much',
-          //               style: Theme.of(context).textTheme.caption,
-          //             ),
-          //           ],
-          //         ),
-          //       ),
-          //       const SizedBox(width: 24),
-          //       Expanded(
-          //         child: Column(
-          //           mainAxisAlignment: MainAxisAlignment.start,
-          //           crossAxisAlignment: CrossAxisAlignment.start,
-          //           mainAxisSize: MainAxisSize.min,
-          //           children: [
-          //             TextFormField(
-          //               controller: targetEditingController,
-          //               onFieldSubmitted: onSubmit,
-          //               validator: (value) {
-          //                 // No validator for target.
-          //                 return null;
-          //               },
-          //               textAlign: TextAlign.right,
-          //               keyboardType: TextInputType.number,
-          //               inputFormatters: <TextInputFormatter>[
-          //                 FilteringTextInputFormatter.allow(
-          //                     RegExp(r'^-?[0-9]*')),
-          //               ],
-          //               decoration: InputDecoration(
-          //                 labelText: 'target',
-          //                 filled: true,
-          //                 suffixText: ".00 %",
-          //                 labelStyle: TextStyle(color: primaryColorWeaker),
-          //                 // border is used when there is an error
-          //                 border: getInputDecorationBorder(primaryColorWeaker),
-          //                 // focusedBorder is used when focused
-          //                 focusedBorder:
-          //                     getInputDecorationBorder(primaryColorWeaker),
-          //                 // enabledBorder is the default, first shown, border.
-          //                 enabledBorder:
-          //                     getInputDecorationBorder(primaryColorWeaker),
-          //               ),
-          //             ),
-          //           ],
-          //         ),
-          //       ),
-          //     ],
-          //   ),
-          // ),
-          // const SizedBox(height: 16),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              primary: primaryColor,
-              onPrimary: backgroundDialogColor,
-            ),
-            label: Text('Save'),
-            icon: const Icon(Icons.check_rounded),
-            onPressed: onSubmit,
-          ),
-          if (widget.previousWallet != null) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(primary: primaryColor),
-              label: Text('Delete'),
-              icon: const Icon(Icons.delete_outline_outlined),
-              onPressed: onDelete,
-            ),
-          ],
-          const SizedBox(height: 8),
-          TextButton.icon(
-            style: TextButton.styleFrom(primary: primaryColor),
-            label: Text('Cancel'),
-            icon: const Icon(Icons.close_rounded),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  void onSubmit([String? value]) {
+  void onSubmit([String? _]) {
     if (_formKey.currentState!.validate()) {
-      // context.read<DataCubit>().db;
-      //
-      // if (widget.previousWallet == null) {
-      //   BlocProvider.of<DataCubit>(context).db.createGroup(
-      //         id: widget.userId,
-      //         name: nameEditingController.text,
-      //         colorName: colorName,
-      //         targetPercent:
-      //             double.tryParse(targetEditingController.text) ?? -1,
-      //       );
-      // } else {
-      //   context.read<DataCubit>().db.editWallet(
-      //         widget.previousWallet!.copyWith(
-      //           name: nameEditingController.text,
-      //           colorName: colorName,
-      //           targetPercent:
-      //               double.tryParse(targetEditingController.text) ?? -1,
-      //         ),
-      //       );
-      // }
+      context
+          .read<DataCubit>()
+          .addAction(dropdownValue, valueEditingController.text);
 
       Navigator.of(context).pop();
     }
   }
 
   void onDelete() {
+    context.read<DataCubit>().removeAction(widget.index!);
     // context.read<DataCubit>().db.deleteWallet(widget.previousWallet!.id);
     Navigator.of(context).pop();
   }

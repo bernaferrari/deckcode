@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:dev_cleaner/tailwind_colors.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'color_picker.dart';
 import 'dialog_screen_base.dart';

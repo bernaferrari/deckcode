@@ -70,12 +70,14 @@ class DialogScreenBase extends StatelessWidget {
   final String appBarTitle;
   final List<Widget>? appBarActions;
   final Color? backgroundDialogColor;
+  final double width;
 
   const DialogScreenBase({
     Key? key,
     required this.children,
     required this.colorName,
     required this.appBarTitle,
+    this.width = 400,
     this.backgroundDialogColor,
     this.appBarActions,
   }) : super(key: key);
@@ -99,7 +101,7 @@ class DialogScreenBase extends StatelessWidget {
             },
             child: Center(
               child: SizedBox(
-                width: 400,
+                width: width,
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
@@ -118,7 +120,6 @@ class DialogScreenBase extends StatelessWidget {
                       AppBar(
                         foregroundColor:
                             Theme.of(context).colorScheme.onSurface,
-                        backwardsCompatibility: false,
                         title: Text(appBarTitle),
                         elevation: 0,
                         backgroundColor:

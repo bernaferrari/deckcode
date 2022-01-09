@@ -49,7 +49,7 @@ Map<String, CustomDirectory> getDirectoriesData(
         final List<DateTime> lastModified = statList
             .map((e) => e.modified)
             .toList()
-              ..sort((a, b) => a.compareTo(b));
+          ..sort((a, b) => a.compareTo(b));
 
         directories[file.path] = CustomDirectory(
           path: file.path,

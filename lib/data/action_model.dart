@@ -16,6 +16,18 @@ class ActionModel {
     required this.value,
   });
 
+  ActionModel copyWith({
+    ActionType? type,
+    String? value,
+  }) =>
+      ActionModel(
+        type: type ?? this.type,
+        value: value ?? this.value,
+      );
+
+  @override
+  String toString() => 'ActionModel(type: $type, value: $value)';
+
   factory ActionModel.fromJson(Map<String, dynamic> json) =>
       _$ActionModelFromJson(json);
 

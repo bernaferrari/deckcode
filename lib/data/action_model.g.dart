@@ -20,9 +20,7 @@ Map<String, dynamic> _$ActionModelToJson(ActionModel instance) =>
 const _$ActionTypeEnumMap = {
   ActionType.sh: 'sh',
   ActionType.delay: 'delay',
-  ActionType.sound: 'sound',
-  ActionType.clipboard: 'clipboard',
-  ActionType.notification: 'notification',
   ActionType.rm: 'rm',
+  ActionType.cd: 'cd',
   ActionType.rename: 'rename',
 };

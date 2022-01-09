@@ -8,7 +8,7 @@ part of 'item_model.dart';
 
 ItemModel _$ItemModelFromJson(Map<String, dynamic> json) => ItemModel(
       name: json['name'] as String,
-      colorName: $enumDecode(_$AppColorsEnumEnumMap, json['colorName']),
+      color: $enumDecode(_$AppColorsEnumEnumMap, json['color']),
       actions: (json['actions'] as List<dynamic>)
           .map((e) => ActionModel.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -18,7 +18,7 @@ ItemModel _$ItemModelFromJson(Map<String, dynamic> json) => ItemModel(
 Map<String, dynamic> _$ItemModelToJson(ItemModel instance) {
   final val = <String, dynamic>{
     'name': instance.name,
-    'colorName': _$AppColorsEnumEnumMap[instance.colorName],
+    'color': _$AppColorsEnumEnumMap[instance.color],
     'actions': instance.actions.map((e) => e.toJson()).toList(),
   };
 

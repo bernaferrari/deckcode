@@ -8,16 +8,33 @@ part 'item_model.g.dart';
 @JsonSerializable()
 class ItemModel {
   final String name;
-  final AppColorsEnum colorName;
+  final AppColorsEnum color;
   final List<ActionModel> actions;
   final String? description;
 
   const ItemModel({
     required this.name,
-    required this.colorName,
+    required this.color,
     required this.actions,
     this.description,
   });
+
+  ItemModel copyWith({
+    String? name,
+    AppColorsEnum? color,
+    List<ActionModel>? actions,
+    String? description,
+  }) =>
+      ItemModel(
+        name: name ?? this.name,
+        color: color ?? this.color,
+        actions: actions ?? this.actions,
+        description: description ?? this.description,
+      );
+
+  @override
+  String toString() =>
+      'ItemModel(name: $name, color: $color, actions: $actions, description: $description)';
 
   factory ItemModel.fromJson(Map<String, dynamic> json) =>
       _$ItemModelFromJson(json);

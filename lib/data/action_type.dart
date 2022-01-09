@@ -1,9 +1,10 @@
 enum ActionType {
   sh,
   delay,
-  sound,
-  clipboard,
-  notification,
+  // sound,
+  // clipboard,
+  // notification,
   rm,
+  cd,
   rename,
 }
