@@ -13,12 +13,14 @@ class ItemModel {
   final List<ActionModel> actions;
   final String? description;
   final NotificationModel notification;
+  final String workingDirectory;
 
   const ItemModel({
     required this.name,
     required this.color,
     required this.actions,
     required this.notification,
+    this.workingDirectory = '',
     this.description,
   });
 

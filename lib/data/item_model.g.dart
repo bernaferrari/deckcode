@@ -14,6 +14,7 @@ ItemModel _$ItemModelFromJson(Map<String, dynamic> json) => ItemModel(
           .toList(),
       notification: NotificationModel.fromJson(
           json['notification'] as Map<String, dynamic>),
+      workingDirectory: json['workingDirectory'] as String? ?? '',
       description: json['description'] as String?,
     );
 
@@ -32,6 +33,7 @@ Map<String, dynamic> _$ItemModelToJson(ItemModel instance) {
 
   writeNotNull('description', instance.description);
   val['notification'] = instance.notification.toJson();
+  val['workingDirectory'] = instance.workingDirectory;
   return val;
 }
 

@@ -1,4 +1,4 @@
-import 'package:dev_cleaner/app/cubit/data_cubit.dart';
+import 'package:dev_cleaner/app/cubit/detail_cubit.dart';
 import 'package:dev_cleaner/details/widgets/action_icon.dart';
 import 'package:dev_cleaner/row_column_spacer.dart';
 import 'package:dotted_border/dotted_border.dart';
@@ -223,7 +223,7 @@ class ActionsPanel extends StatelessWidget {
                             primary: colorScheme.onBackground.withOpacity(0.75),
                           ),
                           onPressed: () async {
-                            context.read<DataCubit>().toggleNotification();
+                            context.read<DetailCubit>().toggleNotification();
 
                             flutterLocalNotificationsPlugin
                                 .resolvePlatformSpecificImplementation<

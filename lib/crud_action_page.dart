@@ -1,5 +1,5 @@
 import 'package:code_text_field/code_text_field.dart';
-import 'package:dev_cleaner/app/cubit/data_cubit.dart';
+import 'package:dev_cleaner/app/cubit/detail_cubit.dart';
 import 'package:dev_cleaner/data/action_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -234,7 +234,7 @@ class _CRUDActionPageState extends State<CRUDActionPage> {
   void onSubmit([String? _]) {
     if (_formKey.currentState!.validate()) {
       context
-          .read<DataCubit>()
+          .read<DetailCubit>()
           .addAction(dropdownValue, valueEditingController.text);
 
       Navigator.of(context).pop();
@@ -242,7 +242,7 @@ class _CRUDActionPageState extends State<CRUDActionPage> {
   }
 
   void onDelete() {
-    context.read<DataCubit>().removeAction(widget.index!);
+    context.read<DetailCubit>().removeAction(widget.index!);
     // context.read<DataCubit>().db.deleteWallet(widget.previousWallet!.id);
     Navigator.of(context).pop();
   }

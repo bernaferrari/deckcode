@@ -2,16 +2,18 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:dev_cleaner/data/notification_model.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../data/action_model.dart';
 import '../../data/action_type.dart';
 import '../../data/item_model.dart';
 import '../../tailwind_colors.dart';
 
-class DataCubit extends Cubit<ItemModel?> {
-  // late final ItemModel data;
+class DetailCubit extends Cubit<ItemModel?> {
+  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+      FlutterLocalNotificationsPlugin();
 
-  DataCubit() : super(null) {
+  DetailCubit() : super(null) {
     initData();
   }
 
@@ -50,6 +52,14 @@ class DataCubit extends Cubit<ItemModel?> {
       notification: state!.notification
           .copyWith(isEnabled: !state!.notification.isEnabled),
     );
+
+    if (state!.notification.isEnabled == true) {
+      flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              MacOSFlutterLocalNotificationsPlugin>()
+          ?.requestPermissions(alert: true, badge: true, sound: true);
+    }
+
     emit(updatedData);
   }
 
@@ -66,4 +76,6 @@ class DataCubit extends Cubit<ItemModel?> {
         state!.copyWith(actions: [...state!.actions..removeAt(index)]);
     emit(updatedData);
   }
+
+  void set(ItemModel? item) => emit(item);
 }

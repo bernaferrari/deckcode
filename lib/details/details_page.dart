@@ -1,3 +1,4 @@
+import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
 import 'package:dev_cleaner/details/terminal_panel.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
@@ -6,7 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../app/app.dart';
-import '../app/cubit/data_cubit.dart';
+import '../app/cubit/detail_cubit.dart';
 import '../data/action_type.dart';
 import '../data/item_model.dart';
 import 'actions_panel.dart';
@@ -21,7 +22,7 @@ class DetailsPage extends StatefulWidget {
 class _DetailsPageState extends State<DetailsPage> {
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<DataCubit, ItemModel?>(builder: (context, state) {
+    return BlocBuilder<DetailCubit, ItemModel?>(builder: (context, state) {
       if (state == null) {
         return const SizedBox();
       }
@@ -62,6 +63,11 @@ class _DetailsPageState extends State<DetailsPage> {
                     style: TextStyle(
                       color: colorScheme.onBackground,
                     ),
+                  ),
+                  leading: BackButton(
+                    onPressed: () {
+                      Beamer.of(context).popRoute();
+                    },
                   ),
                   backgroundColor: colorScheme.background,
                   actions: [],

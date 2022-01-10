@@ -12,10 +12,10 @@ class DetailsCubit extends Cubit<ItemModel?> {
   late final ItemModel data;
 
   DetailsCubit() : super(null) {
-    initData();
+    debugData();
   }
 
-  Future<void> initData() async {
+  Future<void> debugData() async {
     data = ItemModel(
       name: 'Firebase Action',
       actions: [

@@ -1,14 +1,14 @@
-import 'dart:ui';
-
+import 'package:beamer/beamer.dart';
+import 'package:dev_cleaner/app/cubit/home_cubit.dart';
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../details/details_page.dart';
-import 'cubit/data_cubit.dart';
+import '../home_page.dart';
+import 'cubit/detail_cubit.dart';
 
 class App extends StatelessWidget {
   const App({Key? key}) : super(key: key);
@@ -17,7 +17,8 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => DataCubit()),
+        BlocProvider(create: (_) => HomeCubit()),
+        BlocProvider(create: (_) => DetailCubit()),
         BlocProvider(create: (_) => ProcessCubit()),
       ],
       child: AppView(),
@@ -25,18 +26,14 @@ class App extends StatelessWidget {
   }
 }
 
-final _router = GoRouter(
-  routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const DetailsPage(),
-    ),
-    // GoRoute(
-    //   path: '/page2',
-    //   builder: (context, state) => const Page2Screen(),
-    // ),
-  ],
-  errorBuilder: (context, state) => ErrorScreen(state.error),
+final routerDelegate = BeamerDelegate(
+  locationBuilder: RoutesLocationBuilder(
+    routes: {
+      // Return either Widgets or BeamPages if more customization is needed
+      '/': (context, state, data) => HomePage(),
+      '/details': (context, state, data) => DetailsPage(),
+    },
+  ),
 );
 
 class AppView extends StatelessWidget {
@@ -54,8 +51,8 @@ class AppView extends StatelessWidget {
     );
 
     return MaterialApp.router(
-      routeInformationParser: _router.routeInformationParser,
-      routerDelegate: _router.routerDelegate,
+      routeInformationParser: BeamerParser(),
+      routerDelegate: routerDelegate,
       theme: getFlexThemeData(Brightness.light, textTheme: textTheme),
       darkTheme: getFlexThemeData(Brightness.dark, textTheme: textTheme),
     );

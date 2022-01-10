@@ -4,7 +4,11 @@ import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:rxdart/rxdart.dart';
+
+final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+    FlutterLocalNotificationsPlugin();
 
 enum TerminalLineType {
   input,
@@ -66,7 +70,8 @@ class ProcessCubit extends Cubit<ProcessItem> {
 
   @override
   Future<void> close() {
-    stderr.close();
+    process?.kill();
+    processTimer?.cancel();
     return super.close();
   }
 
@@ -84,8 +89,22 @@ class ProcessCubit extends Cubit<ProcessItem> {
 
   void setTimer() {
     processTimer?.cancel();
-    processTimer = Timer(Duration(seconds: 30), () {
+    processTimer = Timer(Duration(seconds: 10), () async {
       state.copyWith(isLongRunning: true);
+
+      const MacOSNotificationDetails macOSNotificationDetails =
+          MacOSNotificationDetails(
+        presentSound: true,
+        presentAlert: true,
+        presentBadge: true,
+      );
+
+      await flutterLocalNotificationsPlugin.show(
+        1,
+        '[!] Action is running for too long',
+        '',
+        NotificationDetails(macOS: macOSNotificationDetails),
+      );
     });
   }
 
@@ -101,8 +120,6 @@ class ProcessCubit extends Cubit<ProcessItem> {
         ],
       ));
       process?.stdin.writeln(command);
-      print("INPUTS ARE ${state.inputs}");
-
       return;
     }
 

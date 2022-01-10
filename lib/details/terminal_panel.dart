@@ -1,10 +1,14 @@
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../app/app.dart';
+
+final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+    FlutterLocalNotificationsPlugin();
 
 class TerminalWindow extends StatefulWidget {
   final ColorScheme colorScheme;
@@ -48,7 +52,9 @@ class _TerminalWindowState extends State<TerminalWindow> {
           ),
           child: BlocListener<ProcessCubit, ProcessItem>(
             listener: (context, state) {
-              terminalFocusNode.requestFocus();
+              if (state.isRunning) {
+                terminalFocusNode.requestFocus();
+              }
             },
             child: BlocBuilder<ProcessCubit, ProcessItem>(
               builder: (context, state) {
