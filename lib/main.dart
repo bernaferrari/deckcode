@@ -1,8 +1,6 @@
-import 'package:code_text_field/code_text_field.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app/app.dart';
 import 'app/bloc_observer.dart';
@@ -49,42 +47,6 @@ void main() async {
 //     }
 //   }
 // }
-
-class CodeEditor extends StatefulWidget {
-  final CodeController? codeController;
-
-  const CodeEditor({required this.codeController, Key? key}) : super(key: key);
-
-  @override
-  _CodeEditorState createState() => _CodeEditorState();
-}
-
-class _CodeEditorState extends State<CodeEditor> {
-  @override
-  void initState() {
-    super.initState();
-    final source =
-        r'''for i in {1..10}; do echo -n "This is a test in loop $i "; date ; sleep 5; done
-''';
-
-    widget.codeController?.text = source;
-  }
-
-  @override
-  void dispose() {
-    widget.codeController?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return CodeField(
-      controller: widget.codeController!,
-      expands: true,
-      textStyle: GoogleFonts.jetBrainsMono(),
-    );
-  }
-}
 
 // Add multiple sequential actions
 // Show % complete

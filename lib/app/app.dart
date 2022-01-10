@@ -89,7 +89,7 @@ ThemeData getFlexThemeData(
       surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
       visualDensity: VisualDensity.standard,
       textTheme: textTheme,
-    );
+    ).copyWith(colorScheme: colorScheme);
   } else {
     return FlexThemeData.dark(
       useSubThemes: true,
@@ -115,7 +115,7 @@ ThemeData getFlexThemeData(
       surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
       visualDensity: VisualDensity.standard,
       textTheme: textTheme,
-    );
+    ).copyWith(colorScheme: colorScheme);
   }
 }
 
