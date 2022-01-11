@@ -1,10 +1,11 @@
 import 'package:dev_cleaner/data/home_group.dart';
+import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 part 'home_model.g.dart';
 
 @JsonSerializable()
-class HomeModel {
+class HomeModel extends Equatable {
   final String name;
   final String? description;
   final List<HomeGroup> groups;
@@ -38,4 +39,7 @@ class HomeModel {
       _$HomeModelFromJson(json);
 
   Map<String, dynamic> toJson() => _$HomeModelToJson(this);
+
+  @override
+  List<Object?> get props => [name, description, groups];
 }

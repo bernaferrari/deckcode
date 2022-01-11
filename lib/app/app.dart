@@ -1,13 +1,16 @@
 import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/home_cubit.dart';
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
+import 'package:dev_cleaner/home/home_panel.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../details/details_page.dart';
-import '../home_page.dart';
+import '../details/details_screen.dart';
+import '../details/terminal_panel.dart';
+import '../tailwind_colors.dart';
+import '../util.dart';
 import 'cubit/detail_cubit.dart';
 
 class App extends StatelessWidget {
@@ -26,14 +29,156 @@ class App extends StatelessWidget {
   }
 }
 
+// LOCATIONS
+class LeftLocation extends BeamLocation<BeamState> {
+  final Color containerColor;
+
+  LeftLocation(
+    RouteInformation routeInformation, {
+    required this.containerColor,
+  }) : super(routeInformation);
+
+  @override
+  List<String> get pathPatterns => ['/home/:details'];
+
+  @override
+  List<BeamPage> buildPages(BuildContext context, BeamState state) {
+    return [
+      BeamPage(
+        key: ValueKey('homeScreen'),
+        title: 'Home',
+        type: BeamPageType.noTransition,
+        child: HomePanel(containerColor: containerColor),
+      ),
+      if (state.pathParameters.containsKey('details'))
+        BeamPage(
+          key: ValueKey('details'),
+          // title: books.firstWhere((book) =>
+          // book['id'] == state.pathParameters['bookId'])['title'],
+          child: DetailsScreen(),
+        ),
+    ];
+  }
+}
+
+class RightLocation extends BeamLocation<BeamState> {
+  final Color containerColor;
+
+  RightLocation(
+    RouteInformation routeInformation, {
+    required this.containerColor,
+  }) : super(routeInformation);
+
+  @override
+  List<String> get pathPatterns => ['/terminal/:settings'];
+
+  @override
+  List<BeamPage> buildPages(BuildContext context, BeamState state) => [
+        BeamPage(
+          key: ValueKey('terminal'),
+          title: 'Terminal',
+          type: BeamPageType.noTransition,
+          child: TerminalPanel(containerColor: containerColor),
+        ),
+        if (state.pathParameters.containsKey('settings'))
+          BeamPage(
+            key: ValueKey('settings'),
+            child: DetailsScreen(),
+          ),
+      ];
+}
+
+class AppScreen extends StatefulWidget {
+  const AppScreen({Key? key}) : super(key: key);
+
+  @override
+  _AppScreenState createState() => _AppScreenState();
+}
+
+class _AppScreenState extends State<AppScreen> {
+  late final ColorScheme colorScheme =
+      getColorScheme(context, AppColorsEnum.stone);
+
+  late final Color containerColor = (colorScheme.brightness == Brightness.dark)
+      ? colorScheme.secondaryContainer.withOpacity(0.07)
+      : Color.alphaBlend(
+          Colors.black.withOpacity(0.85), colorScheme.secondaryContainer);
+
+  late final leftRouterDelegate = BeamerDelegate(
+    initialPath: '/home',
+    locationBuilder: (routeInformation, _) {
+      if (routeInformation.location!.contains('home')) {
+        return LeftLocation(
+          routeInformation,
+          containerColor: containerColor,
+        );
+      }
+      return NotFound(path: routeInformation.location!);
+    },
+  );
+
+  late final rightRouterDelegate = BeamerDelegate(
+    initialPath: '/terminal',
+    updateFromParent: false,
+    locationBuilder: (routeInformation, _) {
+      if (routeInformation.location!.contains('terminal')) {
+        return RightLocation(
+          routeInformation,
+          containerColor: containerColor,
+        );
+      }
+      return NotFound(path: routeInformation.location!);
+    },
+  );
+
+  void _setStateListener() => setState(() {});
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    Beamer.of(context).addListener(_setStateListener);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: getFlexThemeData(
+        Theme.of(context).brightness,
+        colorScheme: colorScheme,
+        textTheme: Theme.of(context).textTheme,
+      ),
+      child: Scaffold(
+        body: Row(
+          children: [
+            Expanded(child: Beamer(routerDelegate: leftRouterDelegate)),
+            Expanded(child: Beamer(routerDelegate: rightRouterDelegate)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    Beamer.of(context).removeListener(_setStateListener);
+    super.dispose();
+  }
+}
+
 final routerDelegate = BeamerDelegate(
+  initialPath: '/home',
   locationBuilder: RoutesLocationBuilder(
     routes: {
-      // Return either Widgets or BeamPages if more customization is needed
-      '/': (context, state, data) => HomePage(),
-      '/details': (context, state, data) => DetailsPage(),
+      '*': (context, state, data) => AppScreen(),
     },
   ),
+  // locationBuilder: RoutesLocationBuilder(
+  //   routes: {
+  //     // Return either Widgets or BeamPages if more customization is needed
+  //     '/': (context, state, data) => HomeScreen(),
+  //     '/details': (context, state, data) => DetailsScreen(),
+  //   },
+  // ),
 );
 
 class AppView extends StatelessWidget {

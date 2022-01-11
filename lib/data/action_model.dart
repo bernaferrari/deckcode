@@ -1,3 +1,4 @@
+import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 import 'action_type.dart';
@@ -5,7 +6,7 @@ import 'action_type.dart';
 part 'action_model.g.dart';
 
 @JsonSerializable()
-class ActionModel {
+class ActionModel extends Equatable {
   final ActionType type;
   final String value;
 
@@ -32,4 +33,7 @@ class ActionModel {
       _$ActionModelFromJson(json);
 
   Map<String, dynamic> toJson() => _$ActionModelToJson(this);
+
+  @override
+  List<Object?> get props => [type, value];
 }

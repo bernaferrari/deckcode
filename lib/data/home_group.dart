@@ -1,4 +1,5 @@
 import 'package:dev_cleaner/data/notification_model.dart';
+import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 import '../tailwind_colors.dart';
@@ -8,7 +9,7 @@ import 'item_model.dart';
 part 'home_group.g.dart';
 
 @JsonSerializable()
-class HomeGroup {
+class HomeGroup extends Equatable {
   final String name;
   final String? description;
   final List<ItemModel> items;
@@ -42,4 +43,7 @@ class HomeGroup {
       _$HomeGroupFromJson(json);
 
   Map<String, dynamic> toJson() => _$HomeGroupToJson(this);
+
+  @override
+  List<Object?> get props => [name, description, items];
 }

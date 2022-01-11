@@ -1,9 +1,10 @@
+import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 part 'notification_model.g.dart';
 
 @JsonSerializable()
-class NotificationModel {
+class NotificationModel extends Equatable {
   final bool isEnabled;
   final bool alert;
   final bool sound;
@@ -33,4 +34,7 @@ class NotificationModel {
       _$NotificationModelFromJson(json);
 
   Map<String, dynamic> toJson() => _$NotificationModelToJson(this);
+
+  @override
+  List<Object> get props => [isEnabled, alert, sound];
 }

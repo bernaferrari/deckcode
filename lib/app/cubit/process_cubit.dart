@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
+import 'package:dev_cleaner/data/action_model.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:rxdart/rxdart.dart';
@@ -29,28 +30,32 @@ class TerminalLine {
 class ProcessItem extends Equatable {
   final List<String> inputs;
   final List<TerminalLine> outputs;
+  final List<ActionModel> queue;
   final bool isRunning;
   final bool isLongRunning;
 
   const ProcessItem({
     required this.inputs,
     required this.outputs,
+    required this.queue,
     required this.isRunning,
     required this.isLongRunning,
   });
 
   @override
-  List<Object> get props => [inputs, outputs, isRunning, isLongRunning];
+  List<Object> get props => [inputs, outputs, queue, isRunning, isLongRunning];
 
   ProcessItem copyWith({
     List<String>? inputs,
     List<TerminalLine>? outputs,
+    List<ActionModel>? queue,
     bool? isRunning,
     bool? isLongRunning,
   }) =>
       ProcessItem(
         inputs: inputs ?? this.inputs,
         outputs: outputs ?? this.outputs,
+        queue: queue ?? this.queue,
         isRunning: isRunning ?? this.isRunning,
         isLongRunning: isLongRunning ?? this.isLongRunning,
       );
@@ -65,8 +70,15 @@ class ProcessCubit extends Cubit<ProcessItem> {
   Timer? processTimer;
 
   ProcessCubit()
-      : super(ProcessItem(
-            inputs: [], outputs: [], isRunning: false, isLongRunning: false));
+      : super(
+          ProcessItem(
+            inputs: [],
+            outputs: [],
+            queue: [],
+            isRunning: false,
+            isLongRunning: false,
+          ),
+        );
 
   @override
   Future<void> close() {
@@ -108,6 +120,70 @@ class ProcessCubit extends Cubit<ProcessItem> {
     });
   }
 
+  void queueActions(List<ActionModel> actions) {
+    final updatedQueue = [...state.queue, ...actions];
+    emit(state.copyWith(queue: updatedQueue));
+    if (process == null && updatedQueue.isNotEmpty) {
+      processCommand(item: updatedQueue.first);
+    }
+  }
+
+  void processCommand({
+    ActionModel? item,
+    String? manualInput,
+  }) async {
+    final String input = manualInput ?? item!.value;
+
+    emit(
+      state.copyWith(
+        inputs: [...state.inputs, input],
+        outputs: [
+          ...state.outputs,
+          TerminalLine(type: TerminalLineType.input, data: '~\n➜ $input')
+        ],
+        isRunning: true,
+      ),
+    );
+
+    process = await Process.start(
+      'sh',
+      ['-c', input],
+      runInShell: false,
+    );
+    setTimer();
+    await Rx.merge([
+      process!.stdout.transform(utf8.decoder).map(
+            (line) =>
+                TerminalLine(type: TerminalLineType.output, data: line.trim()),
+          ),
+      process!.stderr.transform(utf8.decoder).map(
+            (line) =>
+                TerminalLine(type: TerminalLineType.error, data: line.trim()),
+          ),
+    ]).forEach((element) {
+      setTimer();
+      emit(
+        state.copyWith(
+          outputs: [...state.outputs, element],
+        ),
+      );
+    });
+
+    processTimer?.cancel();
+    emit(state.copyWith(
+      isRunning: false,
+      isLongRunning: false,
+    ));
+
+    if (item != null) {
+      final updatedQueue = [...state.queue]..remove(item);
+      emit(state.copyWith(queue: updatedQueue));
+      if (updatedQueue.isNotEmpty) {
+        processCommand(item: updatedQueue.first);
+      }
+    }
+  }
+
   void sendCommand([String command = 'pastel random']) async {
     if (state.isRunning == true) {
       setTimer();
@@ -123,45 +199,6 @@ class ProcessCubit extends Cubit<ProcessItem> {
       return;
     }
 
-    process = await Process.start(
-      'sh',
-      ['-c', command],
-      runInShell: true,
-    );
-
-    emit(
-      state.copyWith(
-        inputs: [...state.inputs, command],
-        outputs: [
-          TerminalLine(type: TerminalLineType.input, data: '~\n➜ $command')
-        ],
-        isRunning: true,
-      ),
-    );
-
-    setTimer();
-    await Rx.merge([
-      process!.stdout.transform(utf8.decoder).map(
-            (line) =>
-                TerminalLine(type: TerminalLineType.output, data: line.trim()),
-          ),
-      process!.stderr.transform(utf8.decoder).map(
-            (line) =>
-                TerminalLine(type: TerminalLineType.error, data: line.trim()),
-          ),
-    ]).forEach((element) {
-      setTimer();
-      emit(
-        state.copyWith(
-          inputs: [...state.inputs, command],
-          outputs: [...state.outputs, element],
-        ),
-      );
-    });
-
-    emit(state.copyWith(
-      isRunning: false,
-      isLongRunning: false,
-    ));
+    processCommand(manualInput: command);
   }
 }

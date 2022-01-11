@@ -1,4 +1,5 @@
 import 'package:dev_cleaner/data/notification_model.dart';
+import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 import '../tailwind_colors.dart';
@@ -7,7 +8,7 @@ import 'action_model.dart';
 part 'item_model.g.dart';
 
 @JsonSerializable()
-class ItemModel {
+class ItemModel extends Equatable {
   final String name;
   final AppColorsEnum color;
   final List<ActionModel> actions;
@@ -47,4 +48,14 @@ class ItemModel {
       _$ItemModelFromJson(json);
 
   Map<String, dynamic> toJson() => _$ItemModelToJson(this);
+
+  @override
+  List<Object?> get props => [
+        name,
+        color,
+        actions,
+        description,
+        notification,
+        workingDirectory,
+      ];
 }

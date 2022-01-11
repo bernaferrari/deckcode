@@ -10,21 +10,19 @@ import '../app/app.dart';
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
     FlutterLocalNotificationsPlugin();
 
-class TerminalWindow extends StatefulWidget {
-  final ColorScheme colorScheme;
+class TerminalPanel extends StatefulWidget {
   final Color containerColor;
 
-  const TerminalWindow({
-    required this.colorScheme,
+  const TerminalPanel({
     required this.containerColor,
     Key? key,
   }) : super(key: key);
 
   @override
-  _TerminalWindowState createState() => _TerminalWindowState();
+  _TerminalPanelState createState() => _TerminalPanelState();
 }
 
-class _TerminalWindowState extends State<TerminalWindow> {
+class _TerminalPanelState extends State<TerminalPanel> {
   late final terminalController = TextEditingController();
   late final terminalFocusNode = FocusNode();
   late final rawFocusNode = FocusNode();
@@ -41,7 +39,7 @@ class _TerminalWindowState extends State<TerminalWindow> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: widget.colorScheme.background,
+      backgroundColor: Theme.of(context).colorScheme.background,
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Container(
