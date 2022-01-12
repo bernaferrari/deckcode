@@ -1,11 +1,51 @@
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../app/app.dart';
+
+/// An ActionDispatcher that logs all the actions that it invokes.
+class LoggingActionDispatcher extends ActionDispatcher {
+  @override
+  Object? invokeAction(
+    covariant Action<Intent> action,
+    covariant Intent intent, [
+    BuildContext? context,
+  ]) {
+    print('Action invoked: $action($intent) from $context');
+    super.invokeAction(action, intent, context);
+  }
+}
+
+class SelectUpIntent extends Intent {
+  const SelectUpIntent();
+}
+
+class SelectDownIntent extends Intent {
+  const SelectDownIntent();
+}
+
+class UpdateTextAction extends Action<Intent> {
+  UpdateTextAction(this.controller, this.onSelectChanged);
+
+  final TextEditingController controller;
+  final String? Function() onSelectChanged;
+
+  @override
+  Object? invoke(Intent intent) {
+    final String? text = onSelectChanged();
+    if (text != null) {
+      controller.value = controller.value.copyWith(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    }
+  }
+}
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
     FlutterLocalNotificationsPlugin();
@@ -81,89 +121,72 @@ class _TerminalPanelState extends State<TerminalPanel> {
                         height: 2,
                         child: LinearProgressIndicator(),
                       ),
-                    RawKeyboardListener(
-                      onKey: (event) {
-                        // Only taking key down event into consideration
-                        // if (event.runtimeType == RawKeyDownEvent) {
-                        //   if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                        //     if (terminalHistoryIndex > 0) {
-                        //       terminalHistoryIndex -= 1;
-                        //     }
-                        //     print(
-                        //         "UP - state.inputs[terminalHistoryIndex]: ${state
-                        //             .inputs[terminalHistoryIndex]}");
-                        //     setState(() {
-                        //       terminalController.value =
-                        //           terminalController.value.copyWith(
-                        //               text: 'ber', selection:
-                        //           TextSelection.collapsed(offset: 2)
-                        //
-                        //           );
-                        //       print("selection is 4{")
-                        //
-                        //       // terminalController.text = 'bernardo';
-                        //       // terminalController.selection =
-                        //       //     TextSelection.fromPosition(TextPosition(
-                        //       //         offset: 2));
-                        //
-                        //       // terminalController.value = TextEditingValue(
-                        //       //   text: 'bernardo',
-                        //       //   selection: TextSelection.collapsed(offset: 1),
-                        //       // );
-                        //     });
-                        //     // }
-                        //   } else if (event.logicalKey ==
-                        //       LogicalKeyboardKey.arrowDown) {
-                        //     setState(() {
-                        //       if (terminalHistoryIndex <
-                        //           state.inputs.length - 1) {
-                        //         terminalHistoryIndex += 1;
-                        //         print(
-                        //             "state.inputs[terminalHistoryIndex]: ${state
-                        //                 .inputs[terminalHistoryIndex]}");
-                        //         terminalController.text =
-                        //         state.inputs[terminalHistoryIndex];
-                        //         // Move cursor to the end.
-                        //         terminalController.selection =
-                        //             TextSelection.fromPosition(TextPosition(
-                        //                 offset: terminalController.text.length));
-                        //       } else {
-                        //         terminalController.text = '';
-                        //       }
-                        //     });
-                        //   }
-                        // }
+                    Shortcuts(
+                      shortcuts: <ShortcutActivator, Intent>{
+                        SingleActivator(LogicalKeyboardKey.arrowUp):
+                            SelectUpIntent(),
+                        SingleActivator(LogicalKeyboardKey.arrowDown):
+                            SelectDownIntent(),
                       },
-                      focusNode: rawFocusNode,
-                      child: TextFormField(
-                        controller: terminalController,
-                        textAlignVertical: TextAlignVertical.center,
-                        focusNode: terminalFocusNode,
-                        onFieldSubmitted: (value) {
-                          terminalHistoryIndex = state.inputs.length + 1;
-                          context.read<ProcessCubit>().sendCommand(value);
-                          terminalController.clear();
-                          terminalFocusNode.requestFocus();
-                        },
-                        decoration: InputDecoration(
-                          prefixIcon: Icon(
-                            PhosphorIcons.caretRight,
-                            size: 16,
+                      child: Actions(
+                        // dispatcher: LoggingActionDispatcher(),
+                        actions: <Type, Action<Intent>>{
+                          SelectUpIntent: UpdateTextAction(
+                            terminalController,
+                            () {
+                              if (terminalHistoryIndex > 0) {
+                                terminalHistoryIndex -= 1;
+                              }
+                              return state.inputs[terminalHistoryIndex];
+                            },
                           ),
-                          // suffixIcon: state.isRunning ? _CircularLoading() : null,
-                          hintStyle: GoogleFonts.jetBrainsMono(
+                          SelectDownIntent: UpdateTextAction(
+                            terminalController,
+                            () {
+                              if (terminalHistoryIndex <
+                                  state.inputs.length - 1) {
+                                terminalHistoryIndex += 1;
+                                return state.inputs[terminalHistoryIndex];
+                              } else {
+                                if (terminalHistoryIndex <
+                                    state.inputs.length) {
+                                  terminalHistoryIndex += 1;
+                                }
+                                return "";
+                              }
+                            },
+                          ),
+                        },
+                        child: TextFormField(
+                          controller: terminalController,
+                          textAlignVertical: TextAlignVertical.center,
+                          focusNode: terminalFocusNode,
+                          onFieldSubmitted: (value) {
+                            terminalHistoryIndex = state.inputs.length + 1;
+                            context.read<ProcessCubit>().sendCommand(value);
+                            terminalController.clear();
+                            terminalFocusNode.requestFocus();
+                          },
+                          decoration: InputDecoration(
+                            prefixIcon: Icon(
+                              PhosphorIcons.caretRight,
+                              size: 16,
+                            ),
+                            // suffixIcon: state.isRunning ? _CircularLoading() : null,
+                            hintStyle: GoogleFonts.jetBrainsMono(
+                              fontSize: 13,
+                              color: Color(0xffc7c7c7),
+                              fontWeight: FontWeight.w300,
+                            ),
+                            enabledBorder: InputBorder.none,
+                            border: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                          ),
+                          style: GoogleFonts.jetBrainsMono(
                             fontSize: 13,
                             color: Color(0xffc7c7c7),
                             fontWeight: FontWeight.w300,
                           ),
-                          enabledBorder: InputBorder.none,
-                          border: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                        ),
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 13,
-                          color: Color(0xffc7c7c7),
-                          fontWeight: FontWeight.w300,
                         ),
                       ),
                     )

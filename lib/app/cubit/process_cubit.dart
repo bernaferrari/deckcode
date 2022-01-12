@@ -83,6 +83,7 @@ class ProcessCubit extends Cubit<ProcessItem> {
   @override
   Future<void> close() {
     process?.kill();
+    process = null;
     processTimer?.cancel();
     return super.close();
   }
@@ -91,6 +92,7 @@ class ProcessCubit extends Cubit<ProcessItem> {
 
   void stopRunning() {
     process?.kill();
+    process = null;
     emit(state.copyWith(
       // inputs: [],
       // outputs: [],
@@ -123,6 +125,8 @@ class ProcessCubit extends Cubit<ProcessItem> {
   void queueActions(List<ActionModel> actions) {
     final updatedQueue = [...state.queue, ...actions];
     emit(state.copyWith(queue: updatedQueue));
+    print('queue is ${updatedQueue}');
+    print('process is ${process}');
     if (process == null && updatedQueue.isNotEmpty) {
       processCommand(item: updatedQueue.first);
     }
@@ -133,6 +137,8 @@ class ProcessCubit extends Cubit<ProcessItem> {
     String? manualInput,
   }) async {
     final String input = manualInput ?? item!.value;
+
+    print("input is ${input}");
 
     emit(
       state.copyWith(
@@ -174,6 +180,10 @@ class ProcessCubit extends Cubit<ProcessItem> {
       isRunning: false,
       isLongRunning: false,
     ));
+
+    // Make sure process is removed.
+    process?.kill();
+    process = null;
 
     if (item != null) {
       final updatedQueue = [...state.queue]..remove(item);
