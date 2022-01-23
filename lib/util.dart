@@ -7,14 +7,15 @@ ColorScheme getColorScheme(BuildContext context,
     seedColor: appColorsMap[tailwindColor]![500]!,
     brightness: Theme.of(context).brightness,
   ).copyWith(
-    background: Color.alphaBlend(
-        appColorsMap[AppColorsEnum.gray]![900]!.withOpacity(0.90),
-        appColorsMap[tailwindColor]![900]!),
+    background: Theme.of(context).brightness == Brightness.dark
+        ? Color.alphaBlend(
+            appColorsMap[AppColorsEnum.gray]![900]!.withOpacity(0.90),
+            appColorsMap[tailwindColor]![900]!)
+        : Colors.white,
   );
 }
 
 Color getContainerColor(ColorScheme colorScheme) =>
     (colorScheme.brightness == Brightness.dark)
-        ? colorScheme.secondaryContainer.withOpacity(0.07)
-        : Color.alphaBlend(
-            Colors.black.withOpacity(0.85), colorScheme.secondaryContainer);
+        ? colorScheme.secondaryContainer.withOpacity(0.15)
+        : colorScheme.secondaryContainer.withOpacity(0.50);

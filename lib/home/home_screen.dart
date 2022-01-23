@@ -26,11 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       final colorScheme = getColorScheme(context, AppColorsEnum.stone);
-
-      final containerColor = (colorScheme.brightness == Brightness.dark)
-          ? colorScheme.secondaryContainer.withOpacity(0.07)
-          : Color.alphaBlend(
-              Colors.black.withOpacity(0.85), colorScheme.secondaryContainer);
+      final containerColor = getContainerColor(colorScheme);
 
       return Theme(
         data: getFlexThemeData(

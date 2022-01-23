@@ -64,16 +64,14 @@ class DetailCubit extends Cubit<ItemModel?> {
   }
 
   void addAction(ActionType type, String value) {
-    final updatedData = state!.copyWith(actions: [
-      ...state!.actions,
-      ActionModel(type: ActionType.sh, value: value)
-    ]);
+    final updatedData = state!.copyWith(
+        actions: [...state!.actions, ActionModel(type: type, value: value)]);
     emit(updatedData);
   }
 
   void removeAction(int index) {
     final updatedData =
-        state!.copyWith(actions: [...state!.actions..removeAt(index)]);
+        state!.copyWith(actions: [...state!.actions]..removeAt(index));
     emit(updatedData);
   }
 

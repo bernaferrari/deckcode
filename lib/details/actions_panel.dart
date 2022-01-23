@@ -3,10 +3,10 @@ import 'package:dev_cleaner/details/widgets/action_icon.dart';
 import 'package:dev_cleaner/row_column_spacer.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../app/app.dart';
 import '../crud_action_page.dart';
@@ -70,9 +70,15 @@ class ActionsPanel extends StatelessWidget {
                         //   borderRadius: BorderRadius.circular(16),
                         // ),
                         primary: colorScheme.primary,
-                        backgroundColor: containerColor.withOpacity(0.1),
-                        side: BorderSide
-                            .none, //BorderSide(width: 0, color: colorScheme.onPrimaryContainer)
+                        // backgroundColor: containerColor.withOpacity(0.1),
+                        // side: BorderSide
+                        //     .none,
+                        side: BorderSide(
+                          color: colorScheme.primary,
+                          width: 1,
+                        ),
+
+                        //BorderSide(width: 0, color: colorScheme.onPrimaryContainer)
                         // backgroundColor: colorScheme
                         //     .secondaryContainer
                         //     .withOpacity(0.14)
@@ -95,7 +101,9 @@ class ActionsPanel extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.jetBrainsMono(
                                   fontSize: 14,
-                                  color: Colors.white,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onBackground,
                                   fontWeight: FontWeight.w400,
                                 ),
                               ),
@@ -106,52 +114,21 @@ class ActionsPanel extends StatelessWidget {
                     ),
                   DottedBorder(
                     borderType: BorderType.RRect,
-                    color: colorScheme.secondaryContainer,
+                    color: colorScheme.primary,
                     radius: Radius.circular(defaultBorderRadius),
                     strokeCap: StrokeCap.round,
                     padding: EdgeInsets.zero,
                     dashPattern: [8, 8],
                     child: TextButton(
                       style: TextButton.styleFrom(
-                        primary: colorScheme.onBackground,
-                        padding: EdgeInsets.zero,
+                        primary: colorScheme.primary,
+                        padding: EdgeInsets.all(12),
                         elevation: 0,
                         backgroundColor: Colors.transparent,
-                        // (Theme.of(context).brightness ==
-                        //         Brightness.dark)
-                        //     ? colorScheme.background
-                        //     : colorScheme.onSurface,
-                        // shape: RoundedRectangleBorder(
-                        //   borderRadius: BorderRadius.circular(16),
-                        // ),
                       ),
                       onPressed: () => showAddEditDialog(context),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Container(
-                              // padding: EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                  // color: (Theme.of(context).brightness ==
-                                  //         Brightness.dark)
-                                  //     ? colorScheme.secondaryContainer
-                                  //     : colorScheme.secondaryContainer,
-                                  // borderRadius: BorderRadius.circular(12),
-                                  ),
-                              child: Icon(
-                                PhosphorIcons.plus,
-                                size: 16,
-                                color: colorScheme.secondaryContainer,
-                                // color: (Theme.of(context).brightness ==
-                                //         Brightness.dark)
-                                //     ? colorScheme.onSecondaryContainer
-                                //     : colorScheme.onBackground,
-                              ),
-                            ),
-                          ),
-                        ),
+                      child: Center(
+                        child: Icon(PhosphorIcons.plus, size: 16),
                       ),
                     ),
                   ),
@@ -205,7 +182,7 @@ class ActionsPanel extends StatelessWidget {
                           child: Icon(
                             PhosphorIcons.speakerSlash,
                             size: 16,
-                            color: colorScheme.secondaryContainer,
+                            color: colorScheme.secondary,
                           ),
                         ),
                       ),

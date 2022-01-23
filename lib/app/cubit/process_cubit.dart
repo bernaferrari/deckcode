@@ -20,6 +20,7 @@ enum TerminalLineType {
 class TerminalLine {
   final String data;
   final TerminalLineType type;
+  // DateTime timestamp;
 
   const TerminalLine({required this.data, required this.type});
 

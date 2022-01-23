@@ -33,10 +33,6 @@ class _HomeScreenState extends State<SuperiorHomeScreen> {
             appColorsMap[AppColorsEnum.gray]![900]!.withOpacity(0.90),
             appColorsMap[tailwindColor]![900]!),
       );
-      final containerColor = (colorScheme.brightness == Brightness.dark)
-          ? colorScheme.secondaryContainer.withOpacity(0.07)
-          : Color.alphaBlend(
-              Colors.black.withOpacity(0.85), colorScheme.secondaryContainer);
 
       return Theme(
         data: getFlexThemeData(

@@ -4,10 +4,12 @@ import 'package:dev_cleaner/app/cubit/home_cubit.dart';
 import 'package:dev_cleaner/data/home_model.dart';
 import 'package:dev_cleaner/row_column_spacer.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
+import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../app/app.dart';
 import '../app/cubit/process_cubit.dart';
 
 class HomePanel extends StatelessWidget {
@@ -38,14 +40,14 @@ class HomePanel extends StatelessWidget {
         //   actions: [],
         //   elevation: 0,
         // ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {},
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Icon(
-            PhosphorIcons.plusBold,
-            color: Theme.of(context).colorScheme.onPrimaryContainer,
-          ),
-        ),
+        // floatingActionButton: FloatingActionButton(
+        //   onPressed: () {},
+        //   backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+        //   child: Icon(
+        //     PhosphorIcons.plusBold,
+        //     color: Theme.of(context).colorScheme.onPrimaryContainer,
+        //   ),
+        // ),
         body: ListView(
           padding: const EdgeInsets.all(24),
           children: spaceColumn(
@@ -76,6 +78,7 @@ class HomePanel extends StatelessWidget {
                             child: Icon(
                               PhosphorIcons.wine,
                               size: 16,
+                              color: Colors.white,
                             ),
                           ),
                           SizedBox(width: 16),
@@ -83,8 +86,38 @@ class HomePanel extends StatelessWidget {
                             child: Text(
                               group.name,
                               style: Theme.of(context).textTheme.titleLarge,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          // SizedBox(width: 16),
+                          // OutlinedButton(
+                          //   style: OutlinedButton.styleFrom(
+                          //     minimumSize: Size.square(36),
+                          //     padding: EdgeInsets.zero,
+                          //     side: BorderSide(
+                          //       color: appColorsMap[group.items.first.color]![
+                          //           500]!,
+                          //     ),
+                          //   ),
+                          //   onPressed: () {},
+                          //   child: Icon(
+                          //     PhosphorIcons.pencil,
+                          //     size: 16,
+                          //     color:
+                          //         appColorsMap[group.items.first.color]![500]!,
+                          //   ),
+                          // ),
+                          // SizedBox(width: 8),
+                          // ElevatedButton(
+                          //   style: ElevatedButton.styleFrom(
+                          //     minimumSize: Size.square(36),
+                          //     padding: EdgeInsets.zero,
+                          //     primary:
+                          //         appColorsMap[group.items.first.color]![500]!,
+                          //   ),
+                          //   onPressed: () {},
+                          //   child: Icon(PhosphorIcons.plus, size: 16),
+                          // ),
                         ],
                       ),
                       SizedBox(height: 24),
@@ -142,9 +175,85 @@ class HomePanel extends StatelessWidget {
                             ),
                           ],
                         ),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: Size.square(36),
+                              padding: EdgeInsets.symmetric(horizontal: 16),
+                              textStyle: Theme.of(context).textTheme.bodySmall,
+                              primary:
+                                  appColorsMap[group.items.first.color]![500]!,
+                              side: BorderSide(
+                                color: appColorsMap[group.items.first.color]![
+                                    500]!,
+                              ),
+                            ),
+                            onPressed: () {},
+                            label: Text("codelessly"),
+                            icon: Icon(
+                              PhosphorIcons.folder,
+                              size: 16,
+                            ),
+                          ),
+                          Spacer(),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: Size.square(36),
+                              padding: EdgeInsets.zero,
+                              side: BorderSide(
+                                color: appColorsMap[group.items.first.color]![
+                                    500]!,
+                              ),
+                            ),
+                            onPressed: () {},
+                            child: Icon(
+                              PhosphorIcons.pencil,
+                              size: 16,
+                              color:
+                                  appColorsMap[group.items.first.color]![500]!,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: Size.square(36),
+                              padding: EdgeInsets.zero,
+                              primary:
+                                  appColorsMap[group.items.first.color]![500]!,
+                            ),
+                            onPressed: () {},
+                            child: Icon(
+                              PhosphorIcons.plus,
+                              size: 16,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
+              DottedBorder(
+                borderType: BorderType.RRect,
+                color: Theme.of(context).colorScheme.primary,
+                radius: Radius.circular(defaultBorderRadius),
+                strokeCap: StrokeCap.round,
+                padding: EdgeInsets.zero,
+                dashPattern: [8, 8],
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    primary: Theme.of(context).colorScheme.primary,
+                    padding: EdgeInsets.all(12),
+                    elevation: 0,
+                    backgroundColor: Colors.transparent,
+                  ),
+                  onPressed: () {},
+                  child: Center(
+                    child: Icon(PhosphorIcons.plus, size: 16),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

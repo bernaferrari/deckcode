@@ -1,6 +1,7 @@
 import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
+import 'package:dev_cleaner/util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -26,23 +27,8 @@ class _DetailsScreenState extends State<DetailsScreen> {
       }
 
       final tailwindColor = state.color;
-
-      final colorScheme = ColorScheme.fromSeed(
-        seedColor: appColorsMap[tailwindColor]![500]!,
-        brightness: Theme.of(context).brightness,
-      ).copyWith(
-        background: Color.alphaBlend(
-            appColorsMap[AppColorsEnum.gray]![900]!.withOpacity(0.90),
-            appColorsMap[tailwindColor]![900]!),
-      );
-      final containerColor = (colorScheme.brightness == Brightness.dark)
-          ? colorScheme.secondaryContainer.withOpacity(0.07)
-          : Color.alphaBlend(
-              Colors.black.withOpacity(0.85), colorScheme.secondaryContainer);
-
-      // final plusBackgroundColor = (colorScheme.brightness == Brightness.dark)
-      //     ? colorScheme.onBackground.withOpacity(0.75)
-      //     : colorScheme.background.withOpacity(0.75);
+      final colorScheme = getColorScheme(context, tailwindColor);
+      final containerColor = getContainerColor(colorScheme);
 
       return Theme(
         data: getFlexThemeData(
@@ -60,6 +46,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
               ),
             ),
             leading: BackButton(
+              color: colorScheme.primary,
               onPressed: () {
                 Beamer.of(context).popRoute();
               },

@@ -18,6 +18,7 @@ class LoggingActionDispatcher extends ActionDispatcher {
   ]) {
     print('Action invoked: $action($intent) from $context');
     super.invokeAction(action, intent, context);
+    return null;
   }
 }
 
@@ -44,6 +45,7 @@ class UpdateTextAction extends Action<Intent> {
         selection: TextSelection.collapsed(offset: text.length),
       );
     }
+    return null;
   }
 }
 
@@ -175,7 +177,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
                             // suffixIcon: state.isRunning ? _CircularLoading() : null,
                             hintStyle: GoogleFonts.jetBrainsMono(
                               fontSize: 13,
-                              color: Color(0xffc7c7c7),
+                              color: Theme.of(context).colorScheme.primary,
                               fontWeight: FontWeight.w300,
                             ),
                             enabledBorder: InputBorder.none,
@@ -184,7 +186,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
                           ),
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 13,
-                            color: Color(0xffc7c7c7),
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w300,
                           ),
                         ),
@@ -203,11 +205,11 @@ class _TerminalPanelState extends State<TerminalPanel> {
   Color getTerminalLineColor(BuildContext context, TerminalLineType type) {
     switch (type) {
       case TerminalLineType.input:
-        return Theme.of(context).colorScheme.secondaryContainer;
+        return Theme.of(context).colorScheme.primary;
       case TerminalLineType.output:
         return Theme.of(context).colorScheme.onBackground.withOpacity(0.8);
       case TerminalLineType.error:
-        return Theme.of(context).colorScheme.errorContainer;
+        return Theme.of(context).colorScheme.error;
     }
   }
 }

@@ -96,13 +96,9 @@ class AppScreen extends StatefulWidget {
 }
 
 class _AppScreenState extends State<AppScreen> {
-  late final ColorScheme colorScheme =
-      getColorScheme(context, AppColorsEnum.stone);
+  late ColorScheme colorScheme = getColorScheme(context, AppColorsEnum.stone);
 
-  late final Color containerColor = (colorScheme.brightness == Brightness.dark)
-      ? colorScheme.secondaryContainer.withOpacity(0.07)
-      : Color.alphaBlend(
-          Colors.black.withOpacity(0.85), colorScheme.secondaryContainer);
+  late Color containerColor = getContainerColor(colorScheme);
 
   late final leftRouterDelegate = BeamerDelegate(
     initialPath: '/home',
@@ -135,6 +131,10 @@ class _AppScreenState extends State<AppScreen> {
 
   @override
   void didChangeDependencies() {
+    // Change the colorsScheme when Brightness changes.
+    colorScheme = getColorScheme(context, AppColorsEnum.stone);
+    containerColor = getContainerColor(colorScheme);
+
     super.didChangeDependencies();
     Beamer.of(context).addListener(_setStateListener);
   }
@@ -172,13 +172,6 @@ final routerDelegate = BeamerDelegate(
       '*': (context, state, data) => AppScreen(),
     },
   ),
-  // locationBuilder: RoutesLocationBuilder(
-  //   routes: {
-  //     // Return either Widgets or BeamPages if more customization is needed
-  //     '/': (context, state, data) => HomeScreen(),
-  //     '/details': (context, state, data) => DetailsScreen(),
-  //   },
-  // ),
 );
 
 class AppView extends StatelessWidget {
