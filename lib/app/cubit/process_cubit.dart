@@ -20,6 +20,7 @@ enum TerminalLineType {
 class TerminalLine {
   final String data;
   final TerminalLineType type;
+
   // DateTime timestamp;
 
   const TerminalLine({required this.data, required this.type});
@@ -107,8 +108,8 @@ class ProcessCubit extends Cubit<ProcessItem> {
     processTimer = Timer(Duration(seconds: 10), () async {
       state.copyWith(isLongRunning: true);
 
-      const MacOSNotificationDetails macOSNotificationDetails =
-          MacOSNotificationDetails(
+      const DarwinNotificationDetails macOSNotificationDetails =
+          DarwinNotificationDetails(
         presentSound: true,
         presentAlert: true,
         presentBadge: true,
@@ -126,8 +127,8 @@ class ProcessCubit extends Cubit<ProcessItem> {
   void queueActions(List<ActionModel> actions) {
     final updatedQueue = [...state.queue, ...actions];
     emit(state.copyWith(queue: updatedQueue));
-    print('queue is ${updatedQueue}');
-    print('process is ${process}');
+    print('queue is $updatedQueue');
+    print('process is $process');
     if (process == null && updatedQueue.isNotEmpty) {
       processCommand(item: updatedQueue.first);
     }
@@ -139,7 +140,7 @@ class ProcessCubit extends Cubit<ProcessItem> {
   }) async {
     final String input = manualInput ?? item!.value;
 
-    print("input is ${input}");
+    print("input is $input");
 
     emit(
       state.copyWith(

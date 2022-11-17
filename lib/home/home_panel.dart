@@ -151,12 +151,12 @@ class HomePanel extends StatelessWidget {
                             Expanded(
                               child: TextButton(
                                 style: TextButton.styleFrom(
+                                  foregroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .onBackground,
                                   textStyle:
                                       Theme.of(context).textTheme.bodyMedium,
                                   alignment: Alignment.centerLeft,
-                                  primary: Theme.of(context)
-                                      .colorScheme
-                                      .onBackground,
                                   // backgroundColor:
                                   //     colorScheme.primaryContainer,
                                   padding: const EdgeInsets.symmetric(
@@ -180,11 +180,11 @@ class HomePanel extends StatelessWidget {
                         children: [
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
+                              foregroundColor:
+                                  appColorsMap[group.items.first.color]![500]!,
                               minimumSize: Size.square(36),
                               padding: EdgeInsets.symmetric(horizontal: 16),
                               textStyle: Theme.of(context).textTheme.bodySmall,
-                              primary:
-                                  appColorsMap[group.items.first.color]![500]!,
                               side: BorderSide(
                                 color: appColorsMap[group.items.first.color]![
                                     500]!,
@@ -219,9 +219,9 @@ class HomePanel extends StatelessWidget {
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               minimumSize: Size.square(36),
-                              padding: EdgeInsets.zero,
-                              primary:
+                              backgroundColor:
                                   appColorsMap[group.items.first.color]![500]!,
+                              padding: EdgeInsets.zero,
                             ),
                             onPressed: () {},
                             child: Icon(
@@ -243,7 +243,7 @@ class HomePanel extends StatelessWidget {
                 dashPattern: [8, 8],
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    primary: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     padding: EdgeInsets.all(12),
                     elevation: 0,
                     backgroundColor: Colors.transparent,

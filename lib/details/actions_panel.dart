@@ -64,12 +64,8 @@ class ActionsPanel extends StatelessWidget {
                   for (int i = 0; i < state.actions.length; i++)
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        elevation: 0,
+                        foregroundColor: colorScheme.primary, elevation: 0,
                         padding: EdgeInsets.zero,
-                        // shape: RoundedRectangleBorder(
-                        //   borderRadius: BorderRadius.circular(16),
-                        // ),
-                        primary: colorScheme.primary,
                         // backgroundColor: containerColor.withOpacity(0.1),
                         // side: BorderSide
                         //     .none,
@@ -121,7 +117,7 @@ class ActionsPanel extends StatelessWidget {
                     dashPattern: [8, 8],
                     child: TextButton(
                       style: TextButton.styleFrom(
-                        primary: colorScheme.primary,
+                        foregroundColor: colorScheme.primary,
                         padding: EdgeInsets.all(12),
                         elevation: 0,
                         backgroundColor: Colors.transparent,
@@ -174,9 +170,10 @@ class ActionsPanel extends StatelessWidget {
                         height: 36,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
+                            foregroundColor:
+                                colorScheme.onBackground.withOpacity(0.75),
                             padding: EdgeInsets.zero,
                             elevation: 0,
-                            primary: colorScheme.onBackground.withOpacity(0.75),
                           ),
                           onPressed: () {},
                           child: Icon(
@@ -192,12 +189,13 @@ class ActionsPanel extends StatelessWidget {
                         height: 36,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
+                            foregroundColor:
+                                colorScheme.onBackground.withOpacity(0.75),
                             padding: EdgeInsets.zero,
                             elevation: 0,
                             backgroundColor: state.notification.isEnabled
                                 ? colorScheme.primaryContainer
                                 : null,
-                            primary: colorScheme.onBackground.withOpacity(0.75),
                           ),
                           onPressed: () async {
                             context.read<DetailCubit>().toggleNotification();
@@ -208,9 +206,9 @@ class ActionsPanel extends StatelessWidget {
                                 ?.requestPermissions(
                                     alert: true, badge: true, sound: true);
 
-                            const MacOSNotificationDetails
+                            const DarwinNotificationDetails
                                 macOSNotificationDetails =
-                                MacOSNotificationDetails(
+                                DarwinNotificationDetails(
                               presentSound: true,
                               presentAlert: true,
                               presentBadge: true,

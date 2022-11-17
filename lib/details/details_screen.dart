@@ -1,6 +1,5 @@
 import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
-import 'package:dev_cleaner/tailwind_colors.dart';
 import 'package:dev_cleaner/util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,9 +57,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
               preferredSize: const Size.fromHeight(36),
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
+                  foregroundColor: colorScheme.onBackground,
                   elevation: 0,
                   backgroundColor: colorScheme.onBackground.withOpacity(0.07),
-                  primary: colorScheme.onBackground,
                   minimumSize: Size(32, 32),
                 ),
                 onPressed: () {},

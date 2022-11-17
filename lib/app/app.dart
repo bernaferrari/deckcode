@@ -92,7 +92,7 @@ class AppScreen extends StatefulWidget {
   const AppScreen({Key? key}) : super(key: key);
 
   @override
-  _AppScreenState createState() => _AppScreenState();
+  State<AppScreen> createState() => _AppScreenState();
 }
 
 class _AppScreenState extends State<AppScreen> {
@@ -206,13 +206,11 @@ ThemeData getFlexThemeData(
 }) {
   if (brightness == Brightness.light) {
     return FlexThemeData.light(
-      useSubThemes: true,
+      // useSubThemes: true,
       colors: (colorScheme != null)
           ? FlexSchemeColor(
               primary: colorScheme.primary,
-              primaryVariant: colorScheme.primaryContainer,
               secondary: colorScheme.secondary,
-              secondaryVariant: colorScheme.secondaryContainer,
               error: colorScheme.error,
             )
           : null,
@@ -227,20 +225,15 @@ ThemeData getFlexThemeData(
     ).copyWith(colorScheme: colorScheme);
   } else {
     return FlexThemeData.dark(
-      useSubThemes: true,
       colors: (colorScheme != null)
           ? FlexSchemeColor(
               primary: colorScheme.primary,
-              primaryVariant: colorScheme.primaryContainer,
               secondary: colorScheme.secondary,
-              secondaryVariant: colorScheme.secondaryContainer,
               error: colorScheme.error,
             )
           : FlexSchemeColor(
               primary: Colors.white,
-              primaryVariant: Colors.white,
               secondary: Colors.white,
-              secondaryVariant: Colors.white,
               error: Colors.red,
             ),
       subThemesData: FlexSubThemesData(

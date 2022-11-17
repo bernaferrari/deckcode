@@ -133,8 +133,8 @@ class _CRUDGroupPageState extends State<CRUDGroupPage> {
           const SizedBox(height: 16),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              primary: primaryColor,
-              onPrimary: backgroundDialogColor,
+              foregroundColor: backgroundDialogColor,
+              backgroundColor: primaryColor,
             ),
             label: Text('Save'),
             icon: const Icon(Icons.check_rounded),
@@ -143,7 +143,7 @@ class _CRUDGroupPageState extends State<CRUDGroupPage> {
           if (widget.previousWallet != null) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(primary: primaryColor),
+              style: OutlinedButton.styleFrom(foregroundColor: primaryColor),
               label: Text('Delete'),
               icon: const Icon(Icons.delete_outline_outlined),
               onPressed: onDelete,
@@ -151,7 +151,7 @@ class _CRUDGroupPageState extends State<CRUDGroupPage> {
           ],
           const SizedBox(height: 8),
           TextButton.icon(
-            style: TextButton.styleFrom(primary: primaryColor),
+            style: TextButton.styleFrom(foregroundColor: primaryColor),
             label: Text('Cancel'),
             icon: const Icon(Icons.close_rounded),
             onPressed: () => Navigator.of(context).pop(),

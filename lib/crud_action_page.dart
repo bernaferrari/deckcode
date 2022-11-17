@@ -198,8 +198,8 @@ class _CRUDActionPageState extends State<CRUDActionPage> {
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        primary: primaryColor,
-                        onPrimary: backgroundDialogColor,
+                        foregroundColor: backgroundDialogColor,
+                        backgroundColor: primaryColor,
                       ),
                       label: Text('Save'),
                       icon: const Icon(Icons.check_rounded),
@@ -208,7 +208,8 @@ class _CRUDActionPageState extends State<CRUDActionPage> {
                     if (widget.model != null) ...[
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(primary: primaryColor),
+                        style: OutlinedButton.styleFrom(
+                            foregroundColor: primaryColor),
                         label: Text('Delete'),
                         icon: const Icon(Icons.delete_outline_outlined),
                         onPressed: onDelete,
@@ -216,7 +217,8 @@ class _CRUDActionPageState extends State<CRUDActionPage> {
                     ],
                     const SizedBox(height: 8),
                     TextButton.icon(
-                      style: TextButton.styleFrom(primary: primaryColor),
+                      style:
+                          TextButton.styleFrom(foregroundColor: primaryColor),
                       label: Text('Cancel'),
                       icon: const Icon(Icons.close_rounded),
                       onPressed: () => Navigator.of(context).pop(),

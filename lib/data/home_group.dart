@@ -1,9 +1,6 @@
-import 'package:dev_cleaner/data/notification_model.dart';
 import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 
-import '../tailwind_colors.dart';
-import 'action_model.dart';
 import 'item_model.dart';
 
 part 'home_group.g.dart';
