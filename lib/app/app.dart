@@ -103,13 +103,13 @@ class _AppScreenState extends State<AppScreen> {
   late final leftRouterDelegate = BeamerDelegate(
     initialPath: '/home',
     locationBuilder: (routeInformation, _) {
-      if (routeInformation.location!.contains('home')) {
+      if (routeInformation.uri.path!.contains('home')) {
         return LeftLocation(
           routeInformation,
           containerColor: containerColor,
         );
       }
-      return NotFound(path: routeInformation.location!);
+      return NotFound(path: routeInformation.uri.path!);
     },
   );
 
@@ -117,13 +117,13 @@ class _AppScreenState extends State<AppScreen> {
     initialPath: '/terminal',
     updateFromParent: false,
     locationBuilder: (routeInformation, _) {
-      if (routeInformation.location!.contains('terminal')) {
+      if (routeInformation.uri.path!.contains('terminal')) {
         return RightLocation(
           routeInformation,
           containerColor: containerColor,
         );
       }
-      return NotFound(path: routeInformation.location!);
+      return NotFound(path: routeInformation.uri.path!);
     },
   );
 

@@ -81,7 +81,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Container(
@@ -171,7 +171,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
                           },
                           decoration: InputDecoration(
                             prefixIcon: Icon(
-                              PhosphorIcons.caretRight,
+                              PhosphorIcons.caretRight(PhosphorIconsStyle.regular),
                               size: 16,
                             ),
                             // suffixIcon: state.isRunning ? _CircularLoading() : null,
@@ -207,7 +207,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
       case TerminalLineType.input:
         return Theme.of(context).colorScheme.primary;
       case TerminalLineType.output:
-        return Theme.of(context).colorScheme.onBackground.withOpacity(0.8);
+        return Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8);
       case TerminalLineType.error:
         return Theme.of(context).colorScheme.error;
     }

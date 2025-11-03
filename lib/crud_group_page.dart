@@ -87,7 +87,7 @@ class _CRUDGroupPageState extends State<CRUDGroupPage> {
           const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
-              color: primaryColorWeaker.withOpacity(0.10),
+              color: primaryColorWeaker.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(16.0),
             ),
             padding:
@@ -98,7 +98,7 @@ class _CRUDGroupPageState extends State<CRUDGroupPage> {
                   'Optional',
                   style: Theme.of(context)
                       .textTheme
-                      .overline!
+                      .labelSmall!
                       .copyWith(color: primaryColor),
                 ),
                 SizedBox(height: 8),

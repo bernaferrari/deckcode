@@ -28,15 +28,15 @@ class HomePanel extends StatelessWidget {
       }
 
       return Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.background,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         // appBar: AppBar(
         //   title: Text(
         //     state.name,
         //     style: TextStyle(
-        //       color: colorScheme.onBackground,
+        //       color: colorScheme.onSurface,
         //     ),
         //   ),
-        //   backgroundColor: colorScheme.background,
+        //   backgroundColor: colorScheme.surface,
         //   actions: [],
         //   elevation: 0,
         // ),
@@ -59,7 +59,7 @@ class HomePanel extends StatelessWidget {
                   decoration: BoxDecoration(
                     // color: containerColor,
                     color: appColorsMap[group.items.first.color]![500]!
-                        .withOpacity(0.15),
+                        .withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
@@ -76,7 +76,7 @@ class HomePanel extends StatelessWidget {
                                 // color: colorScheme.primaryContainer,
                                 ),
                             child: Icon(
-                              PhosphorIcons.wine,
+                              PhosphorIcons.wine(PhosphorIconsStyle.regular),
                               size: 16,
                               color: Colors.white,
                             ),
@@ -142,7 +142,7 @@ class HomePanel extends StatelessWidget {
                                     .queueActions(item.actions);
                               },
                               child: Icon(
-                                PhosphorIcons.playFill,
+                                PhosphorIcons.playCircle(PhosphorIconsStyle.regular),
                                 size: 16,
                                 color: appColorsMap[group.items.first.color]![
                                     500]!,
@@ -153,7 +153,7 @@ class HomePanel extends StatelessWidget {
                                 style: TextButton.styleFrom(
                                   foregroundColor: Theme.of(context)
                                       .colorScheme
-                                      .onBackground,
+                                      .onSurface,
                                   textStyle:
                                       Theme.of(context).textTheme.bodyMedium,
                                   alignment: Alignment.centerLeft,
@@ -193,7 +193,7 @@ class HomePanel extends StatelessWidget {
                             onPressed: () {},
                             label: Text("codelessly"),
                             icon: Icon(
-                              PhosphorIcons.folder,
+                              PhosphorIcons.folder(PhosphorIconsStyle.regular),
                               size: 16,
                             ),
                           ),
@@ -209,7 +209,7 @@ class HomePanel extends StatelessWidget {
                             ),
                             onPressed: () {},
                             child: Icon(
-                              PhosphorIcons.pencil,
+                              PhosphorIcons.pencil(PhosphorIconsStyle.regular),
                               size: 16,
                               color:
                                   appColorsMap[group.items.first.color]![500]!,
@@ -225,7 +225,7 @@ class HomePanel extends StatelessWidget {
                             ),
                             onPressed: () {},
                             child: Icon(
-                              PhosphorIcons.plus,
+                              PhosphorIcons.plus(PhosphorIconsStyle.regular),
                               size: 16,
                             ),
                           ),
@@ -235,12 +235,13 @@ class HomePanel extends StatelessWidget {
                   ),
                 ),
               DottedBorder(
-                borderType: BorderType.RRect,
-                color: Theme.of(context).colorScheme.primary,
-                radius: Radius.circular(defaultBorderRadius),
-                strokeCap: StrokeCap.round,
-                padding: EdgeInsets.zero,
-                dashPattern: [8, 8],
+                options: RoundedRectDottedBorderOptions(
+                  radius: Radius.circular(defaultBorderRadius),
+                  color: Theme.of(context).colorScheme.primary,
+                  strokeCap: StrokeCap.round,
+                  padding: EdgeInsets.zero,
+                  dashPattern: [8, 8],
+                ),
                 child: TextButton(
                   style: TextButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.primary,
@@ -250,7 +251,7 @@ class HomePanel extends StatelessWidget {
                   ),
                   onPressed: () {},
                   child: Center(
-                    child: Icon(PhosphorIcons.plus, size: 16),
+                    child: Icon(PhosphorIcons.plus(PhosphorIconsStyle.regular), size: 16),
                   ),
                 ),
               ),

@@ -36,7 +36,7 @@ class _CRUDActionPageState extends State<CRUDActionPage> {
   late final CodeController codeController = CodeController(
     text: widget.model?.value ?? '',
     language: bash,
-    theme: monokaiTheme,
+    // theme: monokaiTheme,
   );
 
   late final TextEditingController targetEditingController =
@@ -109,7 +109,7 @@ class _CRUDActionPageState extends State<CRUDActionPage> {
                         clipBehavior: Clip.hardEdge,
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: primaryColorWeaker.withOpacity(0.40),
+                            color: primaryColorWeaker.withValues(alpha: 0.40),
                             width: 1,
                           ),
                           borderRadius:
@@ -290,7 +290,7 @@ class _CodeEditorState extends State<CodeEditor> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(defaultBorderRadius),
           border: Border.all(
-            color: Theme.of(context).colorScheme.onBackground,
+            color: Theme.of(context).colorScheme.onSurface,
             width: 1,
           ),
         ),

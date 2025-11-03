@@ -36,12 +36,12 @@ class _DetailsScreenState extends State<DetailsScreen> {
           textTheme: Theme.of(context).textTheme,
         ),
         child: Scaffold(
-          backgroundColor: colorScheme.background,
+          backgroundColor: colorScheme.surface,
           appBar: AppBar(
             title: Text(
               state.name,
               style: TextStyle(
-                color: colorScheme.onBackground,
+                color: colorScheme.onSurface,
               ),
             ),
             leading: BackButton(
@@ -50,16 +50,16 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 Beamer.of(context).popRoute();
               },
             ),
-            backgroundColor: colorScheme.background,
+            backgroundColor: colorScheme.surface,
             actions: [],
             elevation: 0,
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(36),
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: colorScheme.onBackground,
+                  foregroundColor: colorScheme.onSurface,
                   elevation: 0,
-                  backgroundColor: colorScheme.onBackground.withOpacity(0.07),
+                  backgroundColor: colorScheme.onSurface.withValues(alpha: 0.07),
                   minimumSize: Size(32, 32),
                 ),
                 onPressed: () {},
@@ -67,8 +67,8 @@ class _DetailsScreenState extends State<DetailsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      PhosphorIcons.folderBold,
-                      color: colorScheme.onBackground,
+                      PhosphorIcons.folder(PhosphorIconsStyle.bold),
+                      color: colorScheme.onSurface,
                       size: 16,
                     ),
                     SizedBox(width: 8),
@@ -76,7 +76,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                       child: Text(
                         'codelessly/firebase',
                         style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                              color: colorScheme.onBackground,
+                              color: colorScheme.onSurface,
                               fontWeight: FontWeight.w400,
                               fontSize: 14,
                             ),
@@ -106,12 +106,12 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 builder: (context, state) {
               if (state?.isRunning == true) {
                 return Icon(
-                  PhosphorIcons.stopFill,
+                  PhosphorIcons.stop(PhosphorIconsStyle.fill),
                   color: colorScheme.onPrimaryContainer,
                 );
               } else {
                 return Icon(
-                  PhosphorIcons.playFill,
+                  PhosphorIcons.play(PhosphorIconsStyle.fill),
                   color: colorScheme.onPrimaryContainer,
                 );
               }

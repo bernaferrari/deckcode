@@ -30,7 +30,7 @@ class _HomeScreenState extends State<SuperiorHomeScreen> {
         brightness: Theme.of(context).brightness,
       ).copyWith(
         background: Color.alphaBlend(
-            appColorsMap[AppColorsEnum.gray]![900]!.withOpacity(0.90),
+            appColorsMap[AppColorsEnum.gray]![900]!.withValues(alpha: 0.90),
             appColorsMap[tailwindColor]![900]!),
       );
 
@@ -49,16 +49,16 @@ class _HomeScreenState extends State<SuperiorHomeScreen> {
                     height: 32,
                     width: 32,
                     child: Icon(
-                      PhosphorIcons.house,
+                      PhosphorIcons.house(PhosphorIconsStyle.regular),
                       size: 16,
                     ),
                   ),
                   Container(
                     decoration: BoxDecoration(
-                      color: colorScheme.background,
+                      color: colorScheme.surface,
                       border: Border(
                         bottom: BorderSide(
-                          color: colorScheme.onBackground.withOpacity(0.5),
+                          color: colorScheme.onSurface.withValues(alpha: 0.5),
                           width: 1,
                         ),
                       ),
@@ -78,7 +78,7 @@ class _HomeScreenState extends State<SuperiorHomeScreen> {
                           onTap: () {},
                           child: Padding(
                             padding: const EdgeInsets.all(8.0),
-                            child: Icon(PhosphorIcons.x, size: 16),
+                            child: Icon(PhosphorIcons.x(PhosphorIconsStyle.regular), size: 16),
                           ),
                         ),
                       ],
@@ -86,7 +86,7 @@ class _HomeScreenState extends State<SuperiorHomeScreen> {
                   ),
                   SizedBox(width: 16),
                   Icon(
-                    PhosphorIcons.plus,
+                    PhosphorIcons.plus(PhosphorIconsStyle.regular),
                     size: 16,
                   ),
                 ],

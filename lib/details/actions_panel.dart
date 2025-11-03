@@ -66,7 +66,7 @@ class ActionsPanel extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: colorScheme.primary, elevation: 0,
                         padding: EdgeInsets.zero,
-                        // backgroundColor: containerColor.withOpacity(0.1),
+                        // backgroundColor: containerColor.withValues(alpha: 0.1),
                         // side: BorderSide
                         //     .none,
                         side: BorderSide(
@@ -77,7 +77,7 @@ class ActionsPanel extends StatelessWidget {
                         //BorderSide(width: 0, color: colorScheme.onPrimaryContainer)
                         // backgroundColor: colorScheme
                         //     .secondaryContainer
-                        //     .withOpacity(0.14)
+                        //     .withValues(alpha: 0.14)
                         // backgroundColor: appColorsMap[
                         //     getColorNameFromActionType(
                         //         state.actions[i].type)]![500],
@@ -99,7 +99,7 @@ class ActionsPanel extends StatelessWidget {
                                   fontSize: 14,
                                   color: Theme.of(context)
                                       .colorScheme
-                                      .onBackground,
+                                      .onSurface,
                                   fontWeight: FontWeight.w400,
                                 ),
                               ),
@@ -109,12 +109,13 @@ class ActionsPanel extends StatelessWidget {
                       ),
                     ),
                   DottedBorder(
-                    borderType: BorderType.RRect,
-                    color: colorScheme.primary,
-                    radius: Radius.circular(defaultBorderRadius),
-                    strokeCap: StrokeCap.round,
-                    padding: EdgeInsets.zero,
-                    dashPattern: [8, 8],
+                    options: RoundedRectDottedBorderOptions(
+                      radius: Radius.circular(defaultBorderRadius),
+                      color: colorScheme.primary,
+                      strokeCap: StrokeCap.round,
+                      padding: EdgeInsets.zero,
+                      dashPattern: [8, 8],
+                    ),
                     child: TextButton(
                       style: TextButton.styleFrom(
                         foregroundColor: colorScheme.primary,
@@ -124,7 +125,7 @@ class ActionsPanel extends StatelessWidget {
                       ),
                       onPressed: () => showAddEditDialog(context),
                       child: Center(
-                        child: Icon(PhosphorIcons.plus, size: 16),
+                        child: Icon(PhosphorIcons.plus(PhosphorIconsStyle.regular), size: 16),
                       ),
                     ),
                   ),
@@ -147,7 +148,7 @@ class ActionsPanel extends StatelessWidget {
                     color: containerColor,
                   ),
                   foregroundDecoration: BoxDecoration(
-                    color: colorScheme.background,
+                    color: colorScheme.surface,
                     borderRadius: BorderRadius.only(
                       topRight: Radius.circular(defaultBorderRadius),
                     ),
@@ -171,13 +172,13 @@ class ActionsPanel extends StatelessWidget {
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor:
-                                colorScheme.onBackground.withOpacity(0.75),
+                                colorScheme.onSurface.withValues(alpha: 0.75),
                             padding: EdgeInsets.zero,
                             elevation: 0,
                           ),
                           onPressed: () {},
                           child: Icon(
-                            PhosphorIcons.speakerSlash,
+                            PhosphorIcons.speakerSlash(PhosphorIconsStyle.regular),
                             size: 16,
                             color: colorScheme.secondary,
                           ),
@@ -190,7 +191,7 @@ class ActionsPanel extends StatelessWidget {
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor:
-                                colorScheme.onBackground.withOpacity(0.75),
+                                colorScheme.onSurface.withValues(alpha: 0.75),
                             padding: EdgeInsets.zero,
                             elevation: 0,
                             backgroundColor: state.notification.isEnabled
@@ -223,7 +224,7 @@ class ActionsPanel extends StatelessWidget {
                             );
                           },
                           child: Icon(
-                            PhosphorIcons.notification,
+                            PhosphorIcons.notification(PhosphorIconsStyle.regular),
                             size: 16,
                             color: state.notification.isEnabled
                                 ? colorScheme.onPrimaryContainer

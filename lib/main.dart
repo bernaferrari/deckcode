@@ -8,10 +8,8 @@ import 'data/action_type.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  BlocOverrides.runZoned(
-    () => runApp(App()),
-    blocObserver: AppBlocObserver(),
-  );
+  Bloc.observer = AppBlocObserver();
+  runApp(const App());
 }
 
 // String detectFramework(String parentPath, List<io.FileSystemEntity> files) {

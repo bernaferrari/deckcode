@@ -6,11 +6,11 @@ Color getScaffoldDialogBackgroundColor(
     BuildContext context, AppColorsEnum colorName) {
   return Theme.of(context).brightness == Brightness.dark
       ? Color.alphaBlend(
-          Colors.black.withOpacity(0.40),
+          Colors.black.withValues(alpha: 0.40),
           appColorsMap[colorName]![900]!,
         )
       : Color.alphaBlend(
-          Colors.white.withOpacity(0.40),
+          Colors.white.withValues(alpha: 0.40),
           appColorsMap[colorName]![100]!,
         );
 }
@@ -19,11 +19,11 @@ Color getScaffoldDialogBackgroundColorDarker(
     BuildContext context, AppColorsEnum colorName) {
   return Theme.of(context).brightness == Brightness.dark
       ? Color.alphaBlend(
-          Colors.black.withOpacity(0.75),
+          Colors.black.withValues(alpha: 0.75),
           appColorsMap[colorName]![900]!,
         )
       : Color.alphaBlend(
-          Colors.white.withOpacity(0.40),
+          Colors.white.withValues(alpha: 0.40),
           appColorsMap[colorName]![100]!,
         );
 }
@@ -43,7 +43,7 @@ Color getPrimaryColorWeaker(BuildContext context, AppColorsEnum colorName) {
 Color getBackgroundDialogColor(BuildContext context, AppColorsEnum colorName) {
   return Theme.of(context).brightness == Brightness.dark
       ? Color.alphaBlend(
-          Colors.black.withOpacity(0.60),
+          Colors.black.withValues(alpha: 0.60),
           appColorsMap[colorName]![900]!,
         )
       : appColorsMap[colorName]![100]!;
@@ -52,7 +52,7 @@ Color getBackgroundDialogColor(BuildContext context, AppColorsEnum colorName) {
 Color getSurfaceDialogColor(BuildContext context, AppColorsEnum colorName) {
   return Theme.of(context).brightness == Brightness.dark
       ? Color.alphaBlend(
-          Colors.black.withOpacity(0.20),
+          Colors.black.withValues(alpha: 0.20),
           appColorsMap[colorName]![900]!,
         )
       : appColorsMap[colorName]![100]!;
@@ -109,7 +109,7 @@ class DialogScreenBase extends StatelessWidget {
                     color: backgroundDialogColor ??
                         (Theme.of(context).brightness == Brightness.dark
                             ? Color.alphaBlend(
-                                Colors.black.withOpacity(0.60),
+                                Colors.black.withValues(alpha: 0.60),
                                 appColorsMap[colorName]![900]!,
                               )
                             : appColorsMap[colorName]![100]!),

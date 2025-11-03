@@ -9,7 +9,7 @@ ColorScheme getColorScheme(BuildContext context,
   ).copyWith(
     background: Theme.of(context).brightness == Brightness.dark
         ? Color.alphaBlend(
-            appColorsMap[AppColorsEnum.gray]![900]!.withOpacity(0.90),
+            appColorsMap[AppColorsEnum.gray]![900]!.withValues(alpha: 0.90),
             appColorsMap[tailwindColor]![900]!)
         : Colors.white,
   );
@@ -17,5 +17,5 @@ ColorScheme getColorScheme(BuildContext context,
 
 Color getContainerColor(ColorScheme colorScheme) =>
     (colorScheme.brightness == Brightness.dark)
-        ? colorScheme.secondaryContainer.withOpacity(0.15)
-        : colorScheme.secondaryContainer.withOpacity(0.50);
+        ? colorScheme.secondaryContainer.withValues(alpha: 0.15)
+        : colorScheme.secondaryContainer.withValues(alpha: 0.50);

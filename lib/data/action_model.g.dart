@@ -7,13 +7,13 @@ part of 'action_model.dart';
 // **************************************************************************
 
 ActionModel _$ActionModelFromJson(Map<String, dynamic> json) => ActionModel(
-      type: $enumDecode(_$ActionTypeEnumMap, json['type']),
-      value: json['value'] as String,
-    );
+  type: $enumDecode(_$ActionTypeEnumMap, json['type']),
+  value: json['value'] as String,
+);
 
 Map<String, dynamic> _$ActionModelToJson(ActionModel instance) =>
     <String, dynamic>{
-      'type': _$ActionTypeEnumMap[instance.type],
+      'type': _$ActionTypeEnumMap[instance.type]!,
       'value': instance.value,
     };
 
