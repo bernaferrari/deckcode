@@ -4,8 +4,8 @@ import 'package:dev_cleaner/theme/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-/// Widget to display workflow statistics
-class WorkflowStatsPanel extends StatelessWidget {
+/// Widget to display workflow statistics with smooth animations
+class WorkflowStatsPanel extends StatefulWidget {
   final HomeModel? homeModel;
   final FavoritesState favoritesState;
   final RecentWorkflowsState recentState;
@@ -20,8 +20,43 @@ class WorkflowStatsPanel extends StatelessWidget {
   }) : super(key: key);
 
   @override
+  State<WorkflowStatsPanel> createState() => _WorkflowStatsPanelState();
+}
+
+class _WorkflowStatsPanelState extends State<WorkflowStatsPanel>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 500),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 0.95, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+    );
+    _animationController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (homeModel == null) {
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: _buildStatsPanel(context),
+    );
+  }
+
+  Widget _buildStatsPanel(BuildContext context) {
+    if (widget.homeModel == null) {
       return const SizedBox.shrink();
     }
 
@@ -60,7 +95,7 @@ class WorkflowStatsPanel extends StatelessWidget {
             context,
             icon: PhosphorIcons.play(PhosphorIconsStyle.fill),
             label: 'Executions',
-            value: totalExecutions.toString(),
+            value: widget.totalExecutions.toString(),
             color: Colors.green,
           ),
           SizedBox(width: DesignSystem.md),
@@ -121,7 +156,7 @@ class WorkflowStatsPanel extends StatelessWidget {
   }
 
   Map<String, int> _calculateStats() {
-    if (homeModel == null) {
+    if (widget.homeModel == null) {
       return {
         'total': 0,
         'favorites': 0,
@@ -131,15 +166,15 @@ class WorkflowStatsPanel extends StatelessWidget {
     }
 
     int totalWorkflows = 0;
-    for (final group in homeModel!.groups) {
+    for (final group in widget.homeModel!.groups) {
       totalWorkflows += group.items.length;
     }
 
     return {
       'total': totalWorkflows,
-      'favorites': favoritesState.count,
-      'recent': recentState.count,
-      'groups': homeModel!.groups.length,
+      'favorites': widget.favoritesState.count,
+      'recent': widget.recentState.count,
+      'groups': widget.homeModel!.groups.length,
     };
   }
 }

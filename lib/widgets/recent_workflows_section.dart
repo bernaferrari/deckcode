@@ -39,9 +39,12 @@ class RecentWorkflowsSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    return AnimatedOpacity(
+      opacity: 1.0,
+      duration: const Duration(milliseconds: 300),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
         // Header
         Padding(
           padding: EdgeInsets.symmetric(horizontal: DesignSystem.lg),
@@ -97,7 +100,8 @@ class RecentWorkflowsSection extends StatelessWidget {
           ),
         ),
         SizedBox(height: DesignSystem.lg),
-      ],
+        ],
+      ),
     );
   }
 
@@ -211,51 +215,55 @@ class FavoriteWorkflowsSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Header
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: DesignSystem.lg),
-          child: Row(
-            children: [
-              Icon(
-                PhosphorIcons.star(PhosphorIconsStyle.fill),
-                size: DesignSystem.iconSmall,
-                color: Colors.amber,
-              ),
-              SizedBox(width: DesignSystem.md),
-              Text(
-                'Favorites',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              SizedBox(width: DesignSystem.sm),
-              Text(
-                '(${favoriteIds.length})',
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: DesignSystem.md),
-        // Favorite workflows
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: DesignSystem.lg),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+    return AnimatedOpacity(
+      opacity: 1.0,
+      duration: const Duration(milliseconds: 300),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: DesignSystem.lg),
             child: Row(
-              children: favoriteIds
-                  .take(8)
-                  .map((workflowId) => _buildFavoriteChip(
-                        context,
-                        workflowId,
-                      ))
-                  .toList(),
+              children: [
+                Icon(
+                  PhosphorIcons.star(PhosphorIconsStyle.fill),
+                  size: DesignSystem.iconSmall,
+                  color: Colors.amber,
+                ),
+                SizedBox(width: DesignSystem.md),
+                Text(
+                  'Favorites',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                SizedBox(width: DesignSystem.sm),
+                Text(
+                  '(${favoriteIds.length})',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
             ),
           ),
-        ),
-        SizedBox(height: DesignSystem.lg),
-      ],
+          SizedBox(height: DesignSystem.md),
+          // Favorite workflows
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: DesignSystem.lg),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: favoriteIds
+                    .take(8)
+                    .map((workflowId) => _buildFavoriteChip(
+                          context,
+                          workflowId,
+                        ))
+                    .toList(),
+              ),
+            ),
+          ),
+          SizedBox(height: DesignSystem.lg),
+        ],
+      ),
     );
   }
 
