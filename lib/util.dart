@@ -17,5 +17,30 @@ ColorScheme getColorScheme(BuildContext context,
 
 Color getContainerColor(ColorScheme colorScheme) =>
     (colorScheme.brightness == Brightness.dark)
-        ? colorScheme.secondaryContainer.withValues(alpha: 0.15)
+        ? colorScheme.secondaryContainer.withValues(alpha: 0.25)
         : colorScheme.secondaryContainer.withValues(alpha: 0.50);
+
+Color getHoverColor(BuildContext context, Color baseColor) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  if (isDark) {
+    return baseColor.withValues(alpha: 0.20);
+  } else {
+    return baseColor.withValues(alpha: 0.10);
+  }
+}
+
+Color getTerminalLineColor(BuildContext context, String lineType) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final colorScheme = Theme.of(context).colorScheme;
+
+  switch (lineType) {
+    case 'input':
+      return isDark ? Colors.cyan[300]! : colorScheme.primary;
+    case 'output':
+      return isDark ? Colors.grey[300]! : colorScheme.onSurface.withValues(alpha: 0.8);
+    case 'error':
+      return isDark ? Colors.red[400]! : colorScheme.error;
+    default:
+      return isDark ? Colors.grey[300]! : colorScheme.onSurface;
+  }
+}
