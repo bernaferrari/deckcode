@@ -140,4 +140,18 @@ class HomeCubit extends Cubit<HomeModel?> {
     );
     emit(data);
   }
+
+  /// Add a new group to the current state
+  void addGroup(HomeGroup group) {
+    final currentState = state;
+    if (currentState == null) return;
+
+    final updatedGroups = [...currentState.groups, group];
+    final newState = HomeModel(
+      name: currentState.name,
+      description: currentState.description,
+      groups: updatedGroups,
+    );
+    emit(newState);
+  }
 }

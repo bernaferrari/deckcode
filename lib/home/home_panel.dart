@@ -2,6 +2,7 @@ import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/detail_cubit.dart';
 import 'package:dev_cleaner/app/cubit/home_cubit.dart';
 import 'package:dev_cleaner/data/home_model.dart';
+import 'package:dev_cleaner/services/makefile_import_service.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
 import 'package:dev_cleaner/theme/design_system.dart';
 import 'package:dev_cleaner/widgets/animation_helpers.dart';
@@ -33,10 +34,21 @@ class HomePanel extends StatelessWidget {
       if (state.groups.isEmpty) {
         return Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surface,
-          body: EmptyWorkflowState(
-            onCreateWorkflow: () {
-              // TODO: Show add workflow dialog
-            },
+          body: Center(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  EmptyWorkflowState(
+                    onCreateWorkflow: () {
+                      // TODO: Show add workflow dialog
+                    },
+                  ),
+                  SizedBox(height: DesignSystem.xl),
+                  _buildImportButton(context),
+                ],
+              ),
+            ),
           ),
         );
       }
@@ -231,5 +243,148 @@ class HomePanel extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Build the import Makefile button
+  Widget _buildImportButton(BuildContext context) {
+    return ElevatedButton.icon(
+      onPressed: () => _handleMakefileImport(context),
+      icon: Icon(PhosphorIcons.upload(PhosphorIconsStyle.regular)),
+      label: Text('Import Makefile'),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        padding: EdgeInsets.symmetric(
+          horizontal: DesignSystem.lg,
+          vertical: DesignSystem.md,
+        ),
+      ),
+    );
+  }
+
+  /// Handle Makefile import with file picker and confirmation
+  void _handleMakefileImport(BuildContext context) async {
+    try {
+      // Show loading dialog
+      if (!context.mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => Center(
+          child: CircularProgressIndicator(
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      );
+
+      // Quick import (file picker + parse)
+      final result = await MakefileImportService.quickImport();
+
+      // Close loading dialog
+      if (!context.mounted) return;
+      Navigator.pop(context);
+
+      if (!result.success) {
+        // Show error
+        if (!context.mounted) return;
+        _showImportErrorDialog(context, result.errorMessage ?? 'Unknown error');
+        return;
+      }
+
+      // Show confirmation dialog
+      if (!context.mounted) return;
+      _showImportConfirmationDialog(context, result);
+    } catch (e) {
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      _showImportErrorDialog(context, 'Unexpected error: $e');
+    }
+  }
+
+  /// Show import confirmation dialog
+  void _showImportConfirmationDialog(
+    BuildContext context,
+    ImportResult result,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Import Makefile'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Successfully parsed Makefile:'),
+            SizedBox(height: DesignSystem.md),
+            Text(
+              'File: ${result.fileName}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            Text(
+              'Targets: ${result.targetCount}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            SizedBox(height: DesignSystem.lg),
+            Text(
+              'Import targets as a new workflow group?',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _performImport(context, result);
+            },
+            child: Text('Import'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Show import error dialog
+  void _showImportErrorDialog(BuildContext context, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Import Error'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Perform the actual import - add groups to home cubit
+  void _performImport(BuildContext context, ImportResult result) {
+    try {
+      // Add all imported groups to home
+      for (final group in result.groups) {
+        context.read<HomeCubit>().addGroup(group);
+      }
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Successfully imported ${result.targetCount} targets',
+          ),
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      _showImportErrorDialog(context, 'Failed to import: $e');
+    }
   }
 }
