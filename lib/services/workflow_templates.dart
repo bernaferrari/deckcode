@@ -287,7 +287,7 @@ class WorkflowTemplates {
       return ItemModel(
         name: template.name,
         actions: actions,
-        color: _getColorForGroup(group.name),
+        color: getColorForGroup(group.name),
         notification: const NotificationModel(
           isEnabled: false,
           alert: false,
@@ -305,7 +305,7 @@ class WorkflowTemplates {
   }
 
   /// Get color for template group
-  static AppColorsEnum _getColorForGroup(String groupName) {
+  static AppColorsEnum getColorForGroup(String groupName) {
     switch (groupName.toLowerCase()) {
       case 'react':
         return AppColorsEnum.cyan;

@@ -2,6 +2,7 @@ import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/detail_cubit.dart';
 import 'package:dev_cleaner/app/cubit/home_cubit.dart';
 import 'package:dev_cleaner/data/home_model.dart';
+import 'package:dev_cleaner/home/templates_browser.dart';
 import 'package:dev_cleaner/services/makefile_import_service.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
 import 'package:dev_cleaner/theme/design_system.dart';
@@ -45,7 +46,14 @@ class HomePanel extends StatelessWidget {
                     },
                   ),
                   SizedBox(height: DesignSystem.xl),
-                  _buildImportButton(context),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildImportButton(context),
+                      SizedBox(width: DesignSystem.md),
+                      _buildTemplatesButton(context),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -254,6 +262,26 @@ class HomePanel extends StatelessWidget {
       style: ElevatedButton.styleFrom(
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        padding: EdgeInsets.symmetric(
+          horizontal: DesignSystem.lg,
+          vertical: DesignSystem.md,
+        ),
+      ),
+    );
+  }
+
+  /// Build the browse templates button
+  Widget _buildTemplatesButton(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: () {
+        showDialog(
+          context: context,
+          builder: (context) => const TemplatesBrowserDialog(),
+        );
+      },
+      icon: Icon(PhosphorIcons.package(PhosphorIconsStyle.regular)),
+      label: const Text('Browse Templates'),
+      style: OutlinedButton.styleFrom(
         padding: EdgeInsets.symmetric(
           horizontal: DesignSystem.lg,
           vertical: DesignSystem.md,
