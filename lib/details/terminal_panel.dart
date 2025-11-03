@@ -1,4 +1,5 @@
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
+import 'package:dev_cleaner/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -100,24 +101,38 @@ class _TerminalPanelState extends State<TerminalPanel> {
               builder: (context, state) {
                 return Column(
                   children: [
-                    Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16.0),
-                        itemCount: state.outputs.length,
-                        itemBuilder: (context, index) {
-                          return Text(
-                            state.outputs[index].data,
-                            // style: Theme.of(context).textTheme.bodyMedium,
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 13,
-                              color: getTerminalLineColor(
-                                  context, state.outputs[index].type),
-                              fontWeight: FontWeight.w300,
-                            ),
-                          );
-                        },
+                    // Show empty state if no outputs and not running
+                    if (state.outputs.isEmpty && !state.isRunning)
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            'Run a workflow to see output',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      )
+                    // Show terminal output
+                    else
+                      Expanded(
+                        child: state.outputs.isEmpty
+                            ? LoadingState(message: 'Process running...')
+                            : ListView.builder(
+                                padding: const EdgeInsets.all(16.0),
+                                itemCount: state.outputs.length,
+                                itemBuilder: (context, index) {
+                                  return Text(
+                                    state.outputs[index].data,
+                                    // style: Theme.of(context).textTheme.bodyMedium,
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 13,
+                                      color: getTerminalLineColor(
+                                          context, state.outputs[index].type),
+                                      fontWeight: FontWeight.w300,
+                                    ),
+                                  );
+                                },
+                              ),
                       ),
-                    ),
                     if (state.isRunning)
                       SizedBox(
                         height: 2,
