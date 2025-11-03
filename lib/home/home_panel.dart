@@ -1,5 +1,6 @@
 import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/detail_cubit.dart';
+import 'package:dev_cleaner/app/cubit/favorites_cubit.dart';
 import 'package:dev_cleaner/app/cubit/home_cubit.dart';
 import 'package:dev_cleaner/app/cubit/workflow_search.dart';
 import 'package:dev_cleaner/data/home_model.dart';
@@ -9,7 +10,9 @@ import 'package:dev_cleaner/tailwind_colors.dart';
 import 'package:dev_cleaner/theme/design_system.dart';
 import 'package:dev_cleaner/widgets/animation_helpers.dart';
 import 'package:dev_cleaner/widgets/empty_state.dart';
+import 'package:dev_cleaner/widgets/recent_workflows_section.dart';
 import 'package:dev_cleaner/widgets/workflow_search_bar.dart';
+import 'package:dev_cleaner/widgets/workflow_stats_panel.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -79,6 +82,22 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
         backgroundColor: Theme.of(context).colorScheme.surface,
         body: Column(
           children: [
+            // Stats panel - show quick overview
+            if (_searchQuery.isEmpty)
+              BlocBuilder<RecentWorkflowsCubit, RecentWorkflowsState>(
+                builder: (context, recentState) {
+                  return BlocBuilder<FavoritesCubit, FavoritesState>(
+                    builder: (context, favoritesState) {
+                      return WorkflowStatsPanel(
+                        homeModel: state,
+                        favoritesState: favoritesState,
+                        recentState: recentState,
+                        totalExecutions: 0, // TODO: Get from usage cubit
+                      );
+                    },
+                  );
+                },
+              ),
             // Search bar
             Padding(
               padding: EdgeInsets.all(DesignSystem.lg),
@@ -88,6 +107,44 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
                 initialQuery: _searchQuery,
               ),
             ),
+            // Recent and Favorite sections - only show when not searching
+            if (_searchQuery.isEmpty)
+              BlocBuilder<RecentWorkflowsCubit, RecentWorkflowsState>(
+                builder: (context, recentState) {
+                  return BlocBuilder<FavoritesCubit, FavoritesState>(
+                    builder: (context, favoritesState) {
+                      return Column(
+                        children: [
+                          if (recentState.workflowIds.isNotEmpty)
+                            RecentWorkflowsSection(
+                              homeModel: state,
+                              recentWorkflowIds: recentState.workflowIds,
+                              onClearRecent: () => context.read<RecentWorkflowsCubit>().clearAll(),
+                              onWorkflowTapped: (workflowId) {
+                                // Find workflow and navigate to details
+                                _navigateToWorkflow(context, state, workflowId);
+                              },
+                              onWorkflowRun: (workflowId) {
+                                _runWorkflow(context, state, workflowId);
+                              },
+                            ),
+                          if (favoritesState.favoriteIds.isNotEmpty)
+                            FavoriteWorkflowsSection(
+                              homeModel: state,
+                              favoriteIds: favoritesState.favoriteIds,
+                              onWorkflowTapped: (workflowId) {
+                                _navigateToWorkflow(context, state, workflowId);
+                              },
+                              onWorkflowRun: (workflowId) {
+                                _runWorkflow(context, state, workflowId);
+                              },
+                            ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
             // Results info or empty state
             if (_searchQuery.isNotEmpty && filteredGroups.isEmpty)
               Expanded(
@@ -471,6 +528,40 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
       );
     } catch (e) {
       _showImportErrorDialog(context, 'Failed to import: $e');
+    }
+  }
+
+  /// Navigate to workflow details
+  void _navigateToWorkflow(BuildContext context, HomeModel homeModel, String workflowId) {
+    // Find the workflow in the model
+    for (final group in homeModel.groups) {
+      for (final item in group.items) {
+        if (item.name == workflowId || item.name.replaceAll(' ', '_') == workflowId) {
+          context.read<DetailCubit>().set(item);
+          // Track recent usage
+          context.read<RecentWorkflowsCubit>().addRecent(workflowId);
+          Beamer.of(context).beamToNamed('/home/details');
+          return;
+        }
+      }
+    }
+  }
+
+  /// Run a workflow
+  void _runWorkflow(BuildContext context, HomeModel homeModel, String workflowId) {
+    // Find the workflow in the model
+    for (final group in homeModel.groups) {
+      for (final item in group.items) {
+        if (item.name == workflowId || item.name.replaceAll(' ', '_') == workflowId) {
+          // Queue the actions to run
+          context.read<ProcessCubit>().queueActions(item.actions);
+          // Track recent usage
+          context.read<RecentWorkflowsCubit>().addRecent(workflowId);
+          // Track execution
+          context.read<WorkflowUsageCubit>().recordExecution(workflowId, Duration.zero);
+          return;
+        }
+      }
     }
   }
 }
