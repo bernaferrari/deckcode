@@ -136,7 +136,7 @@ class RecentWorkflowsSection extends StatelessWidget {
                   InkWell(
                     onTap: () => onWorkflowRun(workflowId),
                     child: Icon(
-                      PhosphorIcons.playMini(PhosphorIconsStyle.fill),
+                      PhosphorIcons.play(PhosphorIconsStyle.fill),
                       size: 14,
                       color: Theme.of(context).colorScheme.primary,
                     ),
@@ -292,7 +292,7 @@ class FavoriteWorkflowsSection extends StatelessWidget {
                 InkWell(
                   onTap: () => onWorkflowRun(workflowId),
                   child: Icon(
-                    PhosphorIcons.playMini(PhosphorIconsStyle.fill),
+                    PhosphorIcons.play(PhosphorIconsStyle.fill),
                     size: 14,
                     color: Colors.amber,
                   ),

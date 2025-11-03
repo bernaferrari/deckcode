@@ -67,11 +67,11 @@ class WorkflowCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          if (workflow.description.isNotEmpty)
+                          if ((workflow.description ?? '').isNotEmpty)
                             Padding(
                               padding: EdgeInsets.only(top: DesignSystem.xs),
                               child: Text(
-                                workflow.description,
+                                workflow.description ?? '',
                                 style: Theme.of(context).textTheme.labelSmall,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -229,9 +229,9 @@ class CompactWorkflowCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (workflow.description.isNotEmpty)
+                        if ((workflow.description ?? '').isNotEmpty)
                           Text(
-                            workflow.description,
+                            workflow.description ?? '',
                             style: Theme.of(context).textTheme.labelSmall,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

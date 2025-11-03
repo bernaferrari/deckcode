@@ -2,7 +2,6 @@ import 'package:dev_cleaner/app/cubit/favorites_cubit.dart';
 import 'package:dev_cleaner/data/home_model.dart';
 import 'package:dev_cleaner/theme/design_system.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// Widget to display workflow statistics
@@ -187,7 +186,7 @@ class DetailedStatsPanel extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              PhosphorIcons.chartsLine(PhosphorIconsStyle.regular),
+              PhosphorIcons.listMagnifyingGlass(PhosphorIconsStyle.regular),
               size: 48,
               color: Theme.of(context).colorScheme.outline,
             ),
@@ -337,7 +336,7 @@ class DetailedStatsPanel extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              PhosphorIcons.trend(PhosphorIconsStyle.regular),
+              PhosphorIcons.arrowUpRight(PhosphorIconsStyle.regular),
               size: 24,
               color: Theme.of(context).colorScheme.primary,
             ),

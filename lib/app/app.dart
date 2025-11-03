@@ -1,6 +1,7 @@
 import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/home_cubit.dart';
 import 'package:dev_cleaner/app/cubit/process_cubit.dart';
+import 'package:dev_cleaner/app/cubit/favorites_cubit.dart';
 import 'package:dev_cleaner/home/home_panel.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,9 @@ class App extends StatelessWidget {
         BlocProvider(create: (_) => HomeCubit()),
         BlocProvider(create: (_) => DetailCubit()),
         BlocProvider(create: (_) => ProcessCubit()),
+        BlocProvider(create: (_) => FavoritesCubit()),
+        BlocProvider(create: (_) => RecentWorkflowsCubit()),
+        BlocProvider(create: (_) => WorkflowUsageCubit()),
       ],
       child: AppView(),
     );
@@ -157,6 +161,7 @@ class _AppScreenState extends State<AppScreen> {
       ),
     );
   }
+
 
   @override
   void dispose() {
