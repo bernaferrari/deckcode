@@ -1,6 +1,7 @@
 import 'package:beamer/beamer.dart';
 import 'package:dev_cleaner/app/cubit/detail_cubit.dart';
 import 'package:dev_cleaner/app/cubit/home_cubit.dart';
+import 'package:dev_cleaner/app/cubit/workflow_search.dart';
 import 'package:dev_cleaner/data/home_model.dart';
 import 'package:dev_cleaner/home/templates_browser.dart';
 import 'package:dev_cleaner/services/makefile_import_service.dart';
@@ -8,6 +9,7 @@ import 'package:dev_cleaner/tailwind_colors.dart';
 import 'package:dev_cleaner/theme/design_system.dart';
 import 'package:dev_cleaner/widgets/animation_helpers.dart';
 import 'package:dev_cleaner/widgets/empty_state.dart';
+import 'package:dev_cleaner/widgets/workflow_search_bar.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,13 +18,20 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../app/app.dart';
 import '../app/cubit/process_cubit.dart';
 
-class HomePanel extends StatelessWidget {
+class HomePanel extends StatefulWidget with WorkflowSearch {
   final Color containerColor;
 
   const HomePanel({
     required this.containerColor,
     Key? key,
   }) : super(key: key);
+
+  @override
+  State<HomePanel> createState() => _HomePanelState();
+}
+
+class _HomePanelState extends State<HomePanel> with WorkflowSearch {
+  String _searchQuery = '';
 
   @override
   Widget build(BuildContext context) {
@@ -61,17 +70,63 @@ class HomePanel extends StatelessWidget {
         );
       }
 
+      // Get filtered groups based on search query
+      final filteredGroups = _searchQuery.isEmpty
+          ? state.groups
+          : widget.searchWorkflows(state, _searchQuery);
+
       return Scaffold(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        body: ListView(
-          padding: EdgeInsets.all(DesignSystem.lg),
+        body: Column(
           children: [
-            StaggeredListBuilder(
-              itemCount: state.groups.length + 1,
-              staggerDelay: const Duration(milliseconds: 80),
-              itemBuilder: (context, index, animation) {
-                // Show add group button at the end
-                if (index == state.groups.length) {
+            // Search bar
+            Padding(
+              padding: EdgeInsets.all(DesignSystem.lg),
+              child: WorkflowSearchBar(
+                onSearchChanged: (query) => setState(() => _searchQuery = query),
+                onClear: () => setState(() => _searchQuery = ''),
+                initialQuery: _searchQuery,
+              ),
+            ),
+            // Results info or empty state
+            if (_searchQuery.isNotEmpty && filteredGroups.isEmpty)
+              Expanded(
+                child: NoSearchResults(
+                  query: _searchQuery,
+                  onClear: () => setState(() => _searchQuery = ''),
+                ),
+              )
+            else if (_searchQuery.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: DesignSystem.lg),
+                child: SearchResultsInfo(
+                  query: _searchQuery,
+                  resultCount: filteredGroups.fold<int>(
+                    0,
+                    (sum, group) => sum + group.items.length,
+                  ),
+                  totalCount: widget.countWorkflows(state),
+                  onClear: () => setState(() => _searchQuery = ''),
+                ),
+              ),
+            SizedBox(height: DesignSystem.md),
+            // Workflows list
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: DesignSystem.lg,
+                  vertical: DesignSystem.md,
+                ),
+                children: [
+                  StaggeredListBuilder(
+                    itemCount: filteredGroups.length + 1,
+                    staggerDelay: const Duration(milliseconds: 80),
+                    itemBuilder: (context, index, animation) {
+                // Show add group button at the end (only if not searching)
+                if (index == filteredGroups.length) {
+                  if (_searchQuery.isNotEmpty) {
+                    return const SizedBox.shrink();
+                  }
                   return Padding(
                     padding: EdgeInsets.only(top: DesignSystem.md),
                     child: DottedBorder(
@@ -103,14 +158,17 @@ class HomePanel extends StatelessWidget {
                   );
                 }
 
-                final group = state.groups[index];
+                final group = filteredGroups[index];
                 return Padding(
                   padding: EdgeInsets.only(bottom: DesignSystem.md),
                   child: HoverEffect(
                     child: _buildGroupCard(context, group),
                   ),
                 );
-              },
+                    },
+                  ),
+                ],
+              ),
             ),
           ],
         ),
