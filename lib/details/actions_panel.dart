@@ -1,6 +1,7 @@
 import 'package:dev_cleaner/app/cubit/detail_cubit.dart';
 import 'package:dev_cleaner/details/widgets/action_icon.dart';
 import 'package:dev_cleaner/row_column_spacer.dart';
+import 'package:dev_cleaner/widgets/empty_state.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,6 +31,15 @@ class ActionsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Show empty state if no actions
+    if (state.actions.isEmpty) {
+      return Center(
+        child: EmptyActionsState(
+          onAddAction: () => showAddEditDialog(context),
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       controller: ScrollController(),
       padding: const EdgeInsets.only(

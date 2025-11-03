@@ -35,7 +35,7 @@ class DesignSystem {
   static BoxShadow shadowSmall(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxShadow(
-      color: isDark ? Colors.black26 : Colors.black08,
+      color: isDark ? Colors.black26 : Colors.black.withValues(alpha: 0.08),
       blurRadius: 4,
       offset: const Offset(0, 2),
     );
@@ -53,7 +53,7 @@ class DesignSystem {
   static BoxShadow shadowLarge(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxShadow(
-      color: isDark ? Colors.black45 : Colors.black16,
+      color: isDark ? Colors.black45 : Colors.black.withValues(alpha: 0.16),
       blurRadius: 16,
       offset: const Offset(0, 8),
     );
