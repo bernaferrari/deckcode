@@ -7,6 +7,7 @@ import 'package:dev_cleaner/data/home_group.dart';
 import 'package:dev_cleaner/data/home_model.dart';
 import 'package:dev_cleaner/data/item_model.dart';
 import 'package:dev_cleaner/dialogs/create_workflow_dialog.dart';
+import 'package:dev_cleaner/dialogs/edit_workflow_dialog.dart';
 import 'package:dev_cleaner/home/templates_browser.dart';
 import 'package:dev_cleaner/services/makefile_import_service.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
@@ -304,6 +305,18 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
                     },
                     child: Text(item.name),
                   ),
+                ),
+                IconButton(
+                  icon: Icon(PhosphorIcons.pencil(PhosphorIconsStyle.regular)),
+                  iconSize: 18,
+                  onPressed: () => _showEditWorkflowDialog(context, item, group.name),
+                  tooltip: 'Edit workflow',
+                ),
+                IconButton(
+                  icon: Icon(PhosphorIcons.trash(PhosphorIconsStyle.regular)),
+                  iconSize: 18,
+                  onPressed: () => _showDeleteWorkflowDialog(context, item, group.name),
+                  tooltip: 'Delete workflow',
                 ),
               ],
             ),
@@ -626,6 +639,113 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
         SnackBar(
           content: Text('Workflow "${workflow.name}" created successfully'),
           backgroundColor: theme.colorScheme.primary,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  /// Show edit workflow dialog
+  Future<void> _showEditWorkflowDialog(BuildContext context, ItemModel workflow, String groupName) async {
+    final homeCubit = context.read<HomeCubit>();
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final theme = Theme.of(context);
+
+    final editedWorkflow = await showDialog<ItemModel>(
+      context: context,
+      builder: (context) => EditWorkflowDialog(
+        workflow: workflow,
+        groupName: groupName,
+      ),
+    );
+
+    if (editedWorkflow != null && mounted) {
+      final currentState = homeCubit.state;
+      if (currentState == null) return;
+
+      // Find the group and replace the workflow
+      final updatedGroups = currentState.groups.map((g) {
+        if (g.name == groupName) {
+          final updatedItems = g.items.map((item) {
+            return item.name == workflow.name ? editedWorkflow : item;
+          }).toList();
+          return HomeGroup(
+            name: g.name,
+            description: g.description,
+            items: updatedItems,
+          );
+        }
+        return g;
+      }).toList();
+
+      homeCubit.updateGroups(updatedGroups);
+
+      scaffoldMessenger.showSnackBar(
+        SnackBar(
+          content: Text('Workflow "${editedWorkflow.name}" updated successfully'),
+          backgroundColor: theme.colorScheme.primary,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  /// Show delete workflow confirmation dialog
+  Future<void> _showDeleteWorkflowDialog(BuildContext context, ItemModel workflow, String groupName) async {
+    final homeCubit = context.read<HomeCubit>();
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final theme = Theme.of(context);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete Workflow?'),
+        content: Text(
+          'Are you sure you want to delete "${workflow.name}"? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final currentState = homeCubit.state;
+      if (currentState == null) return;
+
+      // Find the group and remove the workflow
+      final updatedGroups = currentState.groups.map((g) {
+        if (g.name == groupName) {
+          final updatedItems = g.items.where((item) => item.name != workflow.name).toList();
+          return HomeGroup(
+            name: g.name,
+            description: g.description,
+            items: updatedItems,
+          );
+        }
+        return g;
+      }).toList();
+
+      // Remove empty groups
+      final filteredGroups = updatedGroups.where((g) => g.items.isNotEmpty).toList();
+
+      homeCubit.updateGroups(filteredGroups);
+
+      scaffoldMessenger.showSnackBar(
+        SnackBar(
+          content: Text('Workflow "${workflow.name}" deleted'),
+          backgroundColor: theme.colorScheme.error,
           duration: Duration(seconds: 2),
         ),
       );
