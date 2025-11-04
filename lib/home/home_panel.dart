@@ -3,7 +3,10 @@ import 'package:dev_cleaner/app/cubit/detail_cubit.dart';
 import 'package:dev_cleaner/app/cubit/favorites_cubit.dart';
 import 'package:dev_cleaner/app/cubit/home_cubit.dart';
 import 'package:dev_cleaner/app/cubit/workflow_search.dart';
+import 'package:dev_cleaner/data/home_group.dart';
 import 'package:dev_cleaner/data/home_model.dart';
+import 'package:dev_cleaner/data/item_model.dart';
+import 'package:dev_cleaner/dialogs/create_workflow_dialog.dart';
 import 'package:dev_cleaner/home/templates_browser.dart';
 import 'package:dev_cleaner/services/makefile_import_service.dart';
 import 'package:dev_cleaner/tailwind_colors.dart';
@@ -53,9 +56,7 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   EmptyWorkflowState(
-                    onCreateWorkflow: () {
-                      // TODO: Show add workflow dialog
-                    },
+                    onCreateWorkflow: () => _showCreateWorkflowDialog(context),
                   ),
                   SizedBox(height: DesignSystem.xl),
                   Row(
@@ -562,6 +563,72 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
           return;
         }
       }
+    }
+  }
+
+  /// Show create workflow dialog
+  Future<void> _showCreateWorkflowDialog(BuildContext context, [String? groupName]) async {
+    // Save cubit reference before async gap
+    final homeCubit = context.read<HomeCubit>();
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final theme = Theme.of(context);
+
+    final workflow = await showDialog<ItemModel>(
+      context: context,
+      builder: (context) => CreateWorkflowDialog(groupName: groupName),
+    );
+
+    if (workflow != null && mounted) {
+      // Create a new group for this workflow or add to existing
+      final currentState = homeCubit.state;
+      if (currentState == null) return;
+
+      // Find existing group or create new "General" group
+      HomeGroup? targetGroup;
+      if (groupName != null) {
+        targetGroup = currentState.groups.firstWhere(
+          (g) => g.name == groupName,
+          orElse: () => HomeGroup(name: groupName, description: '', items: []),
+        );
+      }
+
+      if (targetGroup == null) {
+        // Create new "General" group
+        targetGroup = HomeGroup(
+          name: 'General',
+          description: 'General workflows',
+          items: [workflow],
+        );
+        homeCubit.addGroup(targetGroup);
+      } else {
+        // Add to existing group
+        final updatedGroup = HomeGroup(
+          name: targetGroup.name,
+          description: targetGroup.description,
+          items: [...targetGroup.items, workflow],
+        );
+
+        // Update the home model
+        final updatedGroups = currentState.groups.map((g) {
+          return g.name == targetGroup!.name ? updatedGroup : g;
+        }).toList();
+
+        // If group didn't exist, add it
+        if (!currentState.groups.any((g) => g.name == targetGroup!.name)) {
+          updatedGroups.add(updatedGroup);
+        }
+
+        homeCubit.updateGroups(updatedGroups);
+      }
+
+      // Show success message
+      scaffoldMessenger.showSnackBar(
+        SnackBar(
+          content: Text('Workflow "${workflow.name}" created successfully'),
+          backgroundColor: theme.colorScheme.primary,
+          duration: Duration(seconds: 2),
+        ),
+      );
     }
   }
 }
