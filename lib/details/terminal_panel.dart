@@ -17,7 +17,6 @@ class LoggingActionDispatcher extends ActionDispatcher {
     covariant Intent intent, [
     BuildContext? context,
   ]) {
-    print('Action invoked: $action($intent) from $context');
     super.invokeAction(action, intent, context);
     return null;
   }

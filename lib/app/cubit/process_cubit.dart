@@ -127,8 +127,6 @@ class ProcessCubit extends Cubit<ProcessItem> {
   void queueActions(List<ActionModel> actions) {
     final updatedQueue = [...state.queue, ...actions];
     emit(state.copyWith(queue: updatedQueue));
-    print('queue is $updatedQueue');
-    print('process is $process');
     if (process == null && updatedQueue.isNotEmpty) {
       processCommand(item: updatedQueue.first);
     }
@@ -139,8 +137,6 @@ class ProcessCubit extends Cubit<ProcessItem> {
     String? manualInput,
   }) async {
     final String input = manualInput ?? item!.value;
-
-    print("input is $input");
 
     emit(
       state.copyWith(
@@ -199,7 +195,6 @@ class ProcessCubit extends Cubit<ProcessItem> {
   void sendCommand([String command = 'pastel random']) async {
     if (state.isRunning == true) {
       setTimer();
-      print("command is $command");
       emit(state.copyWith(
         inputs: [...state.inputs, command],
         outputs: [
