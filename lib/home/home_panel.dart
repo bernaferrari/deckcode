@@ -6,6 +6,7 @@ import 'package:dev_cleaner/app/cubit/workflow_search.dart';
 import 'package:dev_cleaner/data/home_group.dart';
 import 'package:dev_cleaner/data/home_model.dart';
 import 'package:dev_cleaner/data/item_model.dart';
+import 'package:dev_cleaner/dialogs/add_group_dialog.dart';
 import 'package:dev_cleaner/dialogs/create_workflow_dialog.dart';
 import 'package:dev_cleaner/dialogs/edit_workflow_dialog.dart';
 import 'package:dev_cleaner/home/templates_browser.dart';
@@ -203,9 +204,7 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
                           elevation: 0,
                           backgroundColor: Colors.transparent,
                         ),
-                        onPressed: () {
-                          // TODO: Show add group dialog
-                        },
+                        onPressed: () => _showAddGroupDialog(context),
                         child: Center(
                           child: Icon(
                             PhosphorIcons.plus(PhosphorIconsStyle.regular),
@@ -746,6 +745,30 @@ class _HomePanelState extends State<HomePanel> with WorkflowSearch {
         SnackBar(
           content: Text('Workflow "${workflow.name}" deleted'),
           backgroundColor: theme.colorScheme.error,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  /// Show add group dialog
+  Future<void> _showAddGroupDialog(BuildContext context) async {
+    final homeCubit = context.read<HomeCubit>();
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final theme = Theme.of(context);
+
+    final group = await showDialog<HomeGroup>(
+      context: context,
+      builder: (context) => AddGroupDialog(),
+    );
+
+    if (group != null && mounted) {
+      homeCubit.addGroup(group);
+
+      scaffoldMessenger.showSnackBar(
+        SnackBar(
+          content: Text('Group "${group.name}" created successfully'),
+          backgroundColor: theme.colorScheme.primary,
           duration: Duration(seconds: 2),
         ),
       );
