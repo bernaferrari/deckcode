@@ -131,10 +131,7 @@ extension RawKeyEventExtension on RawKeyEvent {
 class ShortcutsHelpOverlay extends StatelessWidget {
   final VoidCallback onClose;
 
-  const ShortcutsHelpOverlay({
-    required this.onClose,
-    Key? key,
-  }) : super(key: key);
+  const ShortcutsHelpOverlay({required this.onClose, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -160,10 +157,7 @@ class ShortcutsHelpOverlay extends StatelessWidget {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: onClose,
-                  ),
+                  IconButton(icon: const Icon(Icons.close), onPressed: onClose),
                 ],
               ),
             ),
@@ -173,25 +167,32 @@ class ShortcutsHelpOverlay extends StatelessWidget {
                 children: [
                   _buildShortcutSection(context, 'Workflows', [
                     KeyboardShortcuts.getShortcutDescription(
-                        KeyboardShortcuts.createWorkflow),
+                      KeyboardShortcuts.createWorkflow,
+                    ),
                     KeyboardShortcuts.getShortcutDescription(
-                        KeyboardShortcuts.importMakefile),
+                      KeyboardShortcuts.importMakefile,
+                    ),
                     KeyboardShortcuts.getShortcutDescription(
-                        KeyboardShortcuts.browseTemplates),
+                      KeyboardShortcuts.browseTemplates,
+                    ),
                     KeyboardShortcuts.getShortcutDescription(
-                        KeyboardShortcuts.refreshWorkflows),
+                      KeyboardShortcuts.refreshWorkflows,
+                    ),
                   ]),
                   const SizedBox(height: 16),
                   _buildShortcutSection(context, 'Search', [
                     KeyboardShortcuts.getShortcutDescription(
-                        KeyboardShortcuts.searchFocus),
+                      KeyboardShortcuts.searchFocus,
+                    ),
                     KeyboardShortcuts.getShortcutDescription(
-                        KeyboardShortcuts.clearSearch),
+                      KeyboardShortcuts.clearSearch,
+                    ),
                   ]),
                   const SizedBox(height: 16),
                   _buildShortcutSection(context, 'Other', [
                     KeyboardShortcuts.getShortcutDescription(
-                        KeyboardShortcuts.toggleTheme),
+                      KeyboardShortcuts.toggleTheme,
+                    ),
                   ]),
                 ],
               ),
@@ -210,18 +211,12 @@ class ShortcutsHelpOverlay extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         ...shortcuts.map(
           (shortcut) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text(
-              shortcut,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            child: Text(shortcut, style: Theme.of(context).textTheme.bodySmall),
           ),
         ),
       ],

@@ -16,9 +16,7 @@ class MakefileImportService {
         uniformTypeIdentifiers: ['public.plain-text'],
       );
 
-      final xfile = await openFile(
-        acceptedTypeGroups: [typeGroup],
-      );
+      final xfile = await openFile(acceptedTypeGroups: [typeGroup]);
 
       if (xfile != null) {
         return File(xfile.path);
@@ -69,7 +67,8 @@ class MakefileImportService {
         return ImportResult(
           success: false,
           groups: [],
-          errorMessage: 'Failed to parse Makefile:\n${parseResult.errorMessage}',
+          errorMessage:
+              'Failed to parse Makefile:\n${parseResult.errorMessage}',
         );
       }
 

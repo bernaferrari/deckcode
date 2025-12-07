@@ -17,8 +17,8 @@ class ErrorBanner extends StatelessWidget {
     this.onRetry,
     this.onDismiss,
     this.dismissible = true,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -50,9 +50,9 @@ class ErrorBanner extends StatelessWidget {
                     Text(
                       message,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: colorScheme.error,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        color: colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -89,8 +89,8 @@ class ErrorBanner extends StatelessWidget {
                   child: Text(
                     details!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onErrorContainer,
-                        ),
+                      color: colorScheme.onErrorContainer,
+                    ),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -111,7 +111,9 @@ class ErrorBanner extends StatelessWidget {
                     child: Row(
                       children: [
                         Icon(
-                          PhosphorIcons.arrowClockwise(PhosphorIconsStyle.regular),
+                          PhosphorIcons.arrowClockwise(
+                            PhosphorIconsStyle.regular,
+                          ),
                           size: DesignSystem.iconSmall,
                         ),
                         SizedBox(width: DesignSystem.sm),
@@ -135,11 +137,7 @@ class InlineError extends StatelessWidget {
   final String message;
   final EdgeInsets? padding;
 
-  const InlineError({
-    required this.message,
-    this.padding,
-    Key? key,
-  }) : super(key: key);
+  const InlineError({required this.message, this.padding, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -158,9 +156,9 @@ class InlineError extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.error,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colorScheme.error),
             ),
           ),
         ],
@@ -181,8 +179,8 @@ class ToastNotification extends StatefulWidget {
     this.type = ToastType.info,
     this.duration = const Duration(seconds: 4),
     this.onDismiss,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<ToastNotification> createState() => _ToastNotificationState();
@@ -204,12 +202,10 @@ class _ToastNotificationState extends State<ToastNotification>
       vsync: this,
     );
 
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 2),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-    );
+    _slideAnimation = Tween<Offset>(begin: const Offset(0, 2), end: Offset.zero)
+        .animate(
+          CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+        );
 
     _animationController.forward();
 
@@ -298,9 +294,9 @@ class _ToastNotificationState extends State<ToastNotification>
               child: Text(
                 widget.message,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: _getForegroundColor(colorScheme),
-                      fontWeight: FontWeight.w500,
-                    ),
+                  color: _getForegroundColor(colorScheme),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             SizedBox(width: DesignSystem.md),

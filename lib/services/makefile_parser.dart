@@ -35,7 +35,9 @@ class MakefileParser {
       }
 
       // Parse target definition (e.g., "build:", "test:")
-      if (trimmed.contains(':') && !line.startsWith('\t') && !line.startsWith(' ')) {
+      if (trimmed.contains(':') &&
+          !line.startsWith('\t') &&
+          !line.startsWith(' ')) {
         final parts = trimmed.split(':');
         if (parts.isNotEmpty) {
           currentTarget = parts[0].trim();
@@ -48,7 +50,8 @@ class MakefileParser {
         }
       }
       // Parse recipe lines (indented with tab or spaces)
-      else if ((line.startsWith('\t') || line.startsWith('  ')) && currentTarget != null) {
+      else if ((line.startsWith('\t') || line.startsWith('  ')) &&
+          currentTarget != null) {
         final command = line.replaceFirst(RegExp(r'^\s+'), '').trim();
         if (command.isNotEmpty && !command.startsWith('#')) {
           targets[currentTarget]!.add(command);
@@ -73,23 +76,22 @@ class MakefileParser {
         final actions = commands
             .asMap()
             .entries
-            .map((e) => ActionModel(
-                  value: e.value,
-                  type: ActionType.sh,
-                ))
+            .map((e) => ActionModel(value: e.value, type: ActionType.sh))
             .toList();
 
-        items.add(ItemModel(
-          name: targetName,
-          actions: actions,
-          color: _getColorEnumForTarget(targetName),
-          notification: const NotificationModel(
-            isEnabled: false,
-            alert: false,
-            sound: false,
+        items.add(
+          ItemModel(
+            name: targetName,
+            actions: actions,
+            color: _getColorEnumForTarget(targetName),
+            notification: const NotificationModel(
+              isEnabled: false,
+              alert: false,
+              sound: false,
+            ),
+            description: targetDocs[targetName],
           ),
-          description: targetDocs[targetName],
-        ));
+        );
       }
     }
 
@@ -113,16 +115,26 @@ class MakefileParser {
   static AppColorsEnum _getColorEnumForTarget(String targetName) {
     final lower = targetName.toLowerCase();
 
-    if (lower.contains('build') || lower.contains('compile')) return AppColorsEnum.blue;
-    if (lower.contains('test') || lower.contains('check')) return AppColorsEnum.green;
-    if (lower.contains('clean') || lower.contains('reset')) return AppColorsEnum.red;
-    if (lower.contains('deploy') || lower.contains('release')) return AppColorsEnum.purple;
-    if (lower.contains('install') || lower.contains('setup')) return AppColorsEnum.orange;
-    if (lower.contains('dev') || lower.contains('debug')) return AppColorsEnum.cyan;
-    if (lower.contains('run') || lower.contains('start')) return AppColorsEnum.teal;
-    if (lower.contains('watch') || lower.contains('monitor')) return AppColorsEnum.indigo;
-    if (lower.contains('format') || lower.contains('lint')) return AppColorsEnum.lime;
-    if (lower.contains('help') || lower.contains('info')) return AppColorsEnum.amber;
+    if (lower.contains('build') || lower.contains('compile'))
+      return AppColorsEnum.blue;
+    if (lower.contains('test') || lower.contains('check'))
+      return AppColorsEnum.green;
+    if (lower.contains('clean') || lower.contains('reset'))
+      return AppColorsEnum.red;
+    if (lower.contains('deploy') || lower.contains('release'))
+      return AppColorsEnum.purple;
+    if (lower.contains('install') || lower.contains('setup'))
+      return AppColorsEnum.orange;
+    if (lower.contains('dev') || lower.contains('debug'))
+      return AppColorsEnum.cyan;
+    if (lower.contains('run') || lower.contains('start'))
+      return AppColorsEnum.teal;
+    if (lower.contains('watch') || lower.contains('monitor'))
+      return AppColorsEnum.indigo;
+    if (lower.contains('format') || lower.contains('lint'))
+      return AppColorsEnum.lime;
+    if (lower.contains('help') || lower.contains('info'))
+      return AppColorsEnum.amber;
 
     return AppColorsEnum.blue; // Default color
   }
@@ -130,7 +142,10 @@ class MakefileParser {
   /// Validate that a string looks like Makefile content
   static bool looksLikeMakefile(String content) {
     // Look for common Makefile patterns
-    final hasTargets = RegExp(r'^[a-zA-Z_][a-zA-Z0-9_\-]*\s*:', multiLine: true).hasMatch(content);
+    final hasTargets = RegExp(
+      r'^[a-zA-Z_][a-zA-Z0-9_\-]*\s*:',
+      multiLine: true,
+    ).hasMatch(content);
     final hasRecipes = RegExp(r'^\t[^\t]', multiLine: true).hasMatch(content);
     final hasVariables = content.contains('\$(') || content.contains('\${');
 

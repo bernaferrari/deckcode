@@ -2,6 +2,7 @@
 ///
 /// Centralized design tokens for consistent, scalable UI
 /// Maintains visual consistency across the entire application
+library;
 
 import 'package:flutter/material.dart';
 

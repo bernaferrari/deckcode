@@ -20,16 +20,16 @@ class ErrorHandler {
             Text(
               title,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               message,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.white70,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: Colors.white70),
             ),
           ],
         ),
@@ -64,16 +64,16 @@ class ErrorHandler {
             Text(
               title,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               message,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.white70,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: Colors.white70),
             ),
           ],
         ),
@@ -95,9 +95,9 @@ class ErrorHandler {
       SnackBar(
         content: Text(
           message,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: Colors.white),
         ),
         backgroundColor: Colors.green.shade600,
         duration: duration,
@@ -117,9 +117,9 @@ class ErrorHandler {
       SnackBar(
         content: Text(
           message,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: Colors.white),
         ),
         backgroundColor: Colors.blue.shade600,
         duration: duration,
@@ -257,41 +257,35 @@ class FlowCmdException implements Exception {
   final String? code;
   final Exception? originalException;
 
-  FlowCmdException(
-    this.message, {
-    this.code,
-    this.originalException,
-  });
+  FlowCmdException(this.message, {this.code, this.originalException});
 
   @override
-  String toString() => 'FlowCmdException: $message${code != null ? ' ($code)' : ''}';
+  String toString() =>
+      'FlowCmdException: $message${code != null ? ' ($code)' : ''}';
 }
 
 /// File-related exceptions
 class FileException extends FlowCmdException {
-  FileException(String message, {Exception? originalException})
-      : super(message, code: 'FILE_ERROR', originalException: originalException);
+  FileException(super.message, {super.originalException})
+    : super(code: 'FILE_ERROR');
 }
 
 /// Process execution exceptions
 class ProcessException extends FlowCmdException {
   final int? exitCode;
 
-  ProcessException(
-    String message, {
-    this.exitCode,
-    Exception? originalException,
-  }) : super(message, code: 'PROCESS_ERROR', originalException: originalException);
+  ProcessException(super.message, {this.exitCode, super.originalException})
+    : super(code: 'PROCESS_ERROR');
 }
 
 /// Import/parsing exceptions
 class ImportException extends FlowCmdException {
-  ImportException(String message, {Exception? originalException})
-      : super(message, code: 'IMPORT_ERROR', originalException: originalException);
+  ImportException(super.message, {super.originalException})
+    : super(code: 'IMPORT_ERROR');
 }
 
 /// State management exceptions
 class StateException extends FlowCmdException {
-  StateException(String message, {Exception? originalException})
-      : super(message, code: 'STATE_ERROR', originalException: originalException);
+  StateException(super.message, {super.originalException})
+    : super(code: 'STATE_ERROR');
 }

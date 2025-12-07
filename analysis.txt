@@ -1,0 +1,90 @@
+Analyzing simple_cmd...                                         
+
+   info • Parameter 'key' could be a super parameter • lib/app/app.dart:7:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/app/app.dart:17:9 • use_super_parameters
+   info • 'RawKeyEvent' is deprecated and shouldn't be used. Use KeyEvent instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:73:5 • deprecated_member_use
+   info • 'isKeyPressed' is deprecated and shouldn't be used. Use HardwareKeyboard.instance.isLogicalKeyPressed instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:81:15 • deprecated_member_use
+   info • 'isKeyPressed' is deprecated and shouldn't be used. Use HardwareKeyboard.instance.isLogicalKeyPressed instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:83:22 • deprecated_member_use
+   info • 'isKeyPressed' is deprecated and shouldn't be used. Use HardwareKeyboard.instance.isLogicalKeyPressed instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:86:22 • deprecated_member_use
+   info • 'isKeyPressed' is deprecated and shouldn't be used. Use HardwareKeyboard.instance.isLogicalKeyPressed instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:88:22 • deprecated_member_use
+   info • 'isKeyPressed' is deprecated and shouldn't be used. Use HardwareKeyboard.instance.isLogicalKeyPressed instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:90:22 • deprecated_member_use
+   info • 'isKeyPressed' is deprecated and shouldn't be used. Use HardwareKeyboard.instance.isLogicalKeyPressed instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:92:22 • deprecated_member_use
+   info • 'isKeyPressed' is deprecated and shouldn't be used. Use HardwareKeyboard.instance.isLogicalKeyPressed instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:94:22 • deprecated_member_use
+warning • The declaration '_isPressed' isn't referenced • lib/app/keyboard_shortcuts.dart:101:8 • unused_element
+   info • 'RawKeyEvent' is deprecated and shouldn't be used. Use KeyEvent instead. This feature was deprecated after v3.18.0-2.0.pre • lib/app/keyboard_shortcuts.dart:107:35 • deprecated_member_use
+   info • Parameter 'key' could be a super parameter • lib/app/keyboard_shortcuts.dart:134:9 • use_super_parameters
+   info • Parameters ''message' and 'originalException'' could be super parameters • lib/services/error_handler.dart:272:3 • use_super_parameters
+   info • Parameters ''message' and 'originalException'' could be super parameters • lib/services/error_handler.dart:280:3 • use_super_parameters
+   info • Parameters ''message' and 'originalException'' could be super parameters • lib/services/error_handler.dart:289:3 • use_super_parameters
+   info • Parameters ''message' and 'originalException'' could be super parameters • lib/services/error_handler.dart:295:3 • use_super_parameters
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/home_group.dart' • lib/services/makefile_import_service.dart:3:8 • uri_does_not_exist
+  error • The name 'HomeGroup' isn't a type, so it can't be used as a type argument • lib/services/makefile_import_service.dart:125:14 • non_type_as_type_argument
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/action_model.dart' • lib/services/makefile_parser.dart:1:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/action_type.dart' • lib/services/makefile_parser.dart:2:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/home_group.dart' • lib/services/makefile_parser.dart:3:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/item_model.dart' • lib/services/makefile_parser.dart:4:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/notification_model.dart' • lib/services/makefile_parser.dart:5:8 • uri_does_not_exist
+  error • The name 'HomeGroup' isn't a type, so it can't be used as a type argument • lib/services/makefile_parser.dart:13:16 • non_type_as_type_argument
+  error • The name 'ItemModel' isn't a type, so it can't be used as a type argument • lib/services/makefile_parser.dart:66:16 • non_type_as_type_argument
+  error • The method 'ActionModel' isn't defined for the type 'MakefileParser' • lib/services/makefile_parser.dart:76:25 • undefined_method
+  error • Undefined name 'ActionType' • lib/services/makefile_parser.dart:78:25 • undefined_identifier
+  error • The method 'ItemModel' isn't defined for the type 'MakefileParser' • lib/services/makefile_parser.dart:82:19 • undefined_method
+  error • The name 'NotificationModel' isn't a class • lib/services/makefile_parser.dart:86:31 • creation_with_non_type
+  error • The method 'HomeGroup' isn't defined for the type 'MakefileParser' • lib/services/makefile_parser.dart:102:19 • undefined_method
+  error • The name 'HomeGroup' isn't a type, so it can't be used as a type argument • lib/services/makefile_parser.dart:143:14 • non_type_as_type_argument
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/action_model.dart' • lib/services/workflow_templates.dart:1:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/action_type.dart' • lib/services/workflow_templates.dart:2:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/home_group.dart' • lib/services/workflow_templates.dart:3:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/item_model.dart' • lib/services/workflow_templates.dart:4:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:dev_cleaner/data/notification_model.dart' • lib/services/workflow_templates.dart:5:8 • uri_does_not_exist
+  error • Undefined class 'HomeGroup' • lib/services/workflow_templates.dart:244:10 • undefined_class
+  error • The method 'ActionModel' isn't defined for the type 'WorkflowTemplates' • lib/services/workflow_templates.dart:249:23 • undefined_method
+  error • Undefined name 'ActionType' • lib/services/workflow_templates.dart:251:21 • undefined_identifier
+  error • The method 'HomeGroup' isn't defined for the type 'WorkflowTemplates' • lib/services/workflow_templates.dart:255:12 • undefined_method
+  error • The method 'ItemModel' isn't defined for the type 'WorkflowTemplates' • lib/services/workflow_templates.dart:259:9 • undefined_method
+  error • The name 'NotificationModel' isn't a class • lib/services/workflow_templates.dart:263:31 • creation_with_non_type
+  error • Undefined class 'HomeGroup' • lib/services/workflow_templates.dart:275:10 • undefined_class
+  error • The method 'ActionModel' isn't defined for the type 'WorkflowTemplates' • lib/services/workflow_templates.dart:281:25 • undefined_method
+  error • Undefined name 'ActionType' • lib/services/workflow_templates.dart:283:23 • undefined_identifier
+  error • The method 'ItemModel' isn't defined for the type 'WorkflowTemplates' • lib/services/workflow_templates.dart:287:14 • undefined_method
+  error • The name 'NotificationModel' isn't a class • lib/services/workflow_templates.dart:291:29 • creation_with_non_type
+  error • The method 'HomeGroup' isn't defined for the type 'WorkflowTemplates' • lib/services/workflow_templates.dart:300:12 • undefined_method
+  error • The constructor being called isn't a const constructor • lib/terminal/bloc/terminal_bloc.dart:92:9 • const_with_non_const
+  error • The constructor being called isn't a const constructor • lib/terminal/bloc/terminal_bloc.dart:109:9 • const_with_non_const
+  error • The constructor being called isn't a const constructor • lib/terminal/bloc/terminal_bloc.dart:130:16 • const_with_non_const
+  error • The constructor being called isn't a const constructor • lib/terminal/bloc/terminal_bloc.dart:133:14 • const_with_non_const
+  error • Undefined name 'Colors' • lib/terminal/bloc/terminal_bloc.dart:139:33 • undefined_identifier
+  error • Undefined name 'Colors' • lib/terminal/bloc/terminal_bloc.dart:141:52 • undefined_identifier
+  error • Undefined name 'Icons' • lib/terminal/bloc/terminal_bloc.dart:147:39 • undefined_identifier
+  error • Undefined name 'Colors' • lib/terminal/bloc/terminal_bloc.dart:147:61 • undefined_identifier
+  error • Undefined name 'Colors' • lib/terminal/bloc/terminal_bloc.dart:149:116 • undefined_identifier
+  error • The method 'ElevatedButton' isn't defined for the type 'TerminalBloc' • lib/terminal/bloc/terminal_bloc.dart:154:30 • undefined_method
+  error • The constructor being called isn't a const constructor • lib/terminal/models/terminal_entry.dart:13:39 • const_with_non_const
+   info • Parameter 'key' could be a super parameter • lib/terminal/views/command_input.dart:9:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/terminal/views/terminal_page.dart:8:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/terminal/views/terminal_page.dart:20:9 • use_super_parameters
+warning • Unused import: 'package:dev_cleaner/theme/design_system.dart' • lib/terminal/widgets/output_renderer.dart:2:8 • unused_import
+   info • Parameter 'key' could be a super parameter • lib/terminal/widgets/output_renderer.dart:10:9 • use_super_parameters
+   info • Dangling library doc comment • lib/theme/design_system.dart:1:1 • dangling_library_doc_comments
+   info • 'background' is deprecated and shouldn't be used. Use surface instead. This feature was deprecated after v3.18.0-0.1.pre • lib/util.dart:10:5 • deprecated_member_use
+   info • Parameter 'key' could be a super parameter • lib/widgets/animation_helpers.dart:12:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/widgets/animation_helpers.dart:129:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/widgets/animation_helpers.dart:191:9 • use_super_parameters
+warning • The value of the field '_isPressed' isn't used • lib/widgets/animation_helpers.dart:206:8 • unused_field
+   info • Parameter 'key' could be a super parameter • lib/widgets/animation_helpers.dart:256:9 • use_super_parameters
+warning • The value of the field '_isHovering' isn't used • lib/widgets/animation_helpers.dart:271:8 • unused_field
+   info • Parameter 'key' could be a super parameter • lib/widgets/animation_helpers.dart:319:9 • use_super_parameters
+warning • The value of the field '_colorAnimation' isn't used • lib/widgets/animation_helpers.dart:333:26 • unused_field
+   info • Parameter 'key' could be a super parameter • lib/widgets/animation_helpers.dart:372:9 • use_super_parameters
+   info • 'surfaceVariant' is deprecated and shouldn't be used. Use surfaceContainerHighest instead. This feature was deprecated after v3.18.0-0.1.pre • lib/widgets/animation_helpers.dart:422:25 • deprecated_member_use
+   info • Parameter 'key' could be a super parameter • lib/widgets/empty_state.dart:14:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/widgets/empty_state.dart:87:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/widgets/empty_state.dart:108:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/widgets/empty_state.dart:129:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/widgets/empty_state.dart:170:9 • use_super_parameters
+   info • 'surfaceVariant' is deprecated and shouldn't be used. Use surfaceContainerHighest instead. This feature was deprecated after v3.18.0-0.1.pre • lib/widgets/empty_state.dart:222:36 • deprecated_member_use
+   info • Parameter 'key' could be a super parameter • lib/widgets/error_banner.dart:14:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/widgets/error_banner.dart:138:9 • use_super_parameters
+   info • Parameter 'key' could be a super parameter • lib/widgets/error_banner.dart:179:9 • use_super_parameters
+
+86 issues found. (ran in 1.5s)

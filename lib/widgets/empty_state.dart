@@ -18,8 +18,8 @@ class EmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.iconColor,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -84,17 +84,15 @@ class EmptyState extends StatelessWidget {
 class EmptyWorkflowState extends StatelessWidget {
   final VoidCallback onCreateWorkflow;
 
-  const EmptyWorkflowState({
-    required this.onCreateWorkflow,
-    Key? key,
-  }) : super(key: key);
+  const EmptyWorkflowState({required this.onCreateWorkflow, super.key});
 
   @override
   Widget build(BuildContext context) {
     return EmptyState(
       icon: PhosphorIcons.folderPlus(PhosphorIconsStyle.regular),
       title: 'No workflows yet',
-      description: 'Create your first workflow to get started with command automation',
+      description:
+          'Create your first workflow to get started with command automation',
       actionLabel: 'Create Workflow',
       onAction: onCreateWorkflow,
     );
@@ -105,10 +103,7 @@ class EmptyWorkflowState extends StatelessWidget {
 class EmptyActionsState extends StatelessWidget {
   final VoidCallback onAddAction;
 
-  const EmptyActionsState({
-    required this.onAddAction,
-    Key? key,
-  }) : super(key: key);
+  const EmptyActionsState({required this.onAddAction, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -126,10 +121,7 @@ class EmptyActionsState extends StatelessWidget {
 class LoadingState extends StatelessWidget {
   final String? message;
 
-  const LoadingState({
-    this.message,
-    Key? key,
-  }) : super(key: key);
+  const LoadingState({this.message, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -150,10 +142,7 @@ class LoadingState extends StatelessWidget {
 
           if (message != null) ...[
             SizedBox(height: DesignSystem.md),
-            Text(
-              message!,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            Text(message!, style: Theme.of(context).textTheme.bodyMedium),
           ],
         ],
       ),
@@ -171,8 +160,8 @@ class SkeletonLoader extends StatefulWidget {
     this.itemCount = 3,
     this.height,
     this.width,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<SkeletonLoader> createState() => _SkeletonLoaderState();
@@ -219,7 +208,9 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
             child: Container(
               height: widget.height ?? 60,
               decoration: BoxDecoration(
-                color: colorScheme.surfaceVariant.withValues(alpha: 0.5),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(DesignSystem.radiusMedium),
               ),
             ),

@@ -15,8 +15,8 @@ class StaggeredListBuilder extends StatelessWidget {
     this.staggerDelay = const Duration(milliseconds: 100),
     this.duration = const Duration(milliseconds: 300),
     this.scrollDirection = Axis.vertical,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -131,8 +131,8 @@ class ScaleFadeIn extends StatefulWidget {
     this.duration = const Duration(milliseconds: 300),
     this.delay = Duration.zero,
     this.curve = Curves.easeOut,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<ScaleFadeIn> createState() => _ScaleFadeInState();
@@ -193,8 +193,8 @@ class AnimatedPressButton extends StatefulWidget {
     required this.onPressed,
     this.duration = const Duration(milliseconds: 150),
     this.scale = 0.95,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<AnimatedPressButton> createState() => _AnimatedPressButtonState();
@@ -258,8 +258,8 @@ class HoverEffect extends StatefulWidget {
     this.duration = const Duration(milliseconds: 200),
     this.scaleOnHover = 1.02,
     this.hoverColor,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<HoverEffect> createState() => _HoverEffectState();
@@ -320,8 +320,8 @@ class ColorTransition extends StatefulWidget {
     required this.targetColor,
     required this.child,
     this.duration = DesignSystem.durationNormal,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<ColorTransition> createState() => _ColorTransitionState();
@@ -375,8 +375,8 @@ class AnimatedProgressBar extends StatefulWidget {
     this.backgroundColor,
     this.valueColor,
     this.height = 4.0,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<AnimatedProgressBar> createState() => _AnimatedProgressBarState();
@@ -418,8 +418,9 @@ class _AnimatedProgressBarState extends State<AnimatedProgressBar>
       child: LinearProgressIndicator(
         value: widget.value,
         minHeight: widget.height,
-        backgroundColor: widget.backgroundColor ??
-            colorScheme.surfaceVariant.withValues(alpha: 0.5),
+        backgroundColor:
+            widget.backgroundColor ??
+            colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
         valueColor: AlwaysStoppedAnimation(
           widget.valueColor ?? colorScheme.primary,
         ),

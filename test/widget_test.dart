@@ -1,49 +1,23 @@
-import 'dart:convert';
-import 'dart:io' as io;
-import 'dart:io';
-
-import 'package:dev_cleaner/api.dart';
+import 'package:dev_cleaner/terminal/views/terminal_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    print("starting");
+  testWidgets('TerminalPage renders and shows input', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
 
-    // size
-    // # files
-    // build size
-    // build files
-    // % each language
-    final files =
-        io.Directory('./test_files').listSync(recursive: true).reversed;
+    await tester.pumpWidget(MaterialApp(home: TerminalPage()));
 
-    final a = getDirectoriesData(files);
-    print(a);
-  });
+    // Verify input exists
+    expect(find.byType(TextField), findsOneWidget);
 
-  test('Counter value should be incremented 2', () async {
-    print((await Process.run('ls', [''], workingDirectory: '..')).stdout);
-    print((await Process.run('ls', ['-l'])).stdout);
-  });
-
-  test('Pastel', () async {
-    // print((await Process.run('pastel', ['list'], runInShell: true)).stdout);
-    print((await Process.run('sh', ['-c', 'pastel list'])).stdout);
-  });
-
-  test('test process', () async {
-    final command =
-        r'for i in {1..10}; do echo -n "This is a test in loop $i "; date ; sleep 5; done';
-
-    var process = await Process.start(
-      'sh',
-      ['-c', command],
-    );
-    await process.stdout.transform(utf8.decoder).forEach((element) {
-      print('element is $element');
-    });
-
-    print("process is");
-    print(process.stdout);
+    // Verify initial help message
+    await tester.pumpAndSettle();
+    expect(find.byType(MarkdownBody), findsOneWidget);
   });
 }

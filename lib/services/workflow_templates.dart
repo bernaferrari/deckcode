@@ -246,10 +246,7 @@ class WorkflowTemplates {
     AppColorsEnum? color,
   }) {
     final actions = template.commands
-        .map((cmd) => ActionModel(
-              value: cmd,
-              type: ActionType.sh,
-            ))
+        .map((cmd) => ActionModel(value: cmd, type: ActionType.sh))
         .toList();
 
     return HomeGroup(
@@ -278,10 +275,7 @@ class WorkflowTemplates {
   ) {
     final items = selectedTemplates.map((template) {
       final actions = template.commands
-          .map((cmd) => ActionModel(
-                value: cmd,
-                type: ActionType.sh,
-              ))
+          .map((cmd) => ActionModel(value: cmd, type: ActionType.sh))
           .toList();
 
       return ItemModel(
