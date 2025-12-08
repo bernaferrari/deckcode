@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:codex_acp/codex_acp.dart';
 import 'package:claude_code_acp/claude_code_acp.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_cmd/terminal/models/session.dart';
+import 'package:simple_cmd/terminal/models/chat_message.dart';
+import 'package:simple_cmd/terminal/widgets/status_message.dart';
 import 'package:uuid/uuid.dart';
 
 part 'terminal_provider.g.dart';
@@ -9,10 +14,14 @@ part 'terminal_provider.g.dart';
 @riverpod
 class Terminal extends _$Terminal {
   final Map<String, AcpAgentClient> _adapters = {};
+  Timer? _saveDebouncer;
 
   @override
   TerminalState build() {
-    const defaultSessionId = 'new_chat'; // Unique ID for startup session
+    // Schedule load on next frame to avoid state modification during build
+    Future.microtask(() => _load());
+
+    const defaultSessionId = 'new_chat';
 
     return TerminalState(
       sessions: [
@@ -25,6 +34,56 @@ class Terminal extends _$Terminal {
       ],
       activeSessionId: defaultSessionId,
     );
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sessionsJson = prefs.getString('sessions_v2');
+      final activeId = prefs.getString('active_session_id');
+
+      if (sessionsJson != null) {
+        final List<dynamic> decoded = jsonDecode(sessionsJson);
+        final sessions = decoded
+            .map((e) => Session.fromJson(e as Map<String, dynamic>))
+            .toList();
+
+        if (sessions.isNotEmpty) {
+          // Reset connection states to disconnected on load
+          final cleanSessions = sessions
+              .map(
+                (s) => s.copyWith(
+                  connectionState: ConnectionState.disconnected,
+                  statusMessage: null,
+                ),
+              )
+              .toList();
+
+          state = state.copyWith(
+            sessions: cleanSessions,
+            activeSessionId: activeId ?? cleanSessions.first.id,
+          );
+        }
+      }
+    } catch (e) {
+      print('Failed to load sessions: $e');
+    }
+  }
+
+  void _save() {
+    _saveDebouncer?.cancel();
+    _saveDebouncer = Timer(const Duration(seconds: 1), () async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final sessionsJson = jsonEncode(
+          state.sessions.map((s) => s.toJson()).toList(),
+        );
+        await prefs.setString('sessions_v2', sessionsJson);
+        await prefs.setString('active_session_id', state.activeSessionId);
+      } catch (e) {
+        print('Failed to save sessions: $e');
+      }
+    });
   }
 
   Session get activeSession =>
@@ -77,7 +136,7 @@ class Terminal extends _$Terminal {
   }) async {
     final targetId = sessionId ?? state.activeSessionId;
 
-    state = _updateSession(
+    _applySessionUpdate(
       targetId,
       (s) => s.copyWith(
         connectionState: ConnectionState.connecting,
@@ -107,7 +166,7 @@ class Terminal extends _$Terminal {
       final agentInfo = initResult['agentInfo'];
       final agentName = agentInfo?['title'] ?? agentInfo?['name'] ?? command;
 
-      state = _updateSession(
+      _applySessionUpdate(
         targetId,
         (s) => s.copyWith(statusMessage: 'Ready: $agentName'),
       );
@@ -120,7 +179,7 @@ class Terminal extends _$Terminal {
         _handleAdapterMessage(targetId, message);
       });
 
-      state = _updateSession(
+      _applySessionUpdate(
         targetId,
         (s) => s.copyWith(
           connectionState: ConnectionState.connected,
@@ -130,7 +189,7 @@ class Terminal extends _$Terminal {
         ),
       );
     } catch (e) {
-      state = _updateSession(
+      _applySessionUpdate(
         targetId,
         (s) => s.copyWith(
           connectionState: ConnectionState.error,
@@ -154,83 +213,235 @@ class Terminal extends _$Terminal {
           if (content?['type'] == 'text') {
             final text = content?['text'] as String?;
             if (text != null && text.isNotEmpty) {
-              state = _updateSession(
-                sessionId,
-                (s) => s.copyWith(history: [...s.history, text]),
-              );
+              _applySessionUpdate(sessionId, (s) {
+                // Append to last AgentMessage if it exists and we want to stream?
+                // For now, let's just add new chunks as separate messages or handle streaming later.
+                // Actually, simpler to add new message.
+                // But multiple chunks might be noisy. Let's see if we can merge.
+                final last = s.history.isNotEmpty ? s.history.last : null;
+                if (last is AgentMessage) {
+                  // Update last message
+                  final updated = AgentMessage(
+                    id: last.id,
+                    timestamp: last.timestamp,
+                    text: last.text + text,
+                    agentName: last.agentName,
+                  );
+                  return s.copyWith(
+                    history: [
+                      ...s.history.sublist(0, s.history.length - 1),
+                      updated,
+                    ],
+                  );
+                } else {
+                  return s.copyWith(
+                    history: [
+                      ...s.history,
+                      AgentMessage(
+                        id: const Uuid().v4(),
+                        timestamp: DateTime.now(),
+                        text: text,
+                        agentName: s.activeAgentName ?? 'Agent',
+                      ),
+                    ],
+                  );
+                }
+              });
             }
           }
           break;
         case 'agent_status':
-          // Status messages from agent stderr (reconnecting, errors, config, etc.)
-          final content = update?['content'] as Map<String, dynamic>?;
-          if (content?['type'] == 'text') {
-            final text = content?['text'] as String?;
-            if (text != null && text.isNotEmpty) {
-              state = _updateSession(
-                sessionId,
-                (s) => s.copyWith(history: [...s.history, text]),
-              );
-            }
-          }
-          break;
         case 'agent_status_progress':
-          // Progress updates that replace the previous line (e.g., Reconnecting 1/5 → 2/5)
           final content = update?['content'] as Map<String, dynamic>?;
           if (content?['type'] == 'text') {
-            final text = content?['text'] as String?;
+            var text = content?['text'] as String?;
             if (text != null && text.isNotEmpty) {
-              state = _updateSession(sessionId, (s) {
-                final history = [...s.history];
-                // Replace last line if it was also a progress (🔄) message
-                if (history.isNotEmpty && history.last.startsWith('🔄')) {
-                  history[history.length - 1] = text;
-                } else {
-                  history.add(text);
+              // Aggressive noise filtering
+              final ignoredPrefixes = [
+                '--------',
+                'workdir:',
+                'model:',
+                'provider:',
+                'approval:',
+                'sandbox:',
+                'reasoning effort:',
+                'reasoning summaries:',
+                'session id:',
+                'user',
+                'assistant',
+              ];
+
+              if (ignoredPrefixes.any(
+                (p) => text.trim().toLowerCase().startsWith(p),
+              ))
+                return;
+
+              // Use SystemMessage for status
+              final isProgress = updateType == 'agent_status_progress';
+              final isError = text.toLowerCase().contains('error');
+              final type = isError ? StatusType.error : StatusType.info;
+
+              _applySessionUpdate(sessionId, (s) {
+                // Try to merge with previous SystemMessage to reduce spam
+                if (s.history.isNotEmpty && s.history.last is SystemMessage) {
+                  final last = s.history.last as SystemMessage;
+
+                  // SMART MERGE: Reconnecting
+                  // If both are "Reconnecting...", always replace, regardless of time gap.
+                  // This handles the 1/5, 2/5 sequence perfectly.
+                  final isReconnect = text.contains('Reconnecting');
+                  if (isReconnect && last.text.contains('Reconnecting')) {
+                    return s.copyWith(
+                      history: [
+                        ...s.history.sublist(0, s.history.length - 1),
+                        SystemMessage(
+                          id: last.id,
+                          timestamp:
+                              DateTime.now(), // Update timestamp to show it's fresh
+                          text: text,
+                          type: type,
+                        ),
+                      ],
+                      statusMessage: isError ? null : s.statusMessage,
+                    );
+                  }
+
+                  // If progress or mcp startup, replace entirely if it looks like an update
+                  if (isProgress &&
+                      (last.text.contains('Running') ||
+                          last.text.contains('mcp:'))) {
+                    return s.copyWith(
+                      history: [
+                        ...s.history.sublist(0, s.history.length - 1),
+                        SystemMessage(
+                          id: last.id,
+                          timestamp: DateTime.now(),
+                          text: text,
+                          type: type,
+                        ),
+                      ],
+                      statusMessage: isError ? null : s.statusMessage,
+                    );
+                  }
+
+                  // If matching type (info/info or error/error), append pattern
+                  // But don't merge if the gap is too large (e.g. 5 seconds)
+                  final gap = DateTime.now().difference(last.timestamp);
+                  if (last.type == type && gap.inSeconds < 5) {
+                    return s.copyWith(
+                      history: [
+                        ...s.history.sublist(0, s.history.length - 1),
+                        SystemMessage(
+                          id: last.id,
+                          timestamp: last.timestamp, // Keep original timestamp
+                          text: '${last.text}\n$text',
+                          type: type,
+                        ),
+                      ],
+                      statusMessage: isError
+                          ? null
+                          : s.statusMessage, // Clear thinking on error
+                    );
+                  }
                 }
-                return s.copyWith(history: history);
+
+                return s.copyWith(
+                  history: [
+                    ...s.history,
+                    SystemMessage(
+                      id: const Uuid().v4(),
+                      timestamp: DateTime.now(),
+                      text: text,
+                      type: type,
+                    ),
+                  ],
+                  statusMessage: isError
+                      ? null
+                      : s.statusMessage, // Clear thinking on error
+                );
               });
             }
           }
           break;
         case 'agent_thought_chunk':
-          // Thinking/reasoning from agent
-          final content = update?['content'] as Map<String, dynamic>?;
-          if (content?['type'] == 'text') {
-            final text = content?['text'] as String?;
-            if (text != null && text.isNotEmpty) {
-              state = _updateSession(
-                sessionId,
-                (s) => s.copyWith(history: [...s.history, '💭 $text']),
-              );
-            }
-          }
+          // Ignore thoughts for now or handle as system message
           break;
         case 'plan':
           final entries = update?['entries'] as List?;
           if (entries != null && entries.isNotEmpty) {
-            final planText = entries.map((e) => '• ${e['content']}').join('\n');
-            state = _updateSession(
+            final items = entries.map((e) => e['content'] as String).toList();
+            _applySessionUpdate(
               sessionId,
-              (s) => s.copyWith(history: [...s.history, '📋 Plan:\n$planText']),
+              (s) => s.copyWith(
+                history: [
+                  ...s.history,
+                  PlanMessage(
+                    id: const Uuid().v4(),
+                    timestamp: DateTime.now(),
+                    items: items,
+                  ),
+                ],
+              ),
             );
           }
           break;
         case 'tool_call':
           final title = update?['title'] ?? 'Tool';
           final status = update?['status'] ?? 'pending';
-          state = _updateSession(
+          final callId = update?['toolCallId'] ?? const Uuid().v4();
+
+          _applySessionUpdate(
             sessionId,
-            (s) => s.copyWith(history: [...s.history, '🔧 $title ($status)']),
+            (s) => s.copyWith(
+              history: [
+                ...s.history,
+                ToolCallMessage(
+                  id: const Uuid().v4(),
+                  timestamp: DateTime.now(),
+                  toolName: title,
+                  callId: callId.toString(),
+                  status: status,
+                ),
+              ],
+            ),
           );
           break;
         case 'tool_call_update':
           final title = update?['title'] ?? 'Tool';
           final status = update?['status'] ?? 'completed';
-          state = _updateSession(
-            sessionId,
-            (s) => s.copyWith(history: [...s.history, '🔧 $title: $status']),
-          );
+          final output = update?['output'] as String?;
+          final callId = update?['toolCallId']?.toString();
+
+          if (callId != null) {
+            _applySessionUpdate(sessionId, (s) {
+              // Find message with this callId
+              final index = s.history.indexWhere(
+                (m) => m is ToolCallMessage && m.callId == callId,
+              );
+              if (index != -1) {
+                final old = s.history[index] as ToolCallMessage;
+                final updated = old.copyWith(status: status, output: output);
+                final base = [...s.history];
+                base[index] = updated;
+                return s.copyWith(history: base);
+              } else {
+                // Fallback append
+                return s.copyWith(
+                  history: [
+                    ...s.history,
+                    ToolCallMessage(
+                      id: const Uuid().v4(),
+                      timestamp: DateTime.now(),
+                      toolName: title,
+                      callId: callId,
+                      status: status,
+                      output: output,
+                    ),
+                  ],
+                );
+              }
+            });
+          }
           break;
       }
     }
@@ -248,61 +459,90 @@ class Terminal extends _$Terminal {
     }
 
     // Echo user input
-    state = _updateSession(
+    _applySessionUpdate(
       currentId,
-      (s) => s.copyWith(history: [...s.history, '> $input']),
+      (s) => s.copyWith(
+        history: [
+          ...s.history,
+          UserMessage(
+            id: const Uuid().v4(),
+            timestamp: DateTime.now(),
+            text: input,
+          ),
+        ],
+      ),
     );
 
     if (adapter != null && activeSession.isConnected) {
       try {
-        // Send to agent using the Dart adapter
-        state = _updateSession(
+        // Show processing indicator via statusMessage, NOT history
+        _applySessionUpdate(
           currentId,
-          (s) => s.copyWith(history: [...s.history, '⏳ Processing...']),
+          (s) => s.copyWith(statusMessage: 'Processing...'),
         );
 
         final result = await adapter.prompt(input);
         final stopReason = result['stopReason'] ?? 'unknown';
 
         if (stopReason == 'error') {
-          state = _updateSession(
+          _applySessionUpdate(
             currentId,
             (s) => s.copyWith(
-              history: [...s.history, '❌ Error: ${result['error']}'],
+              history: [
+                ...s.history,
+                SystemMessage(
+                  id: const Uuid().v4(),
+                  timestamp: DateTime.now(),
+                  text: 'Error: ${result['error']}',
+                  type: StatusType.error,
+                ),
+              ],
             ),
           );
         } else if (stopReason != 'end_turn') {
-          state = _updateSession(
+          _applySessionUpdate(
             currentId,
             (s) => s.copyWith(
-              history: [...s.history, '⚠️ Turn ended: $stopReason'],
+              history: [
+                ...s.history,
+                SystemMessage(
+                  id: const Uuid().v4(),
+                  timestamp: DateTime.now(),
+                  text: 'Turn ended: $stopReason',
+                  type: StatusType.warning,
+                ),
+              ],
             ),
           );
         }
-      } catch (e) {
-        state = _updateSession(
-          currentId,
-          (s) => s.copyWith(history: [...s.history, '❌ Error: $e']),
-        );
+      } finally {
+        // Clear processing indicator
+        _applySessionUpdate(currentId, (s) => s.copyWith(statusMessage: null));
       }
     } else {
-      // Local Shell - command just stays echoed
-      state = _updateSession(
+      _applySessionUpdate(
         currentId,
         (s) => s.copyWith(
           history: [
             ...s.history,
-            '💡 Not connected to an agent. Use the sidebar to start a session.',
+            SystemMessage(
+              id: const Uuid().v4(),
+              timestamp: DateTime.now(),
+              text:
+                  'Not connected to an agent. Use the sidebar to start a session.',
+              type: StatusType.info,
+            ),
           ],
         ),
       );
     }
   }
 
-  TerminalState _updateSession(String id, Session Function(Session) update) {
-    return state.copyWith(
+  void _applySessionUpdate(String id, Session Function(Session) update) {
+    state = state.copyWith(
       sessions: state.sessions.map((s) => s.id == id ? update(s) : s).toList(),
     );
+    _save();
   }
 }
 

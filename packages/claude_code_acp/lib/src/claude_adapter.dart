@@ -60,28 +60,39 @@ class ClaudeAdapter implements AcpAgentClient {
     final fullArgs = [
       '-p', text,
       '--output-format', 'stream-json',
+      '--verbose', // Required for stream-json with -p
       '--dangerously-skip-permissions',
 
       // Inherit generic args
       ...args,
     ];
 
+    // Wrap in 'script' to force PTY behavior on macOS
+    // This ensures prompts and spinners are flushed immediately.
+    final ptyArgs = [
+      '-q',
+      '/dev/null',
+      command, // 'claude'
+      ...fullArgs,
+    ];
+
     try {
       _process = await Process.start(
-        command,
-        fullArgs,
+        'script',
+        ptyArgs,
         workingDirectory: Directory.current.path,
+        environment: {'TERM': 'xterm-256color', 'FORCE_COLOR': '1'},
       );
 
-      _process?.stdout
+      // Handle stdout (JSON + Prompts)
+      _process!.stdout
           .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen(_handleStdout);
+          .listen((chunk) => _handleStreamChunk(chunk, isStderr: false));
 
-      _process?.stderr
+      // Handle stderr (Spinners + Status)
+      _process!.stderr
           .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen(_handleStderr);
+          .listen((chunk) => _handleStreamChunk(chunk, isStderr: true));
 
       final exitCode = await _process!.exitCode;
 
@@ -95,20 +106,72 @@ class ClaudeAdapter implements AcpAgentClient {
     }
   }
 
-  void _handleStdout(String line) {
+  String _stdoutBuffer = '';
+  String _stderrBuffer = '';
+
+  void _handleStreamChunk(String chunk, {required bool isStderr}) {
+    if (isStderr) {
+      // For stderr, usually status updates.
+      // Handle \r for spinners (replace line) and \n for new lines.
+      // We process strictly character by character or split carefully to preserve \r behavior.
+      _stderrBuffer += chunk;
+      while (true) {
+        final crIndex = _stderrBuffer.indexOf('\r');
+        final lfIndex = _stderrBuffer.indexOf('\n');
+
+        if (crIndex == -1 && lfIndex == -1) break; // Wait for more data
+
+        // Find closest delimiter
+        int index;
+        if (crIndex != -1 && (lfIndex == -1 || crIndex < lfIndex)) {
+          index = crIndex;
+        } else {
+          index = lfIndex!; // Must be present if above false
+        }
+
+        final line = _stderrBuffer.substring(0, index);
+        _stderrBuffer = _stderrBuffer.substring(index + 1); // Skip delimiter
+
+        _handleStderrLine(line);
+      }
+      return;
+    }
+
+    // STDOUT Handling
+    _stdoutBuffer += chunk;
+    while (true) {
+      final index = _stdoutBuffer.indexOf('\n');
+      if (index == -1) {
+        // No newline yet.
+        // If it's NOT JSON (doesn't start with {), it's likely a prompt (e.g. "Enter code: ")
+        // We catch it early to prevent "thinking forever".
+        if (_stdoutBuffer.isNotEmpty &&
+            !_stdoutBuffer.trimLeft().startsWith('{')) {
+          _emitContent(_stdoutBuffer);
+          _stdoutBuffer = ''; // Consumed
+        }
+        break;
+      }
+
+      final line = _stdoutBuffer.substring(0, index);
+      _stdoutBuffer = _stdoutBuffer.substring(index + 1);
+      _handleStdoutLine(line);
+    }
+  }
+
+  void _handleStdoutLine(String line) {
     if (line.trim().isEmpty) return;
 
     try {
       final json = jsonDecode(line);
       _parseClaudeOutput(json);
     } catch (_) {
-      // Non-JSON output - likely a prompt or info message
-      // Emit as text content
+      // Non-JSON output (Prompts, Info)
       _emitContent(line);
     }
   }
 
-  void _handleStderr(String line) {
+  void _handleStderrLine(String line) {
     final trimmed = line.trim();
     if (trimmed.isEmpty) return;
 
@@ -213,8 +276,9 @@ class ClaudeAdapter implements AcpAgentClient {
   }
 
   void _emitContent(String text) {
-    if (_emittedText.contains(text)) return;
-    _emittedText.add(text);
+    // Removed de-duplication for streaming compatibility
+    // if (_emittedText.contains(text)) return;
+    // _emittedText.add(text);
 
     _emitUpdate('agent_message_chunk', {'type': 'text', 'text': text});
   }

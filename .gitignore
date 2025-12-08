@@ -8,6 +8,7 @@
 .buildlog/
 .history
 .svn/
+migrate_working_dir/
 
 # IntelliJ related
 *.iml
@@ -29,7 +30,12 @@
 .packages
 .pub-cache/
 .pub/
-/build/
+build/
+coverage/
+android/app/build
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/.generated/
 
 # Web related
 lib/generated_plugin_registrant.dart
@@ -44,3 +50,16 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Agent & Local AI
+.gemini/
+.agent/
+.fvm/
+
+# Local Dev
+analysis.txt
+WORK_COMPLETED.txt
+*.jit
+*.dill
+*.aot
+flutter_*.log

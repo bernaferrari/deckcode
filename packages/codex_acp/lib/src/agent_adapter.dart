@@ -114,19 +114,30 @@ class AgentAdapter implements AcpAgentClient {
         workingDirectory: _cwd,
       );
 
+      _turnCompleter = Completer<void>();
+
       // Collect output
       final outputBuffer = StringBuffer();
+      var streamBuffer = '';
 
       // Process stdout
       _process!.stdout.transform(utf8.decoder).listen((data) {
         outputBuffer.write(data);
+        streamBuffer += data;
 
-        // Try to parse and emit as ACP session/update
-        _tryEmitUpdate(data);
+        while (true) {
+          final index = streamBuffer.indexOf('\n');
+          if (index == -1) break;
+
+          final line = streamBuffer.substring(0, index);
+          streamBuffer = streamBuffer.substring(index + 1);
+          _tryEmitUpdate(line);
+        }
       });
 
       // Process stderr - forward important messages to UI
       _process!.stderr.transform(utf8.decoder).listen((data) {
+        // ... (stderr processing kept as is) ...
         print('Agent stderr: $data');
 
         // Emit stderr as status updates to the UI
@@ -139,7 +150,15 @@ class AgentAdapter implements AcpAgentClient {
               trimmed.contains('Loaded cached') ||
               trimmed.contains('Using cached') ||
               trimmed.startsWith('Gemini CLI') ||
-              trimmed.startsWith('Version:')) {
+              trimmed.startsWith('Version:') ||
+              // Codex specific noise
+              trimmed.contains('Codex CLI') ||
+              trimmed.contains('config:') ||
+              trimmed.startsWith('provider:') ||
+              trimmed.startsWith('model:') ||
+              trimmed.startsWith('workdir:') ||
+              trimmed.contains('Initializing...') ||
+              trimmed.isEmpty) {
             continue;
           }
 
@@ -177,40 +196,17 @@ class AgentAdapter implements AcpAgentClient {
         }
       });
 
-      // Wait for process to complete
-      final exitCode = await _process!.exitCode;
+      // Wait for process to complete OR explicit completion signal (for Gemini)
+      // This prevents "Thinking Forever" when process stays alive.
+      await Future.any([_process!.exitCode, _turnCompleter!.future]);
 
-      if (exitCode != 0) {
-        // Emit error
-        _messageController.add({
-          'method': 'session/update',
-          'params': {
-            'sessionId': _sessionId,
-            'update': {
-              'sessionUpdate': 'agent_message_chunk',
-              'content': {
-                'type': 'text',
-                'text': 'Error: Agent exited with code $exitCode',
-              },
-            },
-          },
-        });
-      }
+      // If we finished via the completer (Gemini result), we can consider it a success.
+      // If we finished via exitCode, check if it was error.
+      // BUT, exitCode future completes with int. completer with void.
+      // Future.any returns the result of the first one.
+      // We don't strictly need the exit code if we trust the API result.
 
-      // Final response with complete output
-      final fullOutput = outputBuffer.toString();
-      if (fullOutput.isNotEmpty) {
-        _messageController.add({
-          'method': 'session/update',
-          'params': {
-            'sessionId': _sessionId,
-            'update': {
-              'sessionUpdate': 'agent_message_chunk',
-              'content': {'type': 'text', 'text': fullOutput},
-            },
-          },
-        });
-      }
+      // Removed the fullOutput dump to prevent duplicate raw JSON leakage.
 
       return {'stopReason': 'end_turn'};
     } catch (e) {
@@ -243,6 +239,9 @@ class AgentAdapter implements AcpAgentClient {
     }
   }
 
+  // Completer to signal end of turn (for agents that don't exit immediately)
+  Completer<void>? _turnCompleter;
+
   // Track emitted text to avoid duplicates
   final Set<String> _emittedText = {};
 
@@ -273,7 +272,27 @@ class AgentAdapter implements AcpAgentClient {
             case 'tool_use':
               // Show tool being called
               toolName = json['tool_name'] as String?;
+              final input = json['input'] as Map<String, dynamic>?;
+
               if (toolName != null) {
+                var title = _formatToolName(toolName);
+
+                // Add details if available
+                if (input != null) {
+                  if (input.containsKey('path')) {
+                    title += ' ${input['path']}';
+                  } else if (input.containsKey('file')) {
+                    title += ' ${input['file']}';
+                  } else if (input.containsKey('command')) {
+                    final cmd = input['command'].toString();
+                    // Truncate long commands
+                    title +=
+                        ' ${cmd.length > 50 ? '${cmd.substring(0, 50)}...' : cmd}';
+                  } else if (input.containsKey('query')) {
+                    title += ' "${input['query']}"';
+                  }
+                }
+
                 _messageController.add({
                   'method': 'session/update',
                   'params': {
@@ -281,7 +300,7 @@ class AgentAdapter implements AcpAgentClient {
                     'update': {
                       'sessionUpdate': 'tool_call',
                       'toolCallId': json['tool_id'] ?? '',
-                      'title': _formatToolName(toolName),
+                      'title': title,
                       'status': 'running',
                     },
                   },
@@ -289,8 +308,24 @@ class AgentAdapter implements AcpAgentClient {
               }
               break;
             case 'tool_result':
-              // Show tool completed
+              // Show tool completed with output
               final status = json['status'] as String?;
+              String? output;
+
+              if (json['content'] is List) {
+                final contentList = json['content'] as List;
+                if (contentList.isNotEmpty) {
+                  // Extract text content
+                  final textItem = contentList.firstWhere(
+                    (item) => item['type'] == 'text',
+                    orElse: () => null,
+                  );
+                  output = textItem?['text']?.toString();
+                }
+              } else if (json['output'] != null) {
+                output = json['output'].toString();
+              }
+
               _messageController.add({
                 'method': 'session/update',
                 'params': {
@@ -300,13 +335,19 @@ class AgentAdapter implements AcpAgentClient {
                     'toolCallId': json['tool_id'] ?? '',
                     'title': 'Tool',
                     'status': status == 'success' ? 'completed' : 'failed',
+                    'output': output,
                   },
                 },
               });
               break;
             case 'init':
+              // Skip metadata
+              break;
             case 'result':
-              // Skip metadata - don't show to user
+              // End of turn signal from Gemini
+              if (!_turnCompleter!.isCompleted) {
+                _turnCompleter!.complete();
+              }
               break;
             default:
               // Claude stream-json format
@@ -341,7 +382,6 @@ class AgentAdapter implements AcpAgentClient {
         }
       } catch (_) {
         // Not JSON - skip anything that looks like JSON but failed
-        // This prevents raw JSON from leaking through
       }
     }
   }

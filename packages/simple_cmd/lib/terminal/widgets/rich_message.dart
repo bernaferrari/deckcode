@@ -226,53 +226,74 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
 
   Widget _buildBubble(ColorScheme colorScheme) {
     if (!widget.isUser) {
-      // Agent Message - Clean, minimal, no bubble background
-      return Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.85,
-        ),
-        child: AnimatedBuilder(
-          animation: _characterCount,
-          builder: (context, child) {
-            final chars = widget.content.characters;
-            final total = chars.length;
+      // Agent Message - Text only, Aligned Left
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.85,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              // Subtle background for "Premium" feel
+              color: colorScheme.surfaceContainer.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(16).copyWith(
+                topLeft: Radius.zero, // Distinct "Agent" shape
+              ),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.2),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: IntrinsicWidth(
+              child: AnimatedBuilder(
+                animation: _characterCount,
+                builder: (context, child) {
+                  final chars = widget.content.characters;
+                  final total = chars.length;
 
-            int count = _characterCount.value;
-            if (count > total) count = total;
-            if (count < 0) count = 0;
+                  int count = _characterCount.value;
+                  if (count > total) count = total;
+                  if (count < 0) count = 0;
 
-            final text = chars.take(count).toString();
-            final isTyping = _controller.isAnimating && count < total;
+                  final text = chars.take(count).toString();
+                  final isTyping = _controller.isAnimating && count < total;
 
-            return MarkdownBody(
-              data: text + (isTyping ? ' ▍' : ''),
-              selectable: true,
-              styleSheet: _buildMarkdownStyle(colorScheme),
-              builders: {'code': CodeBlockBuilder(colorScheme: colorScheme)},
-            );
-          },
+                  return MarkdownBody(
+                    data: text + (isTyping ? ' ▍' : ''),
+                    selectable: false, // Defer to parent SelectionArea
+                    styleSheet: _buildMarkdownStyle(colorScheme),
+                    builders: {
+                      'code': CodeBlockBuilder(colorScheme: colorScheme),
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
         ),
       );
     }
 
-    // User Message - Bubble
-    return Container(
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.of(context).size.width * 0.75,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.5,
-        ), // Lighter bubble
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        widget.content,
-        style: GoogleFonts.inter(
-          fontSize: 15, // Slightly larger
-          height: 1.5,
-          color: colorScheme.onSurface,
+    // User Message - Bubble, Aligned Right
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          widget.content,
+          style: GoogleFonts.inter(
+            fontSize: 15,
+            height: 1.5,
+            color: colorScheme.onSurface,
+          ),
         ),
       ),
     );

@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 enum StatusType { info, success, warning, error }
 
-class EphemeralStatusWidget extends StatefulWidget {
+class EphemeralStatusWidget extends StatelessWidget {
   final String text;
   final StatusType type;
 
@@ -14,36 +14,13 @@ class EphemeralStatusWidget extends StatefulWidget {
   });
 
   @override
-  State<EphemeralStatusWidget> createState() => _EphemeralStatusWidgetState();
-}
-
-class _EphemeralStatusWidgetState extends State<EphemeralStatusWidget> {
-  bool _isHovered = false;
-  bool _isExpanded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Auto-collapse after 3 seconds unless it's an error
-    if (widget.type != StatusType.error) {
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _isExpanded = false);
-      });
-      // Start expanded briefly to show update
-      _isExpanded = true;
-    } else {
-      _isExpanded = true;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
     Color color;
     IconData icon;
 
-    switch (widget.type) {
+    switch (type) {
       case StatusType.error:
         color = Colors.red;
         icon = Icons.error_outline_rounded;
@@ -58,53 +35,32 @@ class _EphemeralStatusWidgetState extends State<EphemeralStatusWidget> {
         icon = Icons.info_outline_rounded;
     }
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: () => setState(() => _isExpanded = !_isExpanded),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: _isExpanded ? 8 : 4,
-          ),
-          decoration: BoxDecoration(
-            color: _isHovered || _isExpanded
-                ? color.withValues(alpha: 0.1)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: _isHovered || _isExpanded
-                  ? color.withValues(alpha: 0.3)
-                  : Colors.transparent,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: _isExpanded ? 16 : 14,
-                color: color.withValues(alpha: _isExpanded ? 1.0 : 0.7),
-              ),
-              if (_isExpanded) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    widget.text,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: colorScheme.onSurface.withValues(alpha: 0.8),
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.15)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color.withValues(alpha: 0.8)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                text,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: colorScheme.onSurface.withValues(alpha: 0.7),
+                  fontWeight: FontWeight.w500,
                 ),
-              ],
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );

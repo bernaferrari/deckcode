@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import 'package:simple_cmd/terminal/models/chat_message.dart';
 import 'package:simple_cmd/terminal/terminal_provider.dart';
 import 'package:simple_cmd/terminal/widgets/rich_message.dart';
 import 'package:simple_cmd/terminal/widgets/status_message.dart';
 import 'package:simple_cmd/terminal/widgets/tool_call_widget.dart';
+import 'package:simple_cmd/terminal/widgets/plan_widget.dart';
 import 'package:simple_cmd/terminal/widgets/welcome_screen.dart';
 
 class OutputRenderer extends ConsumerWidget {
@@ -12,15 +14,18 @@ class OutputRenderer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Select the active history efficiently
-    final history = ref.watch(
+    // ... no change to build ...
+    final sessionData = ref.watch(
       terminalProvider.select((s) {
         final active = s.sessions.firstWhere(
           (sess) => sess.id == s.activeSessionId,
         );
-        return active.history;
+        return (history: active.history, status: active.statusMessage);
       }),
     );
+
+    final history = sessionData.history;
+    final statusMessage = sessionData.status;
 
     // Show welcome screen when no conversation has started
     if (history.isEmpty) {
@@ -40,15 +45,32 @@ class OutputRenderer extends ConsumerWidget {
       }
     });
 
+    // Determine if we need to show a status row at the end
+    final showStatus = statusMessage != null;
+
     // SelectionArea enables drag-to-select across multiple text items
     return SelectionArea(
       child: ListView.builder(
         controller: scrollController,
         padding: const EdgeInsets.all(24),
-        itemCount: history.length,
+        itemCount: history.length + (showStatus ? 1 : 0),
         itemBuilder: (context, index) {
+          if (index == history.length && showStatus) {
+            // Render ephemeral status (Thinking or other)
+            if (statusMessage == 'Processing...') {
+              return const ThinkingIndicator();
+            }
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: EphemeralStatusWidget(
+                text: statusMessage,
+                type: StatusType.info,
+              ),
+            );
+          }
+
           final item = history[index];
-          return _buildHistoryItem(context, item, index, ref);
+          return _buildHistoryItem(context, item, index, ref, history.length);
         },
       ),
     );
@@ -56,154 +78,48 @@ class OutputRenderer extends ConsumerWidget {
 
   Widget _buildHistoryItem(
     BuildContext context,
-    String item,
+    ChatMessage item,
     int index,
     WidgetRef ref,
+    int totalLength,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
+    // Direct rendering based on type
 
-    // User command
-    if (item.startsWith('>')) {
+    if (item is UserMessage) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: MessageBubble(text: item.substring(2).trim(), isUser: true),
+        child: MessageBubble(text: item.text, isUser: true),
       );
     }
 
-    // Tool call running (🔧 ... (running))
-    if (item.startsWith('🔧') && item.contains('(running)')) {
-      final toolName = item
-          .replaceFirst('🔧', '')
-          .replaceAll('(running)', '')
-          .trim();
+    if (item is ToolCallMessage) {
       return ToolCallCard(
-        toolName: toolName,
-        status: 'running',
-        subtitle: 'Working...',
+        toolName: item.toolName,
+        status: item.status,
+        output: item.output,
       );
     }
 
-    // Tool call completed (🔧 ...: completed)
-    if (item.startsWith('🔧') && item.contains('completed')) {
-      final parts = item.replaceFirst('🔧', '').split(':');
-      final toolName = parts.first.trim();
-      return ToolCallCard(toolName: toolName, status: 'completed');
+    if (item is PlanMessage) {
+      return PlanWidget(items: item.items);
     }
 
-    // Tool call failed
-    if (item.startsWith('🔧') && item.contains('failed')) {
-      final parts = item.replaceFirst('🔧', '').split(':');
-      final toolName = parts.first.trim();
-      return ToolCallCard(toolName: toolName, status: 'failed');
-    }
-
-    // Processing indicator
-    if (item.contains('⏳ Processing')) {
-      return const ThinkingIndicator();
-    }
-
-    // ... (inside buildHistoryItem)
-
-    // Error message
-    if (item.startsWith('❌')) {
+    if (item is SystemMessage) {
       return Align(
         alignment: Alignment.centerLeft,
-        child: EphemeralStatusWidget(
-          text: item.replaceFirst('❌', '').trim(),
-          type: StatusType.error,
-        ),
+        child: EphemeralStatusWidget(text: item.text, type: item.type),
       );
     }
 
-    // Success message
-    if (item.startsWith('✅')) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: EphemeralStatusWidget(
-          text: item.replaceFirst('✅', '').trim(),
-          type: StatusType.success,
-        ),
+    if (item is AgentMessage) {
+      return RichMessageBubble(
+        content: item.text,
+        isUser: false,
+        timestamp: item.timestamp,
+        shouldAnimate: index == totalLength - 1,
       );
     }
 
-    // Warning/reconnecting
-    if (item.startsWith('🔄') || item.startsWith('⚠️')) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: EphemeralStatusWidget(
-          text: item.replaceFirst(RegExp(r'^[🔄⚠️]\s*'), ''),
-          type: StatusType.warning,
-        ),
-      );
-    }
-
-    // Info/config messages
-    if (item.startsWith('ℹ️') ||
-        item.startsWith('⚙️') ||
-        item.startsWith('⏳')) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: EphemeralStatusWidget(
-          text: item.replaceFirst(RegExp(r'^[ℹ️⚙️⏳]\s*'), ''),
-          type: StatusType.info,
-        ),
-      );
-    }
-
-    // Thought/reasoning
-    if (item.startsWith('💭')) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-            ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.psychology_rounded,
-                size: 16,
-                color: colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  item.replaceFirst('💭', '').trim(),
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontStyle: FontStyle.italic,
-                    color: colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // Regular agent message - use RichMessageBubble with markdown
-    return RichMessageBubble(
-      content: item,
-      isUser: false,
-      timestamp: DateTime.now(),
-      shouldAnimate:
-          index ==
-          ref
-                  .read(terminalProvider)
-                  .sessions
-                  .firstWhere(
-                    (s) => s.id == ref.read(terminalProvider).activeSessionId,
-                  )
-                  .history
-                  .length -
-              1,
-    );
+    return const SizedBox.shrink();
   }
 }

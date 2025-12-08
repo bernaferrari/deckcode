@@ -1,10 +1,12 @@
+import 'package:simple_cmd/terminal/models/chat_message.dart';
+
 enum ConnectionState { disconnected, connecting, connected, error }
 
 class Session {
   final String id;
   final String name;
   final ConnectionState connectionState;
-  final List<String> history;
+  final List<ChatMessage> history;
   final String? activeAgentName;
   final String? statusMessage; // For ephemeral status (e.g. "Starting...")
 
@@ -22,7 +24,7 @@ class Session {
   Session copyWith({
     String? name,
     ConnectionState? connectionState,
-    List<String>? history,
+    List<ChatMessage>? history,
     String? activeAgentName,
     String? statusMessage,
   }) {
@@ -33,6 +35,31 @@ class Session {
       history: history ?? this.history,
       activeAgentName: activeAgentName ?? this.activeAgentName,
       statusMessage: statusMessage ?? this.statusMessage,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'connectionState': connectionState.index,
+    'history': history.map((m) => m.toJson()).toList(),
+    'activeAgentName': activeAgentName,
+    'statusMessage': statusMessage,
+  };
+
+  factory Session.fromJson(Map<String, dynamic> json) {
+    return Session(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      connectionState:
+          ConnectionState.values[json['connectionState'] as int? ?? 0],
+      history:
+          (json['history'] as List?)
+              ?.map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      activeAgentName: json['activeAgentName'] as String?,
+      statusMessage: json['statusMessage'] as String?,
     );
   }
 }
