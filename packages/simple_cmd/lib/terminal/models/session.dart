@@ -27,6 +27,7 @@ class Session {
     List<ChatMessage>? history,
     String? activeAgentName,
     String? statusMessage,
+    bool clearStatus = false,
   }) {
     return Session(
       id: id,
@@ -34,7 +35,7 @@ class Session {
       connectionState: connectionState ?? this.connectionState,
       history: history ?? this.history,
       activeAgentName: activeAgentName ?? this.activeAgentName,
-      statusMessage: statusMessage ?? this.statusMessage,
+      statusMessage: clearStatus ? null : (statusMessage ?? this.statusMessage),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,47 +23,49 @@ class HomePanel extends ConsumerWidget {
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      curve: Curves.fastOutSlowIn, // M3 standard easing
-      width: isExtended ? 300 : 80, // Slightly wider for better M3 sizing
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow, // M3 NavigationDrawer standard
-        // No border for M3 Drawers usually, or very subtle
-      ),
-      child: SafeArea(
-        // Keep safe area for notch/status bar
-        child: Column(
-          children: [
-            // Header
-            _buildHeader(context, ref, isExtended, colorScheme),
-
-            const SizedBox(height: 16),
-
-            // New Session Button (FAB-like)
-            _buildNewSessionButton(
-              context,
-              ref,
-              isExtended,
-              colorScheme,
-              enabledAgents,
-            ),
-
-            const SizedBox(height: 12),
-
-            // Sessions list (Use NavigationDrawerDestination visuals)
-            Expanded(
-              child: _buildSessionsList(
-                context,
-                ref,
-                isExtended,
-                sessions,
-                activeSessionId,
-                colorScheme,
+      curve: Curves.fastOutSlowIn,
+      width: isExtended ? 300 : 80,
+      // No decoration here, we do it inside for glass
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            decoration: BoxDecoration(
+              color: colorScheme.surface.withValues(alpha: 0.6), // Glassy
+              border: Border(
+                right: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.1),
+                ),
               ),
             ),
-
-            // Footer
-            _buildFooter(context, ref, isExtended, colorScheme),
-          ],
+            child: SafeArea(
+              child: Column(
+                children: [
+                  _buildHeader(context, ref, isExtended, colorScheme),
+                  const SizedBox(height: 16),
+                  _buildNewSessionButton(
+                    context,
+                    ref,
+                    isExtended,
+                    colorScheme,
+                    enabledAgents,
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: _buildSessionsList(
+                      context,
+                      ref,
+                      isExtended,
+                      sessions,
+                      activeSessionId,
+                      colorScheme,
+                    ),
+                  ),
+                  _buildFooter(context, ref, isExtended, colorScheme),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

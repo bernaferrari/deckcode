@@ -21,6 +21,7 @@ class ToolCallCard extends StatefulWidget {
 class _ToolCallCardState extends State<ToolCallCard>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  bool _isExpanded = false;
 
   @override
   void initState() {
@@ -68,64 +69,113 @@ class _ToolCallCardState extends State<ToolCallCard>
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header Row
-            Row(
-              children: [
-                Icon(
-                  isCompleted
-                      ? Icons.check_circle_rounded
-                      : (isFailed
-                            ? Icons.cancel_rounded
-                            : _getToolIcon(widget.toolName)),
-                  size: 16,
-                  color: statusColor,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    widget.toolName,
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
-                    ),
+            // Header Row (Clickable)
+            InkWell(
+              onTap: () {
+                if (widget.output != null && widget.output!.isNotEmpty) {
+                  setState(() => _isExpanded = !_isExpanded);
+                }
+              },
+              borderRadius: BorderRadius.circular(8),
+              child: Row(
+                children: [
+                  Icon(
+                    isCompleted
+                        ? Icons.check_circle_rounded
+                        : (isFailed
+                              ? Icons.cancel_rounded
+                              : _getToolIcon(widget.toolName)),
+                    size: 16,
+                    color: statusColor,
                   ),
-                ),
-                if (isRunning) ...[
                   const SizedBox(width: 8),
-                  SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: statusColor,
+                  Expanded(
+                    child: Text(
+                      widget.toolName,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onSurface,
+                      ),
                     ),
                   ),
+                  if (isRunning) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: statusColor,
+                      ),
+                    ),
+                  ] else if (widget.output != null &&
+                      widget.output!.isNotEmpty) ...[
+                    Icon(
+                      _isExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
 
             // Output / Result Area
             if (widget.output != null && widget.output!.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: colorScheme.surface.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  widget.output!,
-                  style: GoogleFonts.firaCode(
-                    fontSize: 11,
-                    height: 1.4,
-                    color: colorScheme.onSurface.withValues(alpha: 0.8),
-                  ),
-                ),
+              AnimatedCrossFade(
+                firstChild: _buildPreview(colorScheme),
+                secondChild: _buildFullOutput(colorScheme),
+                crossFadeState: _isExpanded
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                duration: const Duration(milliseconds: 200),
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPreview(ColorScheme colorScheme) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: colorScheme.surface.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        widget.output!.trim(),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: GoogleFonts.firaCode(
+          fontSize: 11,
+          height: 1.4,
+          color: colorScheme.onSurface.withValues(alpha: 0.6),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFullOutput(ColorScheme colorScheme) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: colorScheme.surface.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: SelectableText(
+        widget.output!.trim(),
+        style: GoogleFonts.firaCode(
+          fontSize: 11,
+          height: 1.4,
+          color: colorScheme.onSurface.withValues(alpha: 0.8),
         ),
       ),
     );

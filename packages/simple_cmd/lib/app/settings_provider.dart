@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:codex_acp/codex_acp.dart';
 import 'package:simple_cmd/services/settings_service.dart';
 import 'package:uuid/uuid.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 part 'settings_provider.g.dart';
 
@@ -52,7 +53,18 @@ class Settings extends _$Settings {
 
   Future<void> _loadSettings() async {
     final agents = await _service.loadAgents();
-    state = state.copyWith(agents: agents, isLoading: false);
+
+    final prefs = await SharedPreferences.getInstance();
+    final colorIdx = prefs.getInt('settings_color_index') ?? 0;
+    final themeIdx =
+        prefs.getInt('settings_theme_mode') ?? 0; // 0=system, 1=light, 2=dark
+
+    state = state.copyWith(
+      agents: agents,
+      isLoading: false,
+      selectedColorIndex: colorIdx,
+      themeMode: ThemeMode.values[themeIdx.clamp(0, 2)],
+    );
   }
 
   Future<void> toggleAgent(String id, bool enabled) async {
@@ -109,11 +121,15 @@ class Settings extends _$Settings {
     await _service.saveAgents(updatedAgents);
   }
 
-  void setColorIndex(int index) {
+  void setColorIndex(int index) async {
     state = state.copyWith(selectedColorIndex: index);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('settings_color_index', index);
   }
 
-  void setThemeMode(ThemeMode mode) {
+  void setThemeMode(ThemeMode mode) async {
     state = state.copyWith(themeMode: mode);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('settings_theme_mode', mode.index);
   }
 }

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_cmd/terminal/models/session.dart';
 import 'package:simple_cmd/terminal/models/chat_message.dart';
 import 'package:simple_cmd/terminal/widgets/status_message.dart';
+import 'package:simple_cmd/terminal/logic/agent_message_parser.dart';
 import 'package:uuid/uuid.dart';
 
 part 'terminal_provider.g.dart';
@@ -54,7 +55,7 @@ class Terminal extends _$Terminal {
               .map(
                 (s) => s.copyWith(
                   connectionState: ConnectionState.disconnected,
-                  statusMessage: null,
+                  clearStatus: true,
                 ),
               )
               .toList();
@@ -176,7 +177,10 @@ class Terminal extends _$Terminal {
 
       // Listen for notifications from adapter
       adapter.onUpdate.listen((message) {
-        _handleAdapterMessage(targetId, message);
+        _applySessionUpdate(
+          targetId,
+          (s) => AgentMessageParser.process(s, message),
+        );
       });
 
       _applySessionUpdate(
@@ -185,7 +189,7 @@ class Terminal extends _$Terminal {
           connectionState: ConnectionState.connected,
           name: agentName, // Update session name to the agent name
           activeAgentName: agentName,
-          statusMessage: null, // Clear status on connect
+          clearStatus: true, // Clear status on connect
         ),
       );
     } catch (e) {
@@ -196,254 +200,6 @@ class Terminal extends _$Terminal {
           statusMessage: 'Failed to connect: $e',
         ),
       );
-    }
-  }
-
-  void _handleAdapterMessage(String sessionId, Map<String, dynamic> message) {
-    final method = message['method'];
-
-    if (method == 'session/update') {
-      final params = message['params'] as Map<String, dynamic>?;
-      final update = params?['update'] as Map<String, dynamic>?;
-      final updateType = update?['sessionUpdate'];
-
-      switch (updateType) {
-        case 'agent_message_chunk':
-          final content = update?['content'] as Map<String, dynamic>?;
-          if (content?['type'] == 'text') {
-            final text = content?['text'] as String?;
-            if (text != null && text.isNotEmpty) {
-              _applySessionUpdate(sessionId, (s) {
-                // Append to last AgentMessage if it exists and we want to stream?
-                // For now, let's just add new chunks as separate messages or handle streaming later.
-                // Actually, simpler to add new message.
-                // But multiple chunks might be noisy. Let's see if we can merge.
-                final last = s.history.isNotEmpty ? s.history.last : null;
-                if (last is AgentMessage) {
-                  // Update last message
-                  final updated = AgentMessage(
-                    id: last.id,
-                    timestamp: last.timestamp,
-                    text: last.text + text,
-                    agentName: last.agentName,
-                  );
-                  return s.copyWith(
-                    history: [
-                      ...s.history.sublist(0, s.history.length - 1),
-                      updated,
-                    ],
-                  );
-                } else {
-                  return s.copyWith(
-                    history: [
-                      ...s.history,
-                      AgentMessage(
-                        id: const Uuid().v4(),
-                        timestamp: DateTime.now(),
-                        text: text,
-                        agentName: s.activeAgentName ?? 'Agent',
-                      ),
-                    ],
-                  );
-                }
-              });
-            }
-          }
-          break;
-        case 'agent_status':
-        case 'agent_status_progress':
-          final content = update?['content'] as Map<String, dynamic>?;
-          if (content?['type'] == 'text') {
-            var text = content?['text'] as String?;
-            if (text != null && text.isNotEmpty) {
-              // Aggressive noise filtering
-              final ignoredPrefixes = [
-                '--------',
-                'workdir:',
-                'model:',
-                'provider:',
-                'approval:',
-                'sandbox:',
-                'reasoning effort:',
-                'reasoning summaries:',
-                'session id:',
-                'user',
-                'assistant',
-              ];
-
-              if (ignoredPrefixes.any(
-                (p) => text.trim().toLowerCase().startsWith(p),
-              ))
-                return;
-
-              // Use SystemMessage for status
-              final isProgress = updateType == 'agent_status_progress';
-              final isError = text.toLowerCase().contains('error');
-              final type = isError ? StatusType.error : StatusType.info;
-
-              _applySessionUpdate(sessionId, (s) {
-                // Try to merge with previous SystemMessage to reduce spam
-                if (s.history.isNotEmpty && s.history.last is SystemMessage) {
-                  final last = s.history.last as SystemMessage;
-
-                  // SMART MERGE: Reconnecting
-                  // If both are "Reconnecting...", always replace, regardless of time gap.
-                  // This handles the 1/5, 2/5 sequence perfectly.
-                  final isReconnect = text.contains('Reconnecting');
-                  if (isReconnect && last.text.contains('Reconnecting')) {
-                    return s.copyWith(
-                      history: [
-                        ...s.history.sublist(0, s.history.length - 1),
-                        SystemMessage(
-                          id: last.id,
-                          timestamp:
-                              DateTime.now(), // Update timestamp to show it's fresh
-                          text: text,
-                          type: type,
-                        ),
-                      ],
-                      statusMessage: isError ? null : s.statusMessage,
-                    );
-                  }
-
-                  // If progress or mcp startup, replace entirely if it looks like an update
-                  if (isProgress &&
-                      (last.text.contains('Running') ||
-                          last.text.contains('mcp:'))) {
-                    return s.copyWith(
-                      history: [
-                        ...s.history.sublist(0, s.history.length - 1),
-                        SystemMessage(
-                          id: last.id,
-                          timestamp: DateTime.now(),
-                          text: text,
-                          type: type,
-                        ),
-                      ],
-                      statusMessage: isError ? null : s.statusMessage,
-                    );
-                  }
-
-                  // If matching type (info/info or error/error), append pattern
-                  // But don't merge if the gap is too large (e.g. 5 seconds)
-                  final gap = DateTime.now().difference(last.timestamp);
-                  if (last.type == type && gap.inSeconds < 5) {
-                    return s.copyWith(
-                      history: [
-                        ...s.history.sublist(0, s.history.length - 1),
-                        SystemMessage(
-                          id: last.id,
-                          timestamp: last.timestamp, // Keep original timestamp
-                          text: '${last.text}\n$text',
-                          type: type,
-                        ),
-                      ],
-                      statusMessage: isError
-                          ? null
-                          : s.statusMessage, // Clear thinking on error
-                    );
-                  }
-                }
-
-                return s.copyWith(
-                  history: [
-                    ...s.history,
-                    SystemMessage(
-                      id: const Uuid().v4(),
-                      timestamp: DateTime.now(),
-                      text: text,
-                      type: type,
-                    ),
-                  ],
-                  statusMessage: isError
-                      ? null
-                      : s.statusMessage, // Clear thinking on error
-                );
-              });
-            }
-          }
-          break;
-        case 'agent_thought_chunk':
-          // Ignore thoughts for now or handle as system message
-          break;
-        case 'plan':
-          final entries = update?['entries'] as List?;
-          if (entries != null && entries.isNotEmpty) {
-            final items = entries.map((e) => e['content'] as String).toList();
-            _applySessionUpdate(
-              sessionId,
-              (s) => s.copyWith(
-                history: [
-                  ...s.history,
-                  PlanMessage(
-                    id: const Uuid().v4(),
-                    timestamp: DateTime.now(),
-                    items: items,
-                  ),
-                ],
-              ),
-            );
-          }
-          break;
-        case 'tool_call':
-          final title = update?['title'] ?? 'Tool';
-          final status = update?['status'] ?? 'pending';
-          final callId = update?['toolCallId'] ?? const Uuid().v4();
-
-          _applySessionUpdate(
-            sessionId,
-            (s) => s.copyWith(
-              history: [
-                ...s.history,
-                ToolCallMessage(
-                  id: const Uuid().v4(),
-                  timestamp: DateTime.now(),
-                  toolName: title,
-                  callId: callId.toString(),
-                  status: status,
-                ),
-              ],
-            ),
-          );
-          break;
-        case 'tool_call_update':
-          final title = update?['title'] ?? 'Tool';
-          final status = update?['status'] ?? 'completed';
-          final output = update?['output'] as String?;
-          final callId = update?['toolCallId']?.toString();
-
-          if (callId != null) {
-            _applySessionUpdate(sessionId, (s) {
-              // Find message with this callId
-              final index = s.history.indexWhere(
-                (m) => m is ToolCallMessage && m.callId == callId,
-              );
-              if (index != -1) {
-                final old = s.history[index] as ToolCallMessage;
-                final updated = old.copyWith(status: status, output: output);
-                final base = [...s.history];
-                base[index] = updated;
-                return s.copyWith(history: base);
-              } else {
-                // Fallback append
-                return s.copyWith(
-                  history: [
-                    ...s.history,
-                    ToolCallMessage(
-                      id: const Uuid().v4(),
-                      timestamp: DateTime.now(),
-                      toolName: title,
-                      callId: callId,
-                      status: status,
-                      output: output,
-                    ),
-                  ],
-                );
-              }
-            });
-          }
-          break;
-      }
     }
   }
 
@@ -517,7 +273,7 @@ class Terminal extends _$Terminal {
         }
       } finally {
         // Clear processing indicator
-        _applySessionUpdate(currentId, (s) => s.copyWith(statusMessage: null));
+        _applySessionUpdate(currentId, (s) => s.copyWith(clearStatus: true));
       }
     } else {
       _applySessionUpdate(

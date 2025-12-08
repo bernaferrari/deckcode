@@ -6,6 +6,8 @@ import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
+import 'package:simple_cmd/terminal/terminal_provider.dart';
 import 'package:simple_cmd/app/layout_provider.dart';
 
 // Theme seed colors
@@ -58,20 +60,44 @@ class _AppScreenState extends ConsumerState<AppScreen> {
           DeepLink([TerminalRoute(containerColor: containerColor)]),
     );
 
-    return Scaffold(
-      body: Row(
-        children: [
-          // Sidebar Region
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeInOut,
-            width: isCompact ? 72 : 280,
-            child: Router.withConfig(config: leftConfig),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
+          ref
+              .read(terminalProvider.notifier)
+              .createSession('New Chat', command: null);
+        },
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                colorScheme.surface,
+                colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                colorScheme.primaryContainer.withValues(alpha: 0.2),
+              ],
+              stops: const [0.0, 0.7, 1.0],
+            ),
           ),
+          child: Row(
+            children: [
+              // Sidebar Region
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                width: isCompact ? 72 : 280,
+                child: Router.withConfig(config: leftConfig),
+              ),
 
-          // Terminal Region
-          Expanded(child: Router.withConfig(config: rightConfig)),
-        ],
+              // Terminal Region
+              Expanded(child: Router.withConfig(config: rightConfig)),
+            ],
+          ),
+        ),
       ),
     );
   }

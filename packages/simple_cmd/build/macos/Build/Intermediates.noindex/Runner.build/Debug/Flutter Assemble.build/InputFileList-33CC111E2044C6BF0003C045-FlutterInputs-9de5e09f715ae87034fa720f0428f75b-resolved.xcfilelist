@@ -757,6 +757,10 @@
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/riverpod_annotation-3.0.3/lib/src/riverpod_annotation.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/riverpod_generator-3.0.3/LICENSE
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/shared_preferences-2.5.3/LICENSE
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/shared_preferences-2.5.3/lib/shared_preferences.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/shared_preferences-2.5.3/lib/src/shared_preferences_async.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/shared_preferences-2.5.3/lib/src/shared_preferences_devtools_extension_data.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/shared_preferences-2.5.3/lib/src/shared_preferences_legacy.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/shared_preferences_android-2.4.18/LICENSE
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/shared_preferences_android-2.4.18/lib/shared_preferences_android.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/shared_preferences_android-2.4.18/lib/src/messages.g.dart
@@ -996,12 +1000,14 @@
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/services/settings_service.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/settings/settings_screen.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/tailwind_colors.dart
+/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/models/chat_message.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/models/session.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/terminal_panel.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/terminal_provider.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/terminal_provider.g.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/widgets/animations.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/widgets/output_renderer.dart
+/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/widgets/plan_widget.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/widgets/rich_message.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/widgets/smart_command_input.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/widgets/status_message.dart
