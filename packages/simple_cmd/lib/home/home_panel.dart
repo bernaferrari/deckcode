@@ -38,31 +38,39 @@ class HomePanel extends ConsumerWidget {
                 ),
               ),
             ),
-            child: SafeArea(
-              child: Column(
-                children: [
-                  _buildHeader(context, ref, isExtended, colorScheme),
-                  const SizedBox(height: 16),
-                  _buildNewSessionButton(
-                    context,
-                    ref,
-                    isExtended,
-                    colorScheme,
-                    enabledAgents,
+            child: OverflowBox(
+              alignment: Alignment.topLeft,
+              minWidth: isExtended ? 300 : 80,
+              maxWidth: isExtended ? 300 : 80,
+              child: SizedBox(
+                width: isExtended ? 300 : 80,
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      _buildHeader(context, ref, isExtended, colorScheme),
+                      const SizedBox(height: 16),
+                      _buildNewSessionButton(
+                        context,
+                        ref,
+                        isExtended,
+                        colorScheme,
+                        enabledAgents,
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: _buildSessionsList(
+                          context,
+                          ref,
+                          isExtended,
+                          sessions,
+                          activeSessionId,
+                          colorScheme,
+                        ),
+                      ),
+                      _buildFooter(context, ref, isExtended, colorScheme),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: _buildSessionsList(
-                      context,
-                      ref,
-                      isExtended,
-                      sessions,
-                      activeSessionId,
-                      colorScheme,
-                    ),
-                  ),
-                  _buildFooter(context, ref, isExtended, colorScheme),
-                ],
+                ),
               ),
             ),
           ),
@@ -225,43 +233,115 @@ class HomePanel extends ConsumerWidget {
     String activeSessionId,
     ColorScheme colorScheme,
   ) {
-    if (sessions.isEmpty) return const SizedBox.shrink();
+    if (sessions.isEmpty || !isExtended) return const SizedBox.shrink();
+
+    // 1. Sort by lastActive desc
+    final sorted = List<dynamic>.from(sessions)
+      ..sort((a, b) => b.lastActive.compareTo(a.lastActive));
+
+    // 2. Limit to 5
+    final limit = 5;
+    final recent = sorted.take(limit).toList();
+    final hasMore = sessions.length > limit;
+
+    // 3. Group
+    final grouped = <String, List<dynamic>>{};
+    final now = DateTime.now();
+
+    for (final s in recent) {
+      final diff = now.difference(s.lastActive);
+      String key;
+      if (diff.inMinutes < 60) {
+        key = 'Just now';
+      } else if (diff.inHours < 24 && s.lastActive.day == now.day) {
+        key = 'Today';
+      } else if (diff.inHours < 48 && s.lastActive.day == now.day - 1) {
+        key = 'Yesterday';
+      } else {
+        key = 'Older';
+      }
+      grouped.putIfAbsent(key, () => []).add(s);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (isExtended)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 16, 8),
-            child: Text(
-              'Recent',
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
         Expanded(
-          child: ListView.builder(
+          child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            itemCount: sessions.length,
-            itemBuilder: (context, index) {
-              final session = sessions[index];
-              final isActive = session.id == activeSessionId;
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: _buildSessionItem(
-                  context,
-                  ref,
-                  session,
-                  isActive: isActive,
-                  isExtended: isExtended,
-                  colorScheme: colorScheme,
+            children: [
+              ...grouped.entries.map((entry) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isExtended)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Text(
+                          entry.key.toUpperCase(),
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.7,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ...entry.value.map((session) {
+                      final isActive = session.id == activeSessionId;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: _buildSessionItem(
+                          context,
+                          ref,
+                          session,
+                          isActive: isActive,
+                          isExtended: isExtended,
+                          colorScheme: colorScheme,
+                        ),
+                      );
+                    }),
+                  ],
+                );
+              }),
+              if (hasMore && isExtended)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, left: 4, right: 4),
+                  child: TextButton(
+                    onPressed: () {
+                      // Navigate to full history
+                      context.router.push(const HistoryRoute());
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: colorScheme.secondary,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          'View all history',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 14,
+                          color: colorScheme.secondary.withValues(alpha: 0.7),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              );
-            },
+            ],
           ),
         ),
       ],
@@ -291,7 +371,7 @@ class HomePanel extends ConsumerWidget {
               ref.read(terminalProvider.notifier).switchSession(session.id),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            height: 56, // Standard height
+            height: 44, // Compact height
             padding: const EdgeInsets.symmetric(
               horizontal: 16,
             ), // varied by spec, usually 16-24
@@ -301,15 +381,8 @@ class HomePanel extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Icon(
-                  // Use filled for active, outline for inactive standard
-                  isActive
-                      ? Icons.chat_bubble_rounded
-                      : Icons.chat_bubble_outline_rounded,
-                  size: 24,
-                  color: isActive ? activeOnColor : inactiveOnColor,
-                ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
+                // No leading icon for cleaner text-only look
                 Expanded(
                   child: Text(
                     session.name,

@@ -13,14 +13,13 @@ class TerminalPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final history = ref.watch(
+    final activeSession = ref.watch(
       terminalProvider.select((s) {
-        final active = s.sessions.firstWhere(
-          (sess) => sess.id == s.activeSessionId,
-        );
-        return active.history;
+        return s.sessions.firstWhere((sess) => sess.id == s.activeSessionId);
       }),
     );
+    final history = activeSession.history;
+    final workingDirectory = activeSession.workingDirectory;
 
     return Container(
       color: theme.colorScheme.surface,
@@ -31,7 +30,8 @@ class TerminalPanel extends ConsumerWidget {
 
           // Only show bottom input if we are NOT in the Welcome Screen state (history is empty)
           // Because Welcome Screen has its own input.
-          if (history.isNotEmpty) const SmartCommandInput(),
+          if (history.isNotEmpty)
+            SmartCommandInput(workingDirectory: workingDirectory),
         ],
       ),
     );

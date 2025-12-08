@@ -62,10 +62,17 @@ class AgentMessageParser {
           if (content?['type'] == 'text') {
             var text = content?['text'] as String?;
             if (text != null && text.isNotEmpty) {
+              // Handle workdir updates specially
+              if (text.trim().toLowerCase().startsWith('workdir:')) {
+                final path = text.trim().substring(8).trim();
+                newState = newState.copyWith(workingDirectory: path);
+                return newState;
+              }
+
               // Aggressive noise filtering
               final ignoredPrefixes = [
                 '--------',
-                'workdir:',
+                // 'workdir:', // Handled above
                 'model:',
                 'provider:',
                 'approval:',

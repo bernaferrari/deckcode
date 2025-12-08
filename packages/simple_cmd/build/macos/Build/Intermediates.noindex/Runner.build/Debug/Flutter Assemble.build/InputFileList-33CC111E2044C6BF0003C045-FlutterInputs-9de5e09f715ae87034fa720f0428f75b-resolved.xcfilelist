@@ -1000,6 +1000,7 @@
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/services/settings_service.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/settings/settings_screen.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/tailwind_colors.dart
+/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/logic/agent_message_parser.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/models/chat_message.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/models/session.dart
 /Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/lib/terminal/terminal_panel.dart

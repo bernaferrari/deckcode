@@ -26,7 +26,7 @@ class Terminal extends _$Terminal {
 
     return TerminalState(
       sessions: [
-        const Session(
+        Session(
           id: defaultSessionId,
           name: 'New Chat',
           connectionState: ConnectionState.disconnected,
@@ -296,7 +296,12 @@ class Terminal extends _$Terminal {
 
   void _applySessionUpdate(String id, Session Function(Session) update) {
     state = state.copyWith(
-      sessions: state.sessions.map((s) => s.id == id ? update(s) : s).toList(),
+      sessions: state.sessions
+          .map(
+            (s) =>
+                s.id == id ? update(s).copyWith(lastActive: DateTime.now()) : s,
+          )
+          .toList(),
     );
     _save();
   }

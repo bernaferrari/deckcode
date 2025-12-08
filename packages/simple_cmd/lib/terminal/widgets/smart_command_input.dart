@@ -12,6 +12,7 @@ class SmartCommandInput extends ConsumerStatefulWidget {
   final String? hintText;
   final TextEditingController? controller;
   final FocusNode? focusNode;
+  final String? workingDirectory;
 
   const SmartCommandInput({
     super.key,
@@ -20,6 +21,7 @@ class SmartCommandInput extends ConsumerStatefulWidget {
     this.hintText,
     this.controller,
     this.focusNode,
+    this.workingDirectory,
   });
 
   @override
@@ -678,74 +680,110 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                           ]
                         : null,
                   ),
-                  child: Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(width: 16), // Hero: 20
-                      if (widget.isHero) const SizedBox(width: 4),
-                      Icon(
-                        Icons.chat_bubble_outline_rounded,
-                        size: widget.isHero ? 20 : 18,
-                        color: colorScheme.onSurface.withValues(alpha: 0.5),
-                      ),
-                      SizedBox(width: widget.isHero ? 14 : 12),
-                      Expanded(
-                        child: TextField(
-                          controller: _controller,
-                          focusNode: _focusNode,
-                          style: GoogleFonts.inter(
-                            fontSize: widget.isHero ? 15 : 14,
-                          ),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText:
-                                widget.hintText ??
-                                'Ask something... (type @ to mention files)',
-                            hintStyle: TextStyle(
-                              color: colorScheme.onSurface.withValues(
-                                alpha: 0.4,
-                              ),
-                            ),
-                            contentPadding: EdgeInsets.symmetric(
-                              vertical: widget.isHero ? 16 : 14,
-                            ),
-                          ),
-                          onSubmitted: (_) => _submit(),
-                        ),
-                      ),
-                      AnimatedOpacity(
-                        opacity: _controller.text.isNotEmpty ? 1.0 : 0.3,
-                        duration: const Duration(milliseconds: 150),
-                        child: IconButton(
-                          icon: widget.isHero
-                              ? Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: _controller.text.isNotEmpty
-                                        ? colorScheme.primary
-                                        : colorScheme.surfaceContainerHighest,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.arrow_upward_rounded,
-                                    size: 18,
-                                    color: _controller.text.isNotEmpty
-                                        ? colorScheme.onPrimary
-                                        : colorScheme.onSurface.withValues(
-                                            alpha: 0.3,
-                                          ),
-                                  ),
-                                )
-                              : Icon(
-                                  Icons.send_rounded,
-                                  color: colorScheme.primary,
+                      // Path Pill
+                      if (widget.workingDirectory != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.folder_open_rounded,
+                                size: 12,
+                                color: colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.7,
                                 ),
-                          onPressed: _controller.text.isNotEmpty
-                              ? _submit
-                              : null,
-                          tooltip: 'Send',
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  widget.workingDirectory!,
+                                  style: GoogleFonts.firaCode(
+                                    fontSize: 11,
+                                    color: colorScheme.onSurfaceVariant
+                                        .withValues(alpha: 0.7),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                      Row(
+                        children: [
+                          const SizedBox(width: 16), // Hero: 20
+                          if (widget.isHero) const SizedBox(width: 4),
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: widget.isHero ? 20 : 18,
+                            color: colorScheme.onSurface.withValues(alpha: 0.5),
+                          ),
+                          SizedBox(width: widget.isHero ? 14 : 12),
+                          Expanded(
+                            child: TextField(
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              style: GoogleFonts.inter(
+                                fontSize: widget.isHero ? 15 : 14,
+                              ),
+                              decoration: InputDecoration(
+                                border: InputBorder.none,
+                                hintText:
+                                    widget.hintText ??
+                                    'Ask something... (type @ to mention files)',
+                                hintStyle: TextStyle(
+                                  color: colorScheme.onSurface.withValues(
+                                    alpha: 0.4,
+                                  ),
+                                ),
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: widget.isHero ? 16 : 14,
+                                ),
+                              ),
+                              onSubmitted: (_) => _submit(),
+                            ),
+                          ),
+                          AnimatedOpacity(
+                            opacity: _controller.text.isNotEmpty ? 1.0 : 0.3,
+                            duration: const Duration(milliseconds: 150),
+                            child: IconButton(
+                              icon: widget.isHero
+                                  ? Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: _controller.text.isNotEmpty
+                                            ? colorScheme.primary
+                                            : colorScheme
+                                                  .surfaceContainerHighest,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        Icons.arrow_upward_rounded,
+                                        size: 18,
+                                        color: _controller.text.isNotEmpty
+                                            ? colorScheme.onPrimary
+                                            : colorScheme.onSurface.withValues(
+                                                alpha: 0.3,
+                                              ),
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.send_rounded,
+                                      color: colorScheme.primary,
+                                    ),
+                              onPressed: _controller.text.isNotEmpty
+                                  ? _submit
+                                  : null,
+                              tooltip: 'Send',
+                            ),
+                          ),
+                          if (widget.isHero) const SizedBox(width: 8),
+                        ],
                       ),
-                      if (widget.isHero) const SizedBox(width: 8),
                     ],
                   ),
                 ),

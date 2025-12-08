@@ -9,15 +9,19 @@ class Session {
   final List<ChatMessage> history;
   final String? activeAgentName;
   final String? statusMessage; // For ephemeral status (e.g. "Starting...")
+  final DateTime lastActive;
+  final String? workingDirectory;
 
-  const Session({
+  Session({
     required this.id,
     required this.name,
     this.connectionState = ConnectionState.disconnected,
     this.history = const [],
     this.activeAgentName,
     this.statusMessage,
-  });
+    DateTime? lastActive,
+    this.workingDirectory,
+  }) : lastActive = lastActive ?? DateTime.now();
 
   bool get isConnected => connectionState == ConnectionState.connected;
 
@@ -28,6 +32,8 @@ class Session {
     String? activeAgentName,
     String? statusMessage,
     bool clearStatus = false,
+    DateTime? lastActive,
+    String? workingDirectory,
   }) {
     return Session(
       id: id,
@@ -36,6 +42,8 @@ class Session {
       history: history ?? this.history,
       activeAgentName: activeAgentName ?? this.activeAgentName,
       statusMessage: clearStatus ? null : (statusMessage ?? this.statusMessage),
+      lastActive: lastActive ?? this.lastActive,
+      workingDirectory: workingDirectory ?? this.workingDirectory,
     );
   }
 
@@ -46,6 +54,8 @@ class Session {
     'history': history.map((m) => m.toJson()).toList(),
     'activeAgentName': activeAgentName,
     'statusMessage': statusMessage,
+    'lastActive': lastActive.toIso8601String(),
+    'workingDirectory': workingDirectory,
   };
 
   factory Session.fromJson(Map<String, dynamic> json) {
@@ -61,6 +71,10 @@ class Session {
           [],
       activeAgentName: json['activeAgentName'] as String?,
       statusMessage: json['statusMessage'] as String?,
+      lastActive: json['lastActive'] != null
+          ? DateTime.parse(json['lastActive'] as String)
+          : DateTime.now(),
+      workingDirectory: json['workingDirectory'] as String?,
     );
   }
 }
