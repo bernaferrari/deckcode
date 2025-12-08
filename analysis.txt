@@ -17,13 +17,13 @@ warning • The declaration '_isPressed' isn't referenced • lib/app/keyboard_s
    info • Parameters ''message' and 'originalException'' could be super parameters • lib/services/error_handler.dart:280:3 • use_super_parameters
    info • Parameters ''message' and 'originalException'' could be super parameters • lib/services/error_handler.dart:289:3 • use_super_parameters
    info • Parameters ''message' and 'originalException'' could be super parameters • lib/services/error_handler.dart:295:3 • use_super_parameters
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/home_group.dart' • lib/services/makefile_import_service.dart:3:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/home_group.dart' • lib/services/makefile_import_service.dart:3:8 • uri_does_not_exist
   error • The name 'HomeGroup' isn't a type, so it can't be used as a type argument • lib/services/makefile_import_service.dart:125:14 • non_type_as_type_argument
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/action_model.dart' • lib/services/makefile_parser.dart:1:8 • uri_does_not_exist
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/action_type.dart' • lib/services/makefile_parser.dart:2:8 • uri_does_not_exist
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/home_group.dart' • lib/services/makefile_parser.dart:3:8 • uri_does_not_exist
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/item_model.dart' • lib/services/makefile_parser.dart:4:8 • uri_does_not_exist
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/notification_model.dart' • lib/services/makefile_parser.dart:5:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/action_model.dart' • lib/services/makefile_parser.dart:1:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/action_type.dart' • lib/services/makefile_parser.dart:2:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/home_group.dart' • lib/services/makefile_parser.dart:3:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/item_model.dart' • lib/services/makefile_parser.dart:4:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/notification_model.dart' • lib/services/makefile_parser.dart:5:8 • uri_does_not_exist
   error • The name 'HomeGroup' isn't a type, so it can't be used as a type argument • lib/services/makefile_parser.dart:13:16 • non_type_as_type_argument
   error • The name 'ItemModel' isn't a type, so it can't be used as a type argument • lib/services/makefile_parser.dart:66:16 • non_type_as_type_argument
   error • The method 'ActionModel' isn't defined for the type 'MakefileParser' • lib/services/makefile_parser.dart:76:25 • undefined_method
@@ -32,11 +32,11 @@ warning • The declaration '_isPressed' isn't referenced • lib/app/keyboard_s
   error • The name 'NotificationModel' isn't a class • lib/services/makefile_parser.dart:86:31 • creation_with_non_type
   error • The method 'HomeGroup' isn't defined for the type 'MakefileParser' • lib/services/makefile_parser.dart:102:19 • undefined_method
   error • The name 'HomeGroup' isn't a type, so it can't be used as a type argument • lib/services/makefile_parser.dart:143:14 • non_type_as_type_argument
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/action_model.dart' • lib/services/workflow_templates.dart:1:8 • uri_does_not_exist
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/action_type.dart' • lib/services/workflow_templates.dart:2:8 • uri_does_not_exist
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/home_group.dart' • lib/services/workflow_templates.dart:3:8 • uri_does_not_exist
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/item_model.dart' • lib/services/workflow_templates.dart:4:8 • uri_does_not_exist
-  error • Target of URI doesn't exist: 'package:dev_cleaner/data/notification_model.dart' • lib/services/workflow_templates.dart:5:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/action_model.dart' • lib/services/workflow_templates.dart:1:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/action_type.dart' • lib/services/workflow_templates.dart:2:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/home_group.dart' • lib/services/workflow_templates.dart:3:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/item_model.dart' • lib/services/workflow_templates.dart:4:8 • uri_does_not_exist
+  error • Target of URI doesn't exist: 'package:simple_cmd/data/notification_model.dart' • lib/services/workflow_templates.dart:5:8 • uri_does_not_exist
   error • Undefined class 'HomeGroup' • lib/services/workflow_templates.dart:244:10 • undefined_class
   error • The method 'ActionModel' isn't defined for the type 'WorkflowTemplates' • lib/services/workflow_templates.dart:249:23 • undefined_method
   error • Undefined name 'ActionType' • lib/services/workflow_templates.dart:251:21 • undefined_identifier
@@ -63,7 +63,7 @@ warning • The declaration '_isPressed' isn't referenced • lib/app/keyboard_s
    info • Parameter 'key' could be a super parameter • lib/terminal/views/command_input.dart:9:9 • use_super_parameters
    info • Parameter 'key' could be a super parameter • lib/terminal/views/terminal_page.dart:8:9 • use_super_parameters
    info • Parameter 'key' could be a super parameter • lib/terminal/views/terminal_page.dart:20:9 • use_super_parameters
-warning • Unused import: 'package:dev_cleaner/theme/design_system.dart' • lib/terminal/widgets/output_renderer.dart:2:8 • unused_import
+warning • Unused import: 'package:simple_cmd/theme/design_system.dart' • lib/terminal/widgets/output_renderer.dart:2:8 • unused_import
    info • Parameter 'key' could be a super parameter • lib/terminal/widgets/output_renderer.dart:10:9 • use_super_parameters
    info • Dangling library doc comment • lib/theme/design_system.dart:1:1 • dangling_library_doc_comments
    info • 'background' is deprecated and shouldn't be used. Use surface instead. This feature was deprecated after v3.18.0-0.1.pre • lib/util.dart:10:5 • deprecated_member_use

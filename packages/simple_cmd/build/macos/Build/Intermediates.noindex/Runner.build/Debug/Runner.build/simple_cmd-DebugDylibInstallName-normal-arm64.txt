@@ -1,0 +1,1 @@
+@rpath/simple_cmd.debug.dylib

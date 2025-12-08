@@ -1,0 +1,29 @@
+{
+  "" : {
+    "diagnostics" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/file_selector_macos-primary.dia",
+    "emit-module-dependencies" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/file_selector_macos-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/file_selector_macos-primary-emit-module.dia",
+    "pch" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/file_selector_macos-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/file_selector_macos-primary.swiftdeps"
+  },
+  "/Users/bernardoferrari/.pub-cache/hosted/pub.dev/file_selector_macos-0.9.5/macos/file_selector_macos/Sources/file_selector_macos/FileSelectorPlugin.swift" : {
+    "const-values" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/FileSelectorPlugin.swiftconstvalues",
+    "dependencies" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/FileSelectorPlugin.d",
+    "diagnostics" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/FileSelectorPlugin.dia",
+    "index-unit-output-path" : "/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/FileSelectorPlugin.o",
+    "llvm-bc" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/FileSelectorPlugin.bc",
+    "object" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/FileSelectorPlugin.o",
+    "swift-dependencies" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/FileSelectorPlugin.swiftdeps",
+    "swiftmodule" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/FileSelectorPlugin~partial.swiftmodule"
+  },
+  "/Users/bernardoferrari/.pub-cache/hosted/pub.dev/file_selector_macos-0.9.5/macos/file_selector_macos/Sources/file_selector_macos/messages.g.swift" : {
+    "const-values" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/messages.g.swiftconstvalues",
+    "dependencies" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/messages.g.d",
+    "diagnostics" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/messages.g.dia",
+    "index-unit-output-path" : "/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/messages.g.o",
+    "llvm-bc" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/messages.g.bc",
+    "object" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/messages.g.o",
+    "swift-dependencies" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/messages.g.swiftdeps",
+    "swiftmodule" : "/Users/bernardoferrari/Documents/flutter/simple_cmd/packages/simple_cmd/build/macos/Build/Intermediates.noindex/Pods.build/Debug/file_selector_macos.build/Objects-normal/arm64/messages.g~partial.swiftmodule"
+  }
+}
