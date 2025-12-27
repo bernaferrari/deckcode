@@ -20,12 +20,17 @@ class OutputRenderer extends ConsumerWidget {
         final active = s.sessions.firstWhere(
           (sess) => sess.id == s.activeSessionId,
         );
-        return (history: active.history, status: active.statusMessage);
+        return (
+          history: active.history,
+          status: active.statusMessage,
+          workingDirectory: active.workingDirectory,
+        );
       }),
     );
 
     final history = sessionData.history;
     final statusMessage = sessionData.status;
+    final workingDirectory = sessionData.workingDirectory;
 
     // Show welcome screen when no conversation has started
     if (history.isEmpty) {
@@ -70,7 +75,14 @@ class OutputRenderer extends ConsumerWidget {
           }
 
           final item = history[index];
-          return _buildHistoryItem(context, item, index, ref, history.length);
+          return _buildHistoryItem(
+            context,
+            item,
+            index,
+            ref,
+            history.length,
+            workingDirectory,
+          );
         },
       ),
     );
@@ -82,9 +94,8 @@ class OutputRenderer extends ConsumerWidget {
     int index,
     WidgetRef ref,
     int totalLength,
+    String? workingDirectory,
   ) {
-    // Direct rendering based on type
-
     if (item is UserMessage) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -115,8 +126,11 @@ class OutputRenderer extends ConsumerWidget {
       return RichMessageBubble(
         content: item.text,
         isUser: false,
+        agentName: item.agentName,
         timestamp: item.timestamp,
         shouldAnimate: index == totalLength - 1,
+        workingDirectory: workingDirectory,
+        thinkingDuration: item.thinkingDuration,
       );
     }
 

@@ -54,8 +54,16 @@ class ClaudeAdapter implements AcpAgentClient {
   }
 
   @override
-  Future<Map<String, dynamic>> prompt(String text) async {
+  Future<Map<String, dynamic>> prompt(
+    String text, {
+    List<Map<String, dynamic>>? images,
+  }) async {
     if (!_initialized) throw StateError('Not initialized');
+
+    // TODO: Support images in Claude CLI when flags are known
+    if (images != null && images.isNotEmpty) {
+      // print('Warning: Images are not yet supported for local Claude adapter');
+    }
 
     final fullArgs = [
       '-p', text,
@@ -317,9 +325,10 @@ class ClaudeAdapter implements AcpAgentClient {
       final cwd = params is Map ? params['cwd'] as String? : null;
       return createSession(cwd: cwd);
     } else if (method == 'session/prompt') {
-      final promptStr = params is Map
-          ? (params['prompt'] as List).first['text'] as String
-          : params.toString();
+      final promptStr =
+          params is Map
+              ? (params['prompt'] as List).first['text'] as String
+              : params.toString();
       return prompt(promptStr);
     }
 

@@ -23,10 +23,10 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			G6/ZyUHvTQpKkWSbpSwVBAdIDAw=
+			hh+TQhwzzVUhlw/1FhdFEBKdm0k=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"1bafd9c941ef4d0a4a91649ba52c150407480c0c"</string>
+			<string>cdhash H"861f93421c33cd5521970ff516174510129d9b49"</string>
 		</dict>
 		<key>Frameworks/FlutterMacOS.framework</key>
 		<dict>

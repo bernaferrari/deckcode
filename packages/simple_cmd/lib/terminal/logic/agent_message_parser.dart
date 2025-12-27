@@ -4,7 +4,11 @@ import 'package:simple_cmd/terminal/widgets/status_message.dart';
 import 'package:uuid/uuid.dart';
 
 class AgentMessageParser {
-  static Session process(Session session, Map<String, dynamic> message) {
+  static Session process(
+    Session session,
+    Map<String, dynamic> message, {
+    Duration? thinkingDuration,
+  }) {
     var newState = session;
 
     final method = message['method'];
@@ -21,9 +25,8 @@ class AgentMessageParser {
             final text = content?['text'] as String?;
             if (text != null && text.isNotEmpty) {
               // Clear thinking status when we start receiving text
-              final last = newState.history.isNotEmpty
-                  ? newState.history.last
-                  : null;
+              final last =
+                  newState.history.isNotEmpty ? newState.history.last : null;
               if (last is AgentMessage) {
                 // Update last message
                 final updated = AgentMessage(
@@ -31,6 +34,7 @@ class AgentMessageParser {
                   timestamp: last.timestamp,
                   text: last.text + text,
                   agentName: last.agentName,
+                  thinkingDuration: last.thinkingDuration, // Preserve existing
                 );
                 newState = newState.copyWith(
                   history: [
@@ -48,6 +52,7 @@ class AgentMessageParser {
                       timestamp: DateTime.now(),
                       text: text,
                       agentName: newState.activeAgentName ?? 'Agent',
+                      thinkingDuration: thinkingDuration, // Apply here
                     ),
                   ],
                   clearStatus: true,

@@ -93,9 +93,10 @@ class HomePanel extends ConsumerWidget {
         0,
       ),
       child: Row(
-        mainAxisAlignment: isExtended
-            ? MainAxisAlignment.spaceBetween
-            : MainAxisAlignment.center,
+        mainAxisAlignment:
+            isExtended
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.center,
         children: [
           if (isExtended)
             Row(
@@ -123,8 +124,8 @@ class HomePanel extends ConsumerWidget {
                 Icons.menu_rounded,
                 color: colorScheme.onSurfaceVariant,
               ),
-              onPressed: () =>
-                  ref.read(layoutProvider.notifier).toggleSidebar(),
+              onPressed:
+                  () => ref.read(layoutProvider.notifier).toggleSidebar(),
               tooltip: 'Expand',
             ),
 
@@ -134,8 +135,8 @@ class HomePanel extends ConsumerWidget {
                 Icons.menu_open_rounded,
                 color: colorScheme.onSurfaceVariant,
               ),
-              onPressed: () =>
-                  ref.read(layoutProvider.notifier).toggleSidebar(),
+              onPressed:
+                  () => ref.read(layoutProvider.notifier).toggleSidebar(),
               tooltip: 'Collapse',
             ),
         ],
@@ -367,8 +368,9 @@ class HomePanel extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(28), // Full Pill shape
-          onTap: () =>
-              ref.read(terminalProvider.notifier).switchSession(session.id),
+          onTap:
+              () =>
+                  ref.read(terminalProvider.notifier).switchSession(session.id),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             height: 44, // Compact height
@@ -401,15 +403,17 @@ class HomePanel extends ConsumerWidget {
                 // But we can put it there.
                 if (isActive || ref.read(terminalProvider).sessions.length > 1)
                   IconButton(
-                    onPressed: () => ref
-                        .read(terminalProvider.notifier)
-                        .deleteSession(session.id),
+                    onPressed:
+                        () => ref
+                            .read(terminalProvider.notifier)
+                            .deleteSession(session.id),
                     icon: Icon(
                       Icons.close,
                       size: 18,
-                      color: isActive
-                          ? activeOnColor.withValues(alpha: 0.7)
-                          : inactiveOnColor,
+                      color:
+                          isActive
+                              ? activeOnColor.withValues(alpha: 0.7)
+                              : inactiveOnColor,
                     ),
                     visualDensity: VisualDensity.compact,
                   ),
@@ -428,8 +432,10 @@ class HomePanel extends ConsumerWidget {
               16,
             ), // Slightly rounded rect for rail items usually? or Pill?
             // M3 Rail active indicator is Pill (stadium).
-            onTap: () =>
-                ref.read(terminalProvider.notifier).switchSession(session.id),
+            onTap:
+                () => ref
+                    .read(terminalProvider.notifier)
+                    .switchSession(session.id),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: 56,

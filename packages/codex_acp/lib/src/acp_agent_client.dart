@@ -7,7 +7,10 @@ abstract class AcpAgentClient {
 
   Future<String?> createSession({String? cwd});
 
-  Future<Map<String, dynamic>> prompt(String text);
+  Future<Map<String, dynamic>> prompt(
+    String text, {
+    List<Map<String, dynamic>>? images,
+  });
 
   Future<void> cancel();
 

@@ -46,160 +46,235 @@ class _ToolCallCardState extends State<ToolCallCard>
     final isCompleted = widget.status == 'completed';
     final isFailed = widget.status == 'failed';
 
-    final statusColor = isCompleted
-        ? Colors.green
-        : isFailed
-        ? Colors.red
-        : colorScheme.primary;
-
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.symmetric(vertical: 6),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.85,
+          maxWidth: MediaQuery.of(context).size.width * 0.9,
         ),
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: statusColor.withValues(alpha: 0.2)),
+          color: colorScheme.surfaceContainer.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.15),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header Row (Clickable)
-            InkWell(
-              onTap: () {
-                if (widget.output != null && widget.output!.isNotEmpty) {
-                  setState(() => _isExpanded = !_isExpanded);
-                }
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: Row(
-                children: [
-                  Icon(
-                    isCompleted
-                        ? Icons.check_circle_rounded
-                        : (isFailed
-                              ? Icons.cancel_rounded
-                              : _getToolIcon(widget.toolName)),
-                    size: 16,
-                    color: statusColor,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Header Row (Clickable)
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    if (widget.output != null && widget.output!.isNotEmpty) {
+                      setState(() => _isExpanded = !_isExpanded);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        // Status Icon
+                        if (isRunning)
+                          SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colorScheme.primary,
+                            ),
+                          )
+                        else
+                          Icon(
+                            isCompleted
+                                ? Icons.check_circle_outline_rounded
+                                : (isFailed
+                                    ? Icons.error_outline_rounded
+                                    : Icons.circle_outlined),
+                            size: 16,
+                            color:
+                                isFailed
+                                    ? colorScheme.error
+                                    : colorScheme.primary.withValues(
+                                      alpha: 0.8,
+                                    ),
+                          ),
+
+                        const SizedBox(width: 10),
+
+                        // "Used tool_name"
+                        Expanded(
+                          child: RichText(
+                            text: TextSpan(
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                color: colorScheme.onSurface.withValues(
+                                  alpha: 0.8,
+                                ),
+                              ),
+                              children: [
+                                const TextSpan(text: 'Used '),
+                                TextSpan(
+                                  text: widget.toolName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        // Status Summary Pill (Ultra Polish)
+                        if (!isRunning &&
+                            _getSummaryPill(colorScheme) != null) ...[
+                          _getSummaryPill(colorScheme)!,
+                          const SizedBox(width: 8),
+                        ],
+
+                        // Output Indicator / Chevron
+                        if (widget.output != null &&
+                            widget.output!.isNotEmpty) ...[
+                          Icon(
+                            _isExpanded
+                                ? Icons.keyboard_arrow_down_rounded
+                                : Icons.keyboard_arrow_right_rounded,
+                            size: 18,
+                            color: colorScheme.onSurface.withValues(alpha: 0.4),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      widget.toolName,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
+                ),
+              ),
+
+              // Output / Result Area ... (keep existing)
+              if (widget.output != null && widget.output!.isNotEmpty) ...[
+                AnimatedCrossFade(
+                  firstChild: const SizedBox(width: double.infinity, height: 0),
+                  secondChild: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    // ...
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.1,
+                          ),
+                        ),
+                      ),
+                      color: Colors.black.withValues(
+                        alpha: 0.2,
+                      ), // Darker inner block
+                    ),
+                    child: SelectableText(
+                      widget.output!.trim(),
+                      style: GoogleFonts.firaCode(
+                        fontSize: 12,
+                        height: 1.5,
+                        color: colorScheme.onSurface.withValues(alpha: 0.9),
                       ),
                     ),
                   ),
-                  if (isRunning) ...[
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: statusColor,
-                      ),
-                    ),
-                  ] else if (widget.output != null &&
-                      widget.output!.isNotEmpty) ...[
-                    Icon(
+                  crossFadeState:
                       _isExpanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: colorScheme.onSurface.withValues(alpha: 0.5),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // Output / Result Area
-            if (widget.output != null && widget.output!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              AnimatedCrossFade(
-                firstChild: _buildPreview(colorScheme),
-                secondChild: _buildFullOutput(colorScheme),
-                crossFadeState: _isExpanded
-                    ? CrossFadeState.showSecond
-                    : CrossFadeState.showFirst,
-                duration: const Duration(milliseconds: 200),
-              ),
+                          ? CrossFadeState.showSecond
+                          : CrossFadeState.showFirst,
+                  duration: const Duration(milliseconds: 200),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildPreview(ColorScheme colorScheme) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        widget.output!.trim(),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.firaCode(
-          fontSize: 11,
-          height: 1.4,
-          color: colorScheme.onSurface.withValues(alpha: 0.6),
-        ),
-      ),
-    );
-  }
+  Widget? _getSummaryPill(ColorScheme colorScheme) {
+    final out = widget.output?.trim() ?? '';
+    if (out.isEmpty) return null;
 
-  Widget _buildFullOutput(ColorScheme colorScheme) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: SelectableText(
-        widget.output!.trim(),
-        style: GoogleFonts.firaCode(
-          fontSize: 11,
-          height: 1.4,
-          color: colorScheme.onSurface.withValues(alpha: 0.8),
+    // Success Cases
+    if (out.contains('No issues found') ||
+        out.contains('0 issues found') ||
+        out.contains('Exit code: 0') ||
+        out.contains('Build succeeded') ||
+        out.contains('Analyzed simple_cmd... No issues found')) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.green.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
         ),
-      ),
-    );
-  }
+        child: Text(
+          'No Issues',
+          style: GoogleFonts.inter(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: Colors.green,
+          ),
+        ),
+      );
+    }
 
-  IconData _getToolIcon(String toolName) {
-    final lower = toolName.toLowerCase();
-    if (lower.contains('search')) return Icons.search_rounded;
-    if (lower.contains('web')) {
-      return Icons.language_rounded;
+    // Special: Lint count
+    // "3 issues found"
+    final issueMatch = RegExp(r'(\d+) issues? found').firstMatch(out);
+    if (issueMatch != null) {
+      final count = int.parse(issueMatch.group(1)!);
+      if (count > 0) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: Colors.orange.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+          ),
+          child: Text(
+            '$count Issues',
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Colors.orange,
+            ),
+          ),
+        );
+      }
     }
-    if (lower.contains('file') || lower.contains('read')) {
-      return Icons.description_rounded;
+
+    // Error Cases
+    if (out.contains('Error:') || out.contains('Exception:')) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.red.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+        ),
+        child: Text(
+          'Failed',
+          style: GoogleFonts.inter(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: Colors.red,
+          ),
+        ),
+      );
     }
-    if (lower.contains('write') || lower.contains('edit')) {
-      return Icons.edit_rounded;
-    }
-    if (lower.contains('bash') || lower.contains('terminal')) {
-      return Icons.terminal_rounded;
-    }
-    if (lower.contains('code')) {
-      return Icons.code_rounded;
-    }
-    return Icons.build_rounded;
+
+    return null;
   }
 }
 
@@ -271,9 +346,10 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
       animation: _controller,
       builder: (context, child) {
         final progress = (_controller.value - delay) % 1.0;
-        final bounce = progress < 0.5
-            ? Curves.easeOut.transform(progress * 2)
-            : Curves.easeIn.transform(1 - (progress - 0.5) * 2);
+        final bounce =
+            progress < 0.5
+                ? Curves.easeOut.transform(progress * 2)
+                : Curves.easeIn.transform(1 - (progress - 0.5) * 2);
 
         return Transform.translate(
           offset: Offset(0, -3 * bounce),
@@ -313,9 +389,10 @@ class MessageBubble extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isUser
-              ? colorScheme.primaryContainer
-              : colorScheme.surfaceContainerHighest,
+          color:
+              isUser
+                  ? colorScheme.primaryContainer
+                  : colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -328,9 +405,8 @@ class MessageBubble extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 14,
             height: 1.5,
-            color: isUser
-                ? colorScheme.onPrimaryContainer
-                : colorScheme.onSurface,
+            color:
+                isUser ? colorScheme.onPrimaryContainer : colorScheme.onSurface,
           ),
         ),
       ),

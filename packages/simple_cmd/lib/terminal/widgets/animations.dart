@@ -75,9 +75,10 @@ class _TypingIndicatorState extends State<TypingIndicator>
       builder: (context, child) {
         // Create staggered bounce effect
         final progress = (_controller.value - delay) % 1.0;
-        final bounce = progress < 0.5
-            ? Curves.easeOut.transform(progress * 2)
-            : Curves.easeIn.transform(1 - (progress - 0.5) * 2);
+        final bounce =
+            progress < 0.5
+                ? Curves.easeOut.transform(progress * 2)
+                : Curves.easeIn.transform(1 - (progress - 0.5) * 2);
 
         return Transform.translate(
           offset: Offset(0, -4 * bounce),
@@ -206,17 +207,18 @@ class _GlowingTextFieldState extends State<GlowingTextField>
         return Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
-            boxShadow: _isFocused
-                ? [
-                    BoxShadow(
-                      color: glowColor.withValues(
-                        alpha: 0.3 * _glowController.value,
+            boxShadow:
+                _isFocused
+                    ? [
+                      BoxShadow(
+                        color: glowColor.withValues(
+                          alpha: 0.3 * _glowController.value,
+                        ),
+                        blurRadius: 12,
+                        spreadRadius: 2,
                       ),
-                      blurRadius: 12,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : null,
+                    ]
+                    : null,
           ),
           child: child,
         );
@@ -330,22 +332,24 @@ class _TiltCardState extends State<TiltCard> {
       child: AnimatedContainer(
         duration: widget.duration,
         curve: Curves.easeOut,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.001) // Perspective
-          ..rotateX(_rotateX * 3.14159 / 180)
-          ..rotateY(_rotateY * 3.14159 / 180),
+        transform:
+            Matrix4.identity()
+              ..setEntry(3, 2, 0.001) // Perspective
+              ..rotateX(_rotateX * 3.14159 / 180)
+              ..rotateY(_rotateY * 3.14159 / 180),
         transformAlignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: widget.borderRadius ?? BorderRadius.circular(16),
-          boxShadow: _isHovered
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 20,
-                    offset: Offset(_rotateY * 0.5, -_rotateX * 0.5 + 10),
-                  ),
-                ]
-              : widget.shadows,
+          boxShadow:
+              _isHovered
+                  ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 20,
+                      offset: Offset(_rotateY * 0.5, -_rotateX * 0.5 + 10),
+                    ),
+                  ]
+                  : widget.shadows,
         ),
         child: ClipRRect(
           borderRadius: widget.borderRadius ?? BorderRadius.circular(16),
@@ -439,17 +443,18 @@ class _StatusIndicatorState extends State<StatusIndicator>
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: color,
-            boxShadow: widget.isConnected
-                ? [
-                    BoxShadow(
-                      color: color.withValues(
-                        alpha: 0.4 + 0.3 * _controller.value,
+            boxShadow:
+                widget.isConnected
+                    ? [
+                      BoxShadow(
+                        color: color.withValues(
+                          alpha: 0.4 + 0.3 * _controller.value,
+                        ),
+                        blurRadius: 4 + 4 * _controller.value,
+                        spreadRadius: 1 * _controller.value,
                       ),
-                      blurRadius: 4 + 4 * _controller.value,
-                      spreadRadius: 1 * _controller.value,
-                    ),
-                  ]
-                : null,
+                    ]
+                    : null,
           ),
         );
       },

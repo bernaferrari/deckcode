@@ -71,9 +71,10 @@ class Session {
           [],
       activeAgentName: json['activeAgentName'] as String?,
       statusMessage: json['statusMessage'] as String?,
-      lastActive: json['lastActive'] != null
-          ? DateTime.parse(json['lastActive'] as String)
-          : DateTime.now(),
+      lastActive:
+          json['lastActive'] != null
+              ? DateTime.parse(json['lastActive'] as String)
+              : DateTime.now(),
       workingDirectory: json['workingDirectory'] as String?,
     );
   }

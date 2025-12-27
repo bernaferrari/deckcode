@@ -52,12 +52,12 @@ class _AppScreenState extends ConsumerState<AppScreen> {
     final containerColor = colorScheme.surface;
 
     final leftConfig = _leftRouter.config(
-      deepLinkBuilder: (_) =>
-          DeepLink([HomeRoute(containerColor: containerColor)]),
+      deepLinkBuilder:
+          (_) => DeepLink([HomeRoute(containerColor: containerColor)]),
     );
     final rightConfig = _rightRouter.config(
-      deepLinkBuilder: (_) =>
-          DeepLink([TerminalRoute(containerColor: containerColor)]),
+      deepLinkBuilder:
+          (_) => DeepLink([TerminalRoute(containerColor: containerColor)]),
     );
 
     return CallbackShortcuts(

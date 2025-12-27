@@ -33,6 +33,7 @@ dependencies:
   auto_route:
   flutter_riverpod:
   riverpod_annotation:
+  mime: ^2.0.0
 
 dev_dependencies:
   build_runner:

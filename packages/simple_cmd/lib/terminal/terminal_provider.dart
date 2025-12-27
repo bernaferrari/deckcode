@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:mime/mime.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:codex_acp/codex_acp.dart';
 import 'package:claude_code_acp/claude_code_acp.dart';
@@ -15,6 +17,7 @@ part 'terminal_provider.g.dart';
 @riverpod
 class Terminal extends _$Terminal {
   final Map<String, AcpAgentClient> _adapters = {};
+  final Map<String, DateTime> _commandStartTimes = {};
   Timer? _saveDebouncer;
 
   @override
@@ -45,20 +48,22 @@ class Terminal extends _$Terminal {
 
       if (sessionsJson != null) {
         final List<dynamic> decoded = jsonDecode(sessionsJson);
-        final sessions = decoded
-            .map((e) => Session.fromJson(e as Map<String, dynamic>))
-            .toList();
+        final sessions =
+            decoded
+                .map((e) => Session.fromJson(e as Map<String, dynamic>))
+                .toList();
 
         if (sessions.isNotEmpty) {
           // Reset connection states to disconnected on load
-          final cleanSessions = sessions
-              .map(
-                (s) => s.copyWith(
-                  connectionState: ConnectionState.disconnected,
-                  clearStatus: true,
-                ),
-              )
-              .toList();
+          final cleanSessions =
+              sessions
+                  .map(
+                    (s) => s.copyWith(
+                      connectionState: ConnectionState.disconnected,
+                      clearStatus: true,
+                    ),
+                  )
+                  .toList();
 
           state = state.copyWith(
             sessions: cleanSessions,
@@ -177,9 +182,32 @@ class Terminal extends _$Terminal {
 
       // Listen for notifications from adapter
       adapter.onUpdate.listen((message) {
+        Duration? thinkingDuration;
+
+        // Check if this is the first response chunk for a pending command
+        if (_commandStartTimes.containsKey(targetId)) {
+          final startTime = _commandStartTimes[targetId]!;
+          // Basic heuristic: if message is 'agent_message_chunk', calculate duration
+          // We only want to do this ONCE per turn.
+          final params = message['params'] as Map<String, dynamic>?;
+          final update = params?['update'] as Map<String, dynamic>?;
+          final updateType = update?['sessionUpdate'];
+
+          if (updateType == 'agent_message_chunk') {
+            thinkingDuration = DateTime.now().difference(startTime);
+            _commandStartTimes.remove(
+              targetId,
+            ); // Clear so subsequent chunks don't overwrite
+          }
+        }
+
         _applySessionUpdate(
           targetId,
-          (s) => AgentMessageParser.process(s, message),
+          (s) => AgentMessageParser.process(
+            s,
+            message,
+            thinkingDuration: thinkingDuration,
+          ),
         );
       });
 
@@ -203,7 +231,10 @@ class Terminal extends _$Terminal {
     }
   }
 
-  Future<void> submitCommand(String input) async {
+  Future<void> submitCommand(
+    String input, {
+    List<String> imagePaths = const [],
+  }) async {
     final currentId = state.activeSessionId;
     final adapter = _adapters[currentId];
 
@@ -214,7 +245,48 @@ class Terminal extends _$Terminal {
       return;
     }
 
+    // Context Injection for @file mentions
+    var promptText = input;
+    final mentions = RegExp(r'@([\w\-.\\/]+)').allMatches(input);
+    final contextBuffer = StringBuffer();
+
+    for (final match in mentions) {
+      final path = match.group(1);
+      if (path != null) {
+        try {
+          var fullPath = path;
+          // Resolve relative paths if working directory is known
+          if (!path.startsWith('/') && activeSession.workingDirectory != null) {
+            // Simple path join handling
+            final wd = activeSession.workingDirectory!;
+            fullPath = wd.endsWith('/') ? '$wd$path' : '$wd/$path';
+          }
+
+          final file = File(fullPath);
+          if (await file.exists()) {
+            // Limit file size to avoid exploding context (e.g. 100KB)
+            final length = await file.length();
+            if (length < 100 * 1024) {
+              final content = await file.readAsString();
+              contextBuffer.writeln('\n<file path="$path">\n$content\n</file>');
+            } else {
+              contextBuffer.writeln(
+                '\n<file path="$path">[File too large: ${length} bytes]</file>',
+              );
+            }
+          }
+        } catch (e) {
+          print('Failed to inject context for $path: $e');
+        }
+      }
+    }
+
+    if (contextBuffer.isNotEmpty) {
+      promptText = '$promptText\n\nContext:\n$contextBuffer';
+    }
+
     // Echo user input
+    // TODO: Store images in UserMessage for history rendering
     _applySessionUpdate(
       currentId,
       (s) => s.copyWith(
@@ -229,6 +301,9 @@ class Terminal extends _$Terminal {
       ),
     );
 
+    // Record start time
+    _commandStartTimes[currentId] = DateTime.now();
+
     if (adapter != null && activeSession.isConnected) {
       try {
         // Show processing indicator via statusMessage, NOT history
@@ -237,7 +312,26 @@ class Terminal extends _$Terminal {
           (s) => s.copyWith(statusMessage: 'Processing...'),
         );
 
-        final result = await adapter.prompt(input);
+        // Process images
+        List<Map<String, dynamic>>? images;
+        if (imagePaths.isNotEmpty) {
+          images = [];
+          for (final path in imagePaths) {
+            final file = File(path);
+            if (await file.exists()) {
+              final bytes = await file.readAsBytes();
+              final base64Image = base64Encode(bytes);
+              final mimeType = lookupMimeType(path) ?? 'image/png';
+              images.add({
+                'type': 'image',
+                'image': base64Image,
+                'mimeType': mimeType,
+              });
+            }
+          }
+        }
+
+        final result = await adapter.prompt(promptText, images: images);
         final stopReason = result['stopReason'] ?? 'unknown';
 
         if (stopReason == 'error') {
@@ -296,12 +390,15 @@ class Terminal extends _$Terminal {
 
   void _applySessionUpdate(String id, Session Function(Session) update) {
     state = state.copyWith(
-      sessions: state.sessions
-          .map(
-            (s) =>
-                s.id == id ? update(s).copyWith(lastActive: DateTime.now()) : s,
-          )
-          .toList(),
+      sessions:
+          state.sessions
+              .map(
+                (s) =>
+                    s.id == id
+                        ? update(s).copyWith(lastActive: DateTime.now())
+                        : s,
+              )
+              .toList(),
     );
     _save();
   }

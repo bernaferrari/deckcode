@@ -48,32 +48,66 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       _selectedAgent = gemini.name;
     }
 
-    return SafeArea(
-      child: Column(
-        children: [
-          const Spacer(flex: 2),
+    return Stack(
+      children: [
+        // Gradient Mesh Background
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.5, -0.5),
+                radius: 1.5,
+                colors: [
+                  colorScheme.primary.withValues(alpha: 0.05),
+                  colorScheme.surface,
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0.8, 0.8),
+                radius: 1.2,
+                colors: [
+                  colorScheme.secondary.withValues(alpha: 0.05),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
 
-          // Logo/Title
-          _buildHeader(colorScheme),
+        SafeArea(
+          child: Column(
+            children: [
+              const Spacer(flex: 2),
 
-          const SizedBox(height: 48),
+              // Logo/Title
+              _buildHeader(colorScheme),
 
-          // Agent selector
-          _buildAgentSelector(enabledAgents, colorScheme),
+              const SizedBox(height: 48),
 
-          const SizedBox(height: 24),
+              // Agent selector
+              _buildAgentSelector(enabledAgents, colorScheme),
 
-          // Main input
-          _buildMainInput(colorScheme),
+              const SizedBox(height: 24),
 
-          const SizedBox(height: 24),
+              // Main input
+              _buildMainInput(colorScheme),
 
-          // Suggestion chips
-          _buildSuggestions(colorScheme),
+              const SizedBox(height: 24),
 
-          const Spacer(flex: 3),
-        ],
-      ),
+              // Suggestion chips
+              _buildSuggestions(colorScheme),
+
+              const Spacer(flex: 3),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -121,79 +155,86 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         alignment: WrapAlignment.center,
         spacing: 8,
         runSpacing: 8,
-        children: agents.map((agent) {
-          final isSelected = _selectedAgent == agent.name;
-          return TiltCard(
-            maxTilt: 5,
-            enableShine: isSelected,
-            borderRadius: BorderRadius.circular(20),
-            child: InkWell(
-              onTap: () => setState(() => _selectedAgent = agent.name),
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? colorScheme.primaryContainer
-                      : colorScheme.surfaceContainerHigh,
+        children:
+            agents.map((agent) {
+              final isSelected = _selectedAgent == agent.name;
+              return TiltCard(
+                maxTilt: 5,
+                enableShine: isSelected,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: () => setState(() => _selectedAgent = agent.name),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected
-                        ? colorScheme.primary
-                        : colorScheme.outlineVariant.withValues(alpha: 0.3),
-                    width: 2,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          isSelected
+                              ? colorScheme.primaryContainer
+                              : colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color:
+                            isSelected
+                                ? colorScheme.primary
+                                : colorScheme.outlineVariant.withValues(
+                                  alpha: 0.3,
+                                ),
+                        width: 2,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _getAgentIcon(agent.iconName),
+                          size: 18,
+                          color:
+                              isSelected
+                                  ? colorScheme.onPrimaryContainer
+                                  : colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          agent.name,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight:
+                                isSelected ? FontWeight.w600 : FontWeight.w500,
+                            color:
+                                isSelected
+                                    ? colorScheme.onPrimaryContainer
+                                    : colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                          child: SizedBox(
+                            width: isSelected ? 20 : 0,
+                            child:
+                                isSelected
+                                    ? Padding(
+                                      padding: const EdgeInsets.only(left: 6),
+                                      child: Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 14,
+                                        color: colorScheme.primary,
+                                      ),
+                                    )
+                                    : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _getAgentIcon(agent.iconName),
-                      size: 18,
-                      color: isSelected
-                          ? colorScheme.onPrimaryContainer
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      agent.name,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: isSelected
-                            ? colorScheme.onPrimaryContainer
-                            : colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOut,
-                      child: SizedBox(
-                        width: isSelected ? 20 : 0,
-                        child: isSelected
-                            ? Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Icon(
-                                  Icons.check_circle_rounded,
-                                  size: 14,
-                                  color: colorScheme.primary,
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }).toList(),
+              );
+            }).toList(),
       ),
     );
   }
@@ -253,42 +294,48 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         alignment: WrapAlignment.center,
         spacing: 8,
         runSpacing: 8,
-        children: suggestions.map((s) {
-          return InkWell(
-            onTap: () {
-              _controller.text = '${s.$2} ';
-              _controller.selection = TextSelection.collapsed(
-                offset: _controller.text.length,
-              );
-              _focusNode.requestFocus();
-            },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.7),
+        children:
+            suggestions.map((s) {
+              return InkWell(
+                onTap: () {
+                  _controller.text = '${s.$2} ';
+                  _controller.selection = TextSelection.collapsed(
+                    offset: _controller.text.length,
+                  );
+                  _focusNode.requestFocus();
+                },
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(s.$1, style: const TextStyle(fontSize: 14)),
-                  const SizedBox(width: 6),
-                  Text(
-                    s.$2,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: colorScheme.onSurface.withValues(alpha: 0.7),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHigh.withValues(
+                      alpha: 0.7,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.3),
                     ),
                   ),
-                ],
-              ),
-            ),
-          );
-        }).toList(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(s.$1, style: const TextStyle(fontSize: 14)),
+                      const SizedBox(width: 6),
+                      Text(
+                        s.$2,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
       ),
     );
   }

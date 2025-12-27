@@ -28,80 +28,84 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: () =>
-                ref.read(settingsProvider.notifier).refreshAvailability(),
+            onPressed:
+                () => ref.read(settingsProvider.notifier).refreshAvailability(),
             tooltip: 'Refresh agent availability',
           ),
         ],
       ),
-      body: settings.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // Known Agents Section
-                _buildSectionHeader(context, 'KNOWN AGENTS'),
-                const SizedBox(height: 8),
-                ...settings.knownAgents.map(
-                  (agent) => _buildAgentTile(
-                    context,
-                    agent,
-                    onToggle: (enabled) => ref
-                        .read(settingsProvider.notifier)
-                        .toggleAgent(agent.id, enabled),
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Custom Agents Section
-                _buildSectionHeader(context, 'CUSTOM AGENTS'),
-                const SizedBox(height: 8),
-                if (settings.customAgents.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      'No custom agents added yet.',
-                      style: GoogleFonts.inter(
-                        color: colorScheme.onSurface.withValues(alpha: 0.5),
-                      ),
-                    ),
-                  )
-                else
-                  ...settings.customAgents.map(
+      body:
+          settings.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  // Known Agents Section
+                  _buildSectionHeader(context, 'KNOWN AGENTS'),
+                  const SizedBox(height: 8),
+                  ...settings.knownAgents.map(
                     (agent) => _buildAgentTile(
                       context,
                       agent,
-                      onToggle: (enabled) => ref
-                          .read(settingsProvider.notifier)
-                          .toggleAgent(agent.id, enabled),
-                      onDelete: () => ref
-                          .read(settingsProvider.notifier)
-                          .removeAgent(agent.id),
+                      onToggle:
+                          (enabled) => ref
+                              .read(settingsProvider.notifier)
+                              .toggleAgent(agent.id, enabled),
                     ),
                   ),
 
-                const SizedBox(height: 16),
+                  const SizedBox(height: 24),
 
-                // Add Custom Agent Button
-                OutlinedButton.icon(
-                  onPressed: () => _showAddAgentDialog(context),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add Custom Agent'),
-                ),
+                  // Custom Agents Section
+                  _buildSectionHeader(context, 'CUSTOM AGENTS'),
+                  const SizedBox(height: 8),
+                  if (settings.customAgents.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'No custom agents added yet.',
+                        style: GoogleFonts.inter(
+                          color: colorScheme.onSurface.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    )
+                  else
+                    ...settings.customAgents.map(
+                      (agent) => _buildAgentTile(
+                        context,
+                        agent,
+                        onToggle:
+                            (enabled) => ref
+                                .read(settingsProvider.notifier)
+                                .toggleAgent(agent.id, enabled),
+                        onDelete:
+                            () => ref
+                                .read(settingsProvider.notifier)
+                                .removeAgent(agent.id),
+                      ),
+                    ),
 
-                const SizedBox(height: 32),
+                  const SizedBox(height: 16),
 
-                // Theme Section
-                _buildSectionHeader(context, 'APPEARANCE'),
-                const SizedBox(height: 16),
-                _buildColorPicker(context, ref),
+                  // Add Custom Agent Button
+                  OutlinedButton.icon(
+                    onPressed: () => _showAddAgentDialog(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Custom Agent'),
+                  ),
 
-                const SizedBox(height: 24),
+                  const SizedBox(height: 32),
 
-                _buildThemeModeToggle(context, ref),
-              ],
-            ),
+                  // Theme Section
+                  _buildSectionHeader(context, 'APPEARANCE'),
+                  const SizedBox(height: 16),
+                  _buildColorPicker(context, ref),
+
+                  const SizedBox(height: 24),
+
+                  _buildThemeModeToggle(context, ref),
+                ],
+              ),
     );
   }
 
@@ -130,9 +134,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: ListTile(
         leading: Icon(
           _getIconData(agent.iconName),
-          color: agent.isEnabled
-              ? colorScheme.primary
-              : colorScheme.onSurface.withValues(alpha: 0.4),
+          color:
+              agent.isEnabled
+                  ? colorScheme.primary
+                  : colorScheme.onSurface.withValues(alpha: 0.4),
         ),
         title: Text(
           agent.name,
@@ -180,54 +185,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'Add Custom Agent',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Agent Name',
-                hintText: 'e.g., My Agent',
-              ),
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(
+              'Add Custom Agent',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: commandController,
-              decoration: const InputDecoration(
-                labelText: 'Command',
-                hintText: 'e.g., npx my-agent',
-              ),
-              style: GoogleFonts.ibmPlexMono(),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Agent Name',
+                    hintText: 'e.g., My Agent',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: commandController,
+                  decoration: const InputDecoration(
+                    labelText: 'Command',
+                    hintText: 'e.g., npx my-agent',
+                  ),
+                  style: GoogleFonts.ibmPlexMono(),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (nameController.text.isNotEmpty &&
+                      commandController.text.isNotEmpty) {
+                    ref
+                        .read(settingsProvider.notifier)
+                        .addCustomAgent(
+                          name: nameController.text,
+                          command: commandController.text,
+                        );
+                    Navigator.of(ctx).pop();
+                  }
+                },
+                child: const Text('Add'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () {
-              if (nameController.text.isNotEmpty &&
-                  commandController.text.isNotEmpty) {
-                ref
-                    .read(settingsProvider.notifier)
-                    .addCustomAgent(
-                      name: nameController.text,
-                      command: commandController.text,
-                    );
-                Navigator.of(ctx).pop();
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
     );
   }
 
@@ -260,25 +266,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             decoration: BoxDecoration(
               color: colors[index],
               shape: BoxShape.circle,
-              border: isSelected
-                  ? Border.all(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      width: 3,
-                    )
-                  : null,
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: colors[index].withValues(alpha: 0.4),
-                        blurRadius: 8,
-                        spreadRadius: 2,
-                      ),
-                    ]
-                  : null,
+              border:
+                  isSelected
+                      ? Border.all(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        width: 3,
+                      )
+                      : null,
+              boxShadow:
+                  isSelected
+                      ? [
+                        BoxShadow(
+                          color: colors[index].withValues(alpha: 0.4),
+                          blurRadius: 8,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                      : null,
             ),
-            child: isSelected
-                ? const Icon(Icons.check, color: Colors.white, size: 20)
-                : null,
+            child:
+                isSelected
+                    ? const Icon(Icons.check, color: Colors.white, size: 20)
+                    : null,
           ),
         );
       }),

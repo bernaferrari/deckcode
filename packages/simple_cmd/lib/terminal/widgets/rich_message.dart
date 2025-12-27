@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'dart:io';
 
 /// Rich message bubble with markdown rendering, actions, and metadata
 class RichMessageBubble extends StatefulWidget {
@@ -12,7 +13,8 @@ class RichMessageBubble extends StatefulWidget {
   final String? agentIcon;
   final VoidCallback? onCopy;
   final VoidCallback? onRegenerate;
-
+  final String? workingDirectory;
+  final Duration? thinkingDuration;
   final bool shouldAnimate;
 
   const RichMessageBubble({
@@ -24,6 +26,8 @@ class RichMessageBubble extends StatefulWidget {
     this.agentIcon,
     this.onCopy,
     this.onRegenerate,
+    this.workingDirectory,
+    this.thinkingDuration,
     this.shouldAnimate = false,
   });
 
@@ -33,14 +37,20 @@ class RichMessageBubble extends StatefulWidget {
 
 class _RichMessageBubbleState extends State<RichMessageBubble>
     with SingleTickerProviderStateMixin {
+  // ... (State mixin) ...
   bool _isHovered = false;
   bool _copied = false;
+
+  // Expanded/Collapsed state for thinking block (optional)
+  // For now just show header as static text.
+
   late AnimationController _controller;
   late Animation<int> _characterCount;
 
   @override
   void initState() {
     super.initState();
+    // ...
     _controller = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: widget.content.length * 10),
@@ -52,7 +62,6 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.linear));
 
     if (widget.shouldAnimate && !widget.isUser) {
-      // Faster animation for longer text or code
       final durationMs = (widget.content.length * 5).clamp(500, 3000);
       _controller.duration = Duration(milliseconds: durationMs);
       _controller.forward();
@@ -68,6 +77,7 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
   }
 
   void _handleCopy() {
+    // ...
     Clipboard.setData(ClipboardData(text: widget.content));
     setState(() => _copied = true);
     Future.delayed(const Duration(seconds: 2), () {
@@ -76,65 +86,41 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
     widget.onCopy?.call();
   }
 
+  // didUpdateWidget ... keep previous logic ...
   @override
   void didUpdateWidget(RichMessageBubble oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.content != oldWidget.content && !widget.isUser) {
       if (widget.shouldAnimate) {
-        // Update animatable range if content changed
-        // For streaming: keep current progress and animate to new end
         final oldLength = oldWidget.content.characters.length;
         final newLength = widget.content.characters.length;
-
         if (newLength > oldLength) {
           _characterCount = IntTween(
             begin: 0,
             end: newLength,
           ).animate(CurvedAnimation(parent: _controller, curve: Curves.linear));
-
-          // Adjust duration to maintain speed for new content
-          final durationMs = (newLength * 10).clamp(500, 5000); // 10ms per char
+          final durationMs = (newLength * 10).clamp(500, 5000);
           _controller.duration = Duration(milliseconds: durationMs);
-
-          // If we were done, or almost done, ensure we animate the rest
           if (!_controller.isAnimating && _controller.value < 1.0) {
             _controller.forward();
-          } else if (!_controller.isAnimating && _controller.value >= 1.0) {
-            // Reset to allow minimal animation for appended text?
-            // Actually, simpler: just let controller run to end.
-            // But controller value is roughly generic 0.0-1.0.
-            // We need to map it.
-            // Simpler approach: Just re-forward if not done.
-            // But IntTween maps 0.0-1.0 to 0..Length.
-            // If length grows, 1.0 now maps to new Length.
-            // So if we were at 1.0 (Done), we stay at 1.0 (Done).
-            // So we won't see new text type out?
-            // The text will just appear.
-            // Ideally we want to stay at 'oldLength' and animate to 'newLength'.
-            // But IntTween can't shift its output mapping easily without recreating it.
-            // Correct fix for streaming typewriter is complex with standard Tween.
-            // Easier: Just show full text if update happens, OR:
-            // For now, let's fix the CRASH first.
-            // The RangeError is critical.
           }
         }
-      }
-
-      // If we are reusing the widget for a DIFFERENT message (shorter), reset.
-      // Or if content shrank (unlikely for append).
-      if (widget.content.length < oldWidget.content.length) {
+      } else if (widget.content.length < oldWidget.content.length) {
         _controller.reset();
         _characterCount = IntTween(
           begin: 0,
           end: widget.content.characters.length,
         ).animate(CurvedAnimation(parent: _controller, curve: Curves.linear));
-        if (widget.shouldAnimate) {
-          _controller.forward();
-        } else {
-          _controller.value = 1.0;
-        }
+        _controller.value = 1.0;
       }
     }
+  }
+
+  String _formatDuration(Duration d) {
+    if (d.inSeconds < 1) {
+      return '${d.inMilliseconds}ms';
+    }
+    return '${(d.inMilliseconds / 1000).toStringAsFixed(1)}s';
   }
 
   @override
@@ -147,9 +133,8 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
-          crossAxisAlignment: widget.isUser
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
+          crossAxisAlignment:
+              widget.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             // Header (Icon + Name + Time) - Only for Agent
             if (!widget.isUser) ...[
@@ -176,6 +161,42 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
                   ],
                 ),
               ),
+              // Thinking Timer Header
+              if (widget.thinkingDuration != null)
+                Container(
+                  margin: const EdgeInsets.only(left: 4, bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.3,
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.hourglass_empty_rounded,
+                        size: 10,
+                        color: colorScheme.onSurface.withValues(alpha: 0.5),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Thought for ${_formatDuration(widget.thinkingDuration!)}',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
 
             // Message content
@@ -245,30 +266,31 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
               ),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: IntrinsicWidth(
-              child: AnimatedBuilder(
-                animation: _characterCount,
-                builder: (context, child) {
-                  final chars = widget.content.characters;
-                  final total = chars.length;
+            child: AnimatedBuilder(
+              animation: _characterCount,
+              builder: (context, child) {
+                final chars = widget.content.characters;
+                final total = chars.length;
 
-                  int count = _characterCount.value;
-                  if (count > total) count = total;
-                  if (count < 0) count = 0;
+                int count = _characterCount.value;
+                if (count > total) count = total;
+                if (count < 0) count = 0;
 
-                  final text = chars.take(count).toString();
-                  final isTyping = _controller.isAnimating && count < total;
+                final text = chars.take(count).toString();
+                final isTyping = _controller.isAnimating && count < total;
 
-                  return MarkdownBody(
-                    data: text + (isTyping ? ' ▍' : ''),
-                    selectable: false, // Defer to parent SelectionArea
-                    styleSheet: _buildMarkdownStyle(colorScheme),
-                    builders: {
-                      'code': CodeBlockBuilder(colorScheme: colorScheme),
-                    },
-                  );
-                },
-              ),
+                return MarkdownBody(
+                  data: text + (isTyping ? ' ▍' : ''),
+                  selectable: false, // Defer to parent SelectionArea
+                  styleSheet: _buildMarkdownStyle(colorScheme),
+                  builders: {
+                    'code': CodeBlockBuilder(
+                      colorScheme: colorScheme,
+                      workingDirectory: widget.workingDirectory,
+                    ),
+                  },
+                );
+              },
             ),
           ),
         ),
@@ -410,17 +432,19 @@ class _ActionButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: isActive
-                ? colorScheme.primaryContainer
-                : colorScheme.surfaceContainerHigh,
+            color:
+                isActive
+                    ? colorScheme.primaryContainer
+                    : colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(6),
           ),
           child: Icon(
             icon,
             size: 14,
-            color: isActive
-                ? colorScheme.primary
-                : colorScheme.onSurface.withValues(alpha: 0.6),
+            color:
+                isActive
+                    ? colorScheme.primary
+                    : colorScheme.onSurface.withValues(alpha: 0.6),
           ),
         ),
       ),
@@ -431,16 +455,30 @@ class _ActionButton extends StatelessWidget {
 /// Custom code block builder with copy button
 class CodeBlockBuilder extends MarkdownElementBuilder {
   final ColorScheme colorScheme;
+  final String? workingDirectory;
 
-  CodeBlockBuilder({required this.colorScheme});
+  CodeBlockBuilder({required this.colorScheme, this.workingDirectory});
 
   @override
   Widget? visitElementAfter(element, preferredStyle) {
+    var language = '';
+    String? filename;
     final code = element.textContent;
+
+    if (element.attributes['class'] != null) {
+      final lg = element.attributes['class']!.replaceFirst('language-', '');
+      final parts = lg.split(':');
+      language = parts[0];
+      if (parts.length > 1) {
+        filename = parts.sublist(1).join(':');
+      }
+    }
 
     return CodeBlock(
       code: code,
-      language: element.attributes['class']?.replaceFirst('language-', ''),
+      language: language,
+      filename: filename,
+      workingDirectory: workingDirectory,
       colorScheme: colorScheme,
     );
   }
@@ -448,14 +486,19 @@ class CodeBlockBuilder extends MarkdownElementBuilder {
 
 /// Standalone code block with copy button
 class CodeBlock extends StatefulWidget {
+  // ... (keep props)
   final String code;
   final String? language;
+  final String? filename;
+  final String? workingDirectory;
   final ColorScheme colorScheme;
 
   const CodeBlock({
     super.key,
     required this.code,
     this.language,
+    this.filename,
+    this.workingDirectory,
     required this.colorScheme,
   });
 
@@ -464,7 +507,12 @@ class CodeBlock extends StatefulWidget {
 }
 
 class _CodeBlockState extends State<CodeBlock> {
+  // ... (keep state vars)
   bool _copied = false;
+  bool _applied = false;
+  String? _applyError;
+
+  // ... (keep methods _handleCopy, _handleApply)
 
   Future<void> _handleCopy() async {
     await Clipboard.setData(ClipboardData(text: widget.code));
@@ -474,12 +522,79 @@ class _CodeBlockState extends State<CodeBlock> {
     });
   }
 
+  Future<void> _handleApply() async {
+    // ... (keep implementation)
+    if (widget.filename == null || widget.workingDirectory == null) return;
+    setState(() {
+      _applied = false;
+      _applyError = null;
+    });
+    try {
+      final path = '${widget.workingDirectory}/${widget.filename}';
+      final file = File(path);
+      final dir = file.parent;
+      if (!await dir.exists()) await dir.create(recursive: true);
+      await file.writeAsString(widget.code);
+      if (mounted) {
+        setState(() => _applied = true);
+        Future.delayed(const Duration(seconds: 2), () {
+          if (mounted) setState(() => _applied = false);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _applyError = 'Error');
+        Future.delayed(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _applyError = null);
+        });
+      }
+    }
+  }
+
+  Color _getLanguageColor(String? language) {
+    if (language == null) return widget.colorScheme.primary;
+    switch (language.toLowerCase()) {
+      case 'dart':
+        return const Color(0xFF0175C2);
+      case 'python':
+        return const Color(0xFFFFD43B); // Yellow
+      case 'javascript':
+      case 'js':
+        return const Color(0xFFF7DF1E);
+      case 'typescript':
+      case 'ts':
+        return const Color(0xFF3178C6);
+      case 'html':
+        return const Color(0xFFE34F26);
+      case 'css':
+        return const Color(0xFF1572B6);
+      case 'json':
+        return Colors.orange;
+      case 'bash':
+      case 'sh':
+      case 'zsh':
+        return Colors.greenAccent;
+      case 'yaml':
+      case 'yml':
+        return Colors.purpleAccent;
+      case 'md':
+      case 'markdown':
+        return Colors.white70;
+      default:
+        return widget.colorScheme.primary;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final langColor = _getLanguageColor(widget.language);
+
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        color: widget.colorScheme.surfaceContainerHigh,
+        color: widget.colorScheme.surfaceContainerHigh.withValues(
+          alpha: 0.5,
+        ), // Slightly transparent
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: widget.colorScheme.outlineVariant.withValues(alpha: 0.3),
@@ -492,28 +607,133 @@ class _CodeBlockState extends State<CodeBlock> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: widget.colorScheme.surfaceContainerHighest,
+              color: widget.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.8,
+              ),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(12),
+              ),
+              border: Border(
+                bottom: BorderSide(
+                  color: widget.colorScheme.outlineVariant.withValues(
+                    alpha: 0.1,
+                  ),
+                ),
               ),
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.code_rounded,
-                  size: 14,
-                  color: widget.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  widget.language ?? 'code',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: widget.colorScheme.onSurface.withValues(alpha: 0.6),
+                // Language Dot
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: langColor,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: langColor.withValues(alpha: 0.4),
+                        blurRadius: 4,
+                        spreadRadius: 1,
+                      ),
+                    ],
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
+                Text(
+                  (widget.language ?? 'text').toUpperCase(),
+                  style: GoogleFonts.firaCode(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: widget.colorScheme.onSurface.withValues(alpha: 0.7),
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                if (widget.filename != null) ...[
+                  Text(
+                    '  /  ',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: widget.colorScheme.onSurface.withValues(
+                        alpha: 0.3,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.description_outlined,
+                    size: 10,
+                    color: widget.colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      widget.filename!,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: widget.colorScheme.onSurface.withValues(
+                          alpha: 0.8,
+                        ),
+                        decoration: TextDecoration.underline,
+                        decorationColor: widget.colorScheme.onSurface
+                            .withValues(alpha: 0.3),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 16),
+                if (widget.filename != null &&
+                    widget.workingDirectory != null) ...[
+                  InkWell(
+                    onTap: _handleApply,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _applied
+                                ? Icons.check_circle_rounded
+                                : Icons.save_alt_rounded,
+                            size: 12,
+                            color:
+                                _applied
+                                    ? Colors.green
+                                    : (_applyError != null
+                                        ? Colors.red
+                                        : widget.colorScheme.primary),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _applied ? 'Applied' : (_applyError ?? 'Apply'),
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color:
+                                  _applied
+                                      ? Colors.green
+                                      : (_applyError != null
+                                          ? Colors.red
+                                          : widget.colorScheme.primary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 1,
+                    height: 12,
+                    color: widget.colorScheme.outlineVariant.withValues(
+                      alpha: 0.3,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 InkWell(
                   onTap: _handleCopy,
                   borderRadius: BorderRadius.circular(4),
@@ -525,22 +745,24 @@ class _CodeBlockState extends State<CodeBlock> {
                         Icon(
                           _copied ? Icons.check_rounded : Icons.copy_rounded,
                           size: 12,
-                          color: _copied
-                              ? Colors.green
-                              : widget.colorScheme.onSurface.withValues(
-                                  alpha: 0.5,
-                                ),
+                          color:
+                              _copied
+                                  ? Colors.green
+                                  : widget.colorScheme.onSurface.withValues(
+                                    alpha: 0.5,
+                                  ),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           _copied ? 'Copied!' : 'Copy',
                           style: GoogleFonts.inter(
                             fontSize: 10,
-                            color: _copied
-                                ? Colors.green
-                                : widget.colorScheme.onSurface.withValues(
-                                    alpha: 0.5,
-                                  ),
+                            color:
+                                _copied
+                                    ? Colors.green
+                                    : widget.colorScheme.onSurface.withValues(
+                                      alpha: 0.5,
+                                    ),
                           ),
                         ),
                       ],

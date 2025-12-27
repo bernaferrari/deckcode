@@ -82,8 +82,8 @@ class UserMessage extends ChatMessage {
 class AgentMessage extends ChatMessage {
   final String text;
   final String agentName;
-  final bool
-  isThinking; // To show thinking state if needed (or use SystemMessage for that)
+  final bool isThinking;
+  final Duration? thinkingDuration;
 
   const AgentMessage({
     required super.id,
@@ -91,6 +91,7 @@ class AgentMessage extends ChatMessage {
     required this.text,
     required this.agentName,
     this.isThinking = false,
+    this.thinkingDuration,
   });
 
   @override
@@ -101,6 +102,7 @@ class AgentMessage extends ChatMessage {
     'text': text,
     'agentName': agentName,
     'isThinking': isThinking,
+    'thinkingDurationMicroseconds': thinkingDuration?.inMicroseconds,
   };
 
   factory AgentMessage.fromJson(Map<String, dynamic> json) {
@@ -110,6 +112,12 @@ class AgentMessage extends ChatMessage {
       text: json['text'] as String,
       agentName: json['agentName'] as String,
       isThinking: json['isThinking'] as bool? ?? false,
+      thinkingDuration:
+          json['thinkingDurationMicroseconds'] != null
+              ? Duration(
+                microseconds: json['thinkingDurationMicroseconds'] as int,
+              )
+              : null,
     );
   }
 }

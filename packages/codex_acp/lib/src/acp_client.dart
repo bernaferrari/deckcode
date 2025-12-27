@@ -79,17 +79,27 @@ class AgentClient {
   }
 
   /// Send a prompt to the agent
-  Future<Map<String, dynamic>> prompt(String text) async {
+  Future<Map<String, dynamic>> prompt(
+    String text, {
+    List<Map<String, dynamic>>? images,
+  }) async {
     if (protocol == AgentProtocol.acp) {
       // ACP session/prompt
+      final promptList = <Map<String, dynamic>>[
+        {'type': 'text', 'text': text},
+      ];
+
+      if (images != null) {
+        promptList.addAll(images);
+      }
+
       return await sendRequest('session/prompt', {
         'sessionId': _sessionId,
-        'prompt': [
-          {'type': 'text', 'text': text},
-        ],
+        'prompt': promptList,
       });
     } else {
       // MCP tools/call - run the agent
+      // TODO: Support images in MCP run tool if applicable
       return await sendRequest('tools/call', {
         'name': 'run',
         'arguments': {'prompt': text},

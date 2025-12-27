@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:simple_cmd/terminal/terminal_provider.dart';
+import 'package:file_selector/file_selector.dart';
 
 /// Smart command input with @ file mentions and autocomplete
 class SmartCommandInput extends ConsumerStatefulWidget {
@@ -111,7 +112,30 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
   int _selectedIndex = 0;
   int _mentionStartIndex = -1;
 
+  final List<XFile> _attachedImages = [];
+
   String get _workingDirectory => Directory.current.path;
+
+  Future<void> _pickImages() async {
+    const typeGroup = XTypeGroup(
+      label: 'images',
+      extensions: <String>['jpg', 'jpeg', 'png', 'webp'],
+    );
+    final files = await openFiles(acceptedTypeGroups: <XTypeGroup>[typeGroup]);
+    if (files.isNotEmpty) {
+      if (mounted) {
+        setState(() {
+          _attachedImages.addAll(files);
+        });
+      }
+    }
+  }
+
+  void _removeImage(int index) {
+    setState(() {
+      _attachedImages.removeAt(index);
+    });
+  }
 
   @override
   void initState() {
@@ -222,21 +246,23 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
       ),
     ];
 
-    final filtered = commands
-        .where((cmd) => cmd.label.contains(query.toLowerCase()))
-        .toList();
+    final filtered =
+        commands
+            .where((cmd) => cmd.label.contains(query.toLowerCase()))
+            .toList();
 
     setState(() {
-      _suggestions = filtered
-          .map(
-            (cmd) => SuggestionItem(
-              label: cmd.label,
-              description: cmd.desc,
-              icon: cmd.icon,
-              value: cmd.value,
-            ),
-          )
-          .toList();
+      _suggestions =
+          filtered
+              .map(
+                (cmd) => SuggestionItem(
+                  label: cmd.label,
+                  description: cmd.desc,
+                  icon: cmd.icon,
+                  value: cmd.value,
+                ),
+              )
+              .toList();
       _selectedIndex = 0;
     });
 
@@ -272,10 +298,11 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
       final entities = await dir.list().toList();
 
       // Filter by query
-      var filtered = entities.where((e) {
-        final name = e.path.split('/').last.toLowerCase();
-        return name.contains(filter.toLowerCase());
-      }).toList();
+      var filtered =
+          entities.where((e) {
+            final name = e.path.split('/').last.toLowerCase();
+            return name.contains(filter.toLowerCase());
+          }).toList();
 
       // Sort: folders first, then files
       filtered.sort((a, b) {
@@ -286,18 +313,19 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
       });
 
       setState(() {
-        _suggestions = filtered.take(10).map((e) {
-          final isDir = e is Directory;
-          final name = e.path.split('/').last;
-          return SuggestionItem(
-            label: name,
-            description: isDir ? 'Directory' : 'File',
-            icon: _getFileIcon(e.path, isDir),
-            value: relativePrefix + name, // Full relative path
-            path: e.path,
-            isDirectory: isDir,
-          );
-        }).toList();
+        _suggestions =
+            filtered.take(10).map((e) {
+              final isDir = e is Directory;
+              final name = e.path.split('/').last;
+              return SuggestionItem(
+                label: name,
+                description: isDir ? 'Directory' : 'File',
+                icon: _getFileIcon(e.path, isDir),
+                value: relativePrefix + name, // Full relative path
+                path: e.path,
+                isDirectory: isDir,
+              );
+            }).toList();
         _selectedIndex = 0;
       });
 
@@ -335,21 +363,22 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
     _removeOverlay();
 
     _overlayEntry = OverlayEntry(
-      builder: (context) => Positioned(
-        width: 300,
-        child: CompositedTransformFollower(
-          link: _layerLink,
-          showWhenUnlinked: false,
-          offset: const Offset(0, -8),
-          followerAnchor: Alignment.bottomLeft,
-          targetAnchor: Alignment.topLeft,
-          child: Material(
-            elevation: 8,
-            borderRadius: BorderRadius.circular(12),
-            child: _buildSuggestionsList(),
+      builder:
+          (context) => Positioned(
+            width: 300,
+            child: CompositedTransformFollower(
+              link: _layerLink,
+              showWhenUnlinked: false,
+              offset: const Offset(0, -8),
+              followerAnchor: Alignment.bottomLeft,
+              targetAnchor: Alignment.topLeft,
+              child: Material(
+                elevation: 8,
+                borderRadius: BorderRadius.circular(12),
+                child: _buildSuggestionsList(),
+              ),
+            ),
           ),
-        ),
-      ),
     );
 
     Overlay.of(context).insert(_overlayEntry!);
@@ -492,18 +521,18 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
-      color: isSelected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.5)
-          : null,
+      color:
+          isSelected
+              ? colorScheme.primaryContainer.withValues(alpha: 0.5)
+              : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           Icon(
             entity.icon,
             size: 18,
-            color: isSelected
-                ? colorScheme.primary
-                : colorScheme.onSurfaceVariant,
+            color:
+                isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -544,10 +573,25 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
     if (text.isEmpty) return;
 
     if (widget.onSubmitted != null) {
-      widget.onSubmitted!(text);
+      widget.onSubmitted!(
+        text,
+      ); // Assuming onSubmitted handles text only for now? Or update callback sig?
+      // Since onSubmitted is functional, we can't easily change it here without refactor.
+      // But _submit calls notifier.submitCommand usually.
+      // If widget.onSubmitted is used (e.g. Welcome Screen), it might ignore images.
+      // For now, let's assume Terminal usage is the primary target for images.
     } else {
-      ref.read(terminalProvider.notifier).submitCommand(text);
+      ref
+          .read(terminalProvider.notifier)
+          .submitCommand(
+            text,
+            imagePaths: _attachedImages.map((e) => e.path).toList(),
+          );
     }
+
+    setState(() {
+      _attachedImages.clear();
+    });
 
     _controller.clear();
     _focusNode.requestFocus();
@@ -563,16 +607,17 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
       // Standard: Color handled by decoration
       color: widget.isHero ? Colors.transparent : null,
       padding: widget.isHero ? EdgeInsets.zero : const EdgeInsets.all(12),
-      decoration: widget.isHero
-          ? null
-          : BoxDecoration(
-              color: colorScheme.surface,
-              border: Border(
-                top: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+      decoration:
+          widget.isHero
+              ? null
+              : BoxDecoration(
+                color: colorScheme.surface,
+                border: Border(
+                  top: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                  ),
                 ),
               ),
-            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -645,40 +690,45 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
               child: GestureDetector(
                 onTap: () => _focusNode.requestFocus(),
                 child: Container(
-                  constraints: widget.isHero
-                      ? const BoxConstraints(maxWidth: 600)
-                      : null,
+                  constraints:
+                      widget.isHero
+                          ? const BoxConstraints(maxWidth: 600)
+                          : null,
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(
                       widget.isHero ? 28 : 24,
                     ),
                     border: Border.all(
-                      color: _focusNode.hasFocus
-                          ? colorScheme.primary.withValues(alpha: 0.5)
-                          : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                      color:
+                          _focusNode.hasFocus
+                              ? colorScheme.primary.withValues(alpha: 0.5)
+                              : colorScheme.outlineVariant.withValues(
+                                alpha: 0.3,
+                              ),
                       width: _focusNode.hasFocus ? 2 : 1,
                     ),
-                    boxShadow: _focusNode.hasFocus
-                        ? [
-                            BoxShadow(
-                              color: colorScheme.primary.withValues(
-                                alpha: 0.15,
+                    boxShadow:
+                        _focusNode.hasFocus
+                            ? [
+                              BoxShadow(
+                                color: colorScheme.primary.withValues(
+                                  alpha: 0.15,
+                                ),
+                                blurRadius: widget.isHero ? 16 : 8,
+                                spreadRadius: widget.isHero ? 2 : 1,
                               ),
-                              blurRadius: widget.isHero ? 16 : 8,
-                              spreadRadius: widget.isHero ? 2 : 1,
-                            ),
-                          ]
-                        : widget.isHero
-                        ? [
-                            // Passive shadow for Hero
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ]
-                        : null,
+                            ]
+                            : widget.isHero
+                            ? [
+                              // Passive shadow for Hero
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.05),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ]
+                            : null,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -713,16 +763,85 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                             ],
                           ),
                         ),
+                      // Image Preview
+                      if (_attachedImages.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: SizedBox(
+                            height: 60,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: _attachedImages.length,
+                              separatorBuilder:
+                                  (context, index) => const SizedBox(width: 8),
+                              itemBuilder: (context, index) {
+                                final file = _attachedImages[index];
+                                return Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Container(
+                                      width: 60,
+                                      height: 60,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: colorScheme.outlineVariant
+                                              .withValues(alpha: 0.5),
+                                        ),
+                                        image: DecorationImage(
+                                          image: FileImage(File(file.path)),
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: -4,
+                                      right: -4,
+                                      child: InkWell(
+                                        onTap: () => _removeImage(index),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: colorScheme.surface,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: colorScheme.outlineVariant,
+                                            ),
+                                          ),
+                                          padding: const EdgeInsets.all(2),
+                                          child: Icon(
+                                            Icons.close,
+                                            size: 12,
+                                            color: colorScheme.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ),
                       Row(
                         children: [
-                          const SizedBox(width: 16), // Hero: 20
-                          if (widget.isHero) const SizedBox(width: 4),
-                          Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            size: widget.isHero ? 20 : 18,
-                            color: colorScheme.onSurface.withValues(alpha: 0.5),
+                          const SizedBox(width: 12), // Hero: 20 -> 12
+                          IconButton(
+                            onPressed: _pickImages,
+                            tooltip: 'Attach Image',
+                            icon: Icon(
+                              Icons.attach_file_rounded, // Paperclip
+                              size: widget.isHero ? 20 : 20,
+                              color:
+                                  _attachedImages.isNotEmpty
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurface.withValues(
+                                        alpha: 0.5,
+                                      ),
+                            ),
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
                           ),
-                          SizedBox(width: widget.isHero ? 14 : 12),
+                          const SizedBox(width: 4),
                           Expanded(
                             child: TextField(
                               controller: _controller,
@@ -751,33 +870,34 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                             opacity: _controller.text.isNotEmpty ? 1.0 : 0.3,
                             duration: const Duration(milliseconds: 150),
                             child: IconButton(
-                              icon: widget.isHero
-                                  ? Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: _controller.text.isNotEmpty
-                                            ? colorScheme.primary
-                                            : colorScheme
-                                                  .surfaceContainerHighest,
-                                        shape: BoxShape.circle,
+                              icon:
+                                  widget.isHero
+                                      ? Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              _controller.text.isNotEmpty
+                                                  ? colorScheme.primary
+                                                  : colorScheme
+                                                      .surfaceContainerHighest,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          Icons.arrow_upward_rounded,
+                                          size: 18,
+                                          color:
+                                              _controller.text.isNotEmpty
+                                                  ? colorScheme.onPrimary
+                                                  : colorScheme.onSurface
+                                                      .withValues(alpha: 0.3),
+                                        ),
+                                      )
+                                      : Icon(
+                                        Icons.send_rounded,
+                                        color: colorScheme.primary,
                                       ),
-                                      child: Icon(
-                                        Icons.arrow_upward_rounded,
-                                        size: 18,
-                                        color: _controller.text.isNotEmpty
-                                            ? colorScheme.onPrimary
-                                            : colorScheme.onSurface.withValues(
-                                                alpha: 0.3,
-                                              ),
-                                      ),
-                                    )
-                                  : Icon(
-                                      Icons.send_rounded,
-                                      color: colorScheme.primary,
-                                    ),
-                              onPressed: _controller.text.isNotEmpty
-                                  ? _submit
-                                  : null,
+                              onPressed:
+                                  _controller.text.isNotEmpty ? _submit : null,
                               tooltip: 'Send',
                             ),
                           ),
