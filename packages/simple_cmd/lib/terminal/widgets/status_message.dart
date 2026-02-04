@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 enum StatusType { info, success, warning, error }
 
@@ -38,28 +39,104 @@ class EphemeralStatusWidget extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.15)),
+          color: color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: color.withValues(alpha: 0.8)),
+            Icon(
+              icon,
+              size: 16,
+              color: color.withValues(alpha: 0.9),
+            ).animate().scale(duration: 200.ms, curve: Curves.easeOutBack),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 text,
                 style: GoogleFonts.inter(
-                  fontSize: 12,
-                  color: colorScheme.onSurface.withValues(alpha: 0.7),
+                  fontSize: 13,
+                  color: colorScheme.onSurface.withValues(alpha: 0.8),
                   fontWeight: FontWeight.w500,
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ThinkingIndicator extends StatelessWidget {
+  const ThinkingIndicator({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(
+            16,
+          ).copyWith(topLeft: Radius.zero),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Animated dots
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(3, (index) {
+                return Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                    .animate(onPlay: (controller) => controller.repeat())
+                    .scale(
+                      delay: (index * 200).ms,
+                      duration: 600.ms,
+                      begin: const Offset(0.5, 0.5),
+                      end: const Offset(1.2, 1.2),
+                      curve: Curves.easeInOut,
+                    )
+                    .then()
+                    .scale(
+                      duration: 600.ms,
+                      begin: const Offset(1.2, 1.2),
+                      end: const Offset(0.5, 0.5),
+                      curve: Curves.easeInOut,
+                    );
+              }),
+            ),
+            const SizedBox(width: 12),
+            Text(
+                  'Thinking...',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                )
+                .animate(onPlay: (c) => c.repeat())
+                .shimmer(
+                  duration: 2.seconds,
+                  color: colorScheme.primary.withValues(alpha: 0.5),
+                ),
           ],
         ),
       ),

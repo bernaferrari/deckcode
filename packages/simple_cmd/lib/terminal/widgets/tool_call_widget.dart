@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:simple_cmd/terminal/models/chat_message.dart';
 
 /// Visual widget for displaying tool calls with progress and status
 class ToolCallCard extends StatefulWidget {
   final String toolName;
-  final String status; // 'running', 'completed', 'failed'
+  final ToolCallStatus status;
   final String? output;
 
   const ToolCallCard({
@@ -42,9 +43,9 @@ class _ToolCallCardState extends State<ToolCallCard>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isRunning = widget.status == 'running';
-    final isCompleted = widget.status == 'completed';
-    final isFailed = widget.status == 'failed';
+    final isRunning = widget.status == ToolCallStatus.running;
+    final isCompleted = widget.status == ToolCallStatus.completed;
+    final isFailed = widget.status == ToolCallStatus.failed;
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -97,15 +98,12 @@ class _ToolCallCardState extends State<ToolCallCard>
                             isCompleted
                                 ? Icons.check_circle_outline_rounded
                                 : (isFailed
-                                    ? Icons.error_outline_rounded
-                                    : Icons.circle_outlined),
+                                      ? Icons.error_outline_rounded
+                                      : Icons.circle_outlined),
                             size: 16,
-                            color:
-                                isFailed
-                                    ? colorScheme.error
-                                    : colorScheme.primary.withValues(
-                                      alpha: 0.8,
-                                    ),
+                            color: isFailed
+                                ? colorScheme.error
+                                : colorScheme.primary.withValues(alpha: 0.8),
                           ),
 
                         const SizedBox(width: 10),
@@ -187,10 +185,9 @@ class _ToolCallCardState extends State<ToolCallCard>
                       ),
                     ),
                   ),
-                  crossFadeState:
-                      _isExpanded
-                          ? CrossFadeState.showSecond
-                          : CrossFadeState.showFirst,
+                  crossFadeState: _isExpanded
+                      ? CrossFadeState.showSecond
+                      : CrossFadeState.showFirst,
                   duration: const Duration(milliseconds: 200),
                 ),
               ],
@@ -346,10 +343,9 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
       animation: _controller,
       builder: (context, child) {
         final progress = (_controller.value - delay) % 1.0;
-        final bounce =
-            progress < 0.5
-                ? Curves.easeOut.transform(progress * 2)
-                : Curves.easeIn.transform(1 - (progress - 0.5) * 2);
+        final bounce = progress < 0.5
+            ? Curves.easeOut.transform(progress * 2)
+            : Curves.easeIn.transform(1 - (progress - 0.5) * 2);
 
         return Transform.translate(
           offset: Offset(0, -3 * bounce),
@@ -389,10 +385,9 @@ class MessageBubble extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color:
-              isUser
-                  ? colorScheme.primaryContainer
-                  : colorScheme.surfaceContainerHighest,
+          color: isUser
+              ? colorScheme.primaryContainer
+              : colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -405,8 +400,9 @@ class MessageBubble extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 14,
             height: 1.5,
-            color:
-                isUser ? colorScheme.onPrimaryContainer : colorScheme.onSurface,
+            color: isUser
+                ? colorScheme.onPrimaryContainer
+                : colorScheme.onSurface,
           ),
         ),
       ),

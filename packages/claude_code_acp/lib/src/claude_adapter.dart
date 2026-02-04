@@ -16,9 +16,6 @@ class ClaudeAdapter implements AcpAgentClient {
   String? _sessionId;
   bool _initialized = false;
 
-  // Track emitted text to avoid duplicates
-  final Set<String> _emittedText = {};
-
   ClaudeAdapter({this.command = 'claude', this.args = const []});
 
   @override
@@ -325,10 +322,9 @@ class ClaudeAdapter implements AcpAgentClient {
       final cwd = params is Map ? params['cwd'] as String? : null;
       return createSession(cwd: cwd);
     } else if (method == 'session/prompt') {
-      final promptStr =
-          params is Map
-              ? (params['prompt'] as List).first['text'] as String
-              : params.toString();
+      final promptStr = params is Map
+          ? (params['prompt'] as List).first['text'] as String
+          : params.toString();
       return prompt(promptStr);
     }
 
@@ -342,7 +338,4 @@ class ClaudeAdapter implements AcpAgentClient {
     }
     // Ignore other notifications for now
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

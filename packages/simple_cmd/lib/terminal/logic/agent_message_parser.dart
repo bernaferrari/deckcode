@@ -25,8 +25,9 @@ class AgentMessageParser {
             final text = content?['text'] as String?;
             if (text != null && text.isNotEmpty) {
               // Clear thinking status when we start receiving text
-              final last =
-                  newState.history.isNotEmpty ? newState.history.last : null;
+              final last = newState.history.isNotEmpty
+                  ? newState.history.last
+                  : null;
               if (last is AgentMessage) {
                 // Update last message
                 final updated = AgentMessage(
@@ -206,7 +207,8 @@ class AgentMessageParser {
           break;
         case 'tool_call':
           final title = update?['title'] ?? 'Tool';
-          final status = update?['status'] ?? 'pending';
+          final statusStr = update?['status'] as String? ?? 'running';
+          final status = ToolCallStatus.fromJson(statusStr);
           final callId = update?['toolCallId'] ?? const Uuid().v4();
 
           newState = newState.copyWith(
@@ -224,7 +226,8 @@ class AgentMessageParser {
           break;
         case 'tool_call_update':
           final title = update?['title'] ?? 'Tool';
-          final status = update?['status'] ?? 'completed';
+          final statusStr = update?['status'] as String? ?? 'completed';
+          final status = ToolCallStatus.fromJson(statusStr);
           final output = update?['output'] as String?;
           final callId = update?['toolCallId']?.toString();
 

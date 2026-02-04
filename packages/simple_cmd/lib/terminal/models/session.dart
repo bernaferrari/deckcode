@@ -1,14 +1,34 @@
+import 'package:equatable/equatable.dart';
 import 'package:simple_cmd/terminal/models/chat_message.dart';
 
 enum ConnectionState { disconnected, connecting, connected, error }
 
-class Session {
+/// Extension for user-friendly connection state display
+extension ConnectionStateX on ConnectionState {
+  String get displayName {
+    switch (this) {
+      case ConnectionState.disconnected:
+        return 'Disconnected';
+      case ConnectionState.connecting:
+        return 'Connecting...';
+      case ConnectionState.connected:
+        return 'Connected';
+      case ConnectionState.error:
+        return 'Error';
+    }
+  }
+
+  bool get isActive =>
+      this == ConnectionState.connected || this == ConnectionState.connecting;
+}
+
+class Session extends Equatable {
   final String id;
   final String name;
   final ConnectionState connectionState;
   final List<ChatMessage> history;
   final String? activeAgentName;
-  final String? statusMessage; // For ephemeral status (e.g. "Starting...")
+  final String? statusMessage;
   final DateTime lastActive;
   final String? workingDirectory;
 
@@ -24,6 +44,16 @@ class Session {
   }) : lastActive = lastActive ?? DateTime.now();
 
   bool get isConnected => connectionState == ConnectionState.connected;
+
+  @override
+  List<Object?> get props => [
+    id,
+    name,
+    connectionState,
+    history.length,
+    activeAgentName,
+    workingDirectory,
+  ];
 
   Session copyWith({
     String? name,
@@ -71,10 +101,9 @@ class Session {
           [],
       activeAgentName: json['activeAgentName'] as String?,
       statusMessage: json['statusMessage'] as String?,
-      lastActive:
-          json['lastActive'] != null
-              ? DateTime.parse(json['lastActive'] as String)
-              : DateTime.now(),
+      lastActive: json['lastActive'] != null
+          ? DateTime.parse(json['lastActive'] as String)
+          : DateTime.now(),
       workingDirectory: json['workingDirectory'] as String?,
     );
   }

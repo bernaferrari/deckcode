@@ -35,8 +35,7 @@ class SettingsService {
       return agentsJson
           .map((a) => AgentConfig.fromJson(a as Map<String, dynamic>))
           .toList();
-    } catch (e) {
-      print('Error loading settings: $e');
+    } catch (_) {
       return AgentConfig.knownAgents();
     }
   }
@@ -68,8 +67,8 @@ class SettingsService {
       final file = await _settingsFile;
       final json = {'agents': agents.map((a) => a.toJson()).toList()};
       await file.writeAsString(jsonEncode(json));
-    } catch (e) {
-      print('Error saving settings: $e');
+    } catch (_) {
+      // Ignore save errors
     }
   }
 

@@ -40,7 +40,7 @@ final class LayoutProvider extends $NotifierProvider<Layout, bool> {
   }
 }
 
-String _$layoutHash() => r'9b2bd64d52da809c4869223ba0ae73a14f6a1217';
+String _$layoutHash() => r'9c7de0eccf918020be9cade4ed30dfa3eec4f445';
 
 abstract class _$Layout extends $Notifier<bool> {
   bool build();

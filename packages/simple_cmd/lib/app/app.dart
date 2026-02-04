@@ -6,9 +6,10 @@ import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter/services.dart';
+
 import 'package:simple_cmd/terminal/terminal_provider.dart';
 import 'package:simple_cmd/app/layout_provider.dart';
+import 'package:simple_cmd/app/keyboard_shortcuts.dart';
 
 // Theme seed colors
 const List<Color> themeColors = [
@@ -45,6 +46,65 @@ class _AppScreenState extends ConsumerState<AppScreen> {
   final _leftRouter = AppRouter();
   final _rightRouter = AppRouter();
 
+  // Global focus node for keyboard shortcuts
+  final _focusNode = FocusNode();
+  // Global input focus node (to be passed to input widgets)
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _handleNewSession() {
+    ref
+        .read(terminalProvider.notifier)
+        .createSession('New Chat', command: null);
+  }
+
+  void _handleCloseSession() {
+    final state = ref.read(terminalProvider);
+    if (state.sessions.length > 1) {
+      ref.read(terminalProvider.notifier).deleteSession(state.activeSessionId);
+    }
+  }
+
+  void _handleToggleSidebar() {
+    ref.read(layoutProvider.notifier).toggleSidebar();
+  }
+
+  void _handlePrevSession() {
+    final state = ref.read(terminalProvider);
+    final currentIndex = state.sessions.indexWhere(
+      (s) => s.id == state.activeSessionId,
+    );
+    if (currentIndex > 0) {
+      ref
+          .read(terminalProvider.notifier)
+          .switchSession(state.sessions[currentIndex - 1].id);
+    }
+  }
+
+  void _handleNextSession() {
+    final state = ref.read(terminalProvider);
+    final currentIndex = state.sessions.indexWhere(
+      (s) => s.id == state.activeSessionId,
+    );
+    if (currentIndex < state.sessions.length - 1) {
+      ref
+          .read(terminalProvider.notifier)
+          .switchSession(state.sessions[currentIndex + 1].id);
+    }
+  }
+
+  void _handleReview() {
+    ref.read(terminalProvider.notifier).submitCommand('/review');
+  }
+
+  void _handleCompact() {
+    ref.read(terminalProvider.notifier).submitCommand('/compact');
+  }
+
   @override
   Widget build(BuildContext context) {
     final isCompact = ref.watch(layoutProvider);
@@ -52,50 +112,61 @@ class _AppScreenState extends ConsumerState<AppScreen> {
     final containerColor = colorScheme.surface;
 
     final leftConfig = _leftRouter.config(
-      deepLinkBuilder:
-          (_) => DeepLink([HomeRoute(containerColor: containerColor)]),
+      deepLinkBuilder: (_) =>
+          DeepLink([HomeRoute(containerColor: containerColor)]),
     );
     final rightConfig = _rightRouter.config(
-      deepLinkBuilder:
-          (_) => DeepLink([TerminalRoute(containerColor: containerColor)]),
+      deepLinkBuilder: (_) =>
+          DeepLink([TerminalRoute(containerColor: containerColor)]),
     );
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
-          ref
-              .read(terminalProvider.notifier)
-              .createSession('New Chat', command: null);
-        },
-      },
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                colorScheme.surface,
-                colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                colorScheme.primaryContainer.withValues(alpha: 0.2),
-              ],
-              stops: const [0.0, 0.7, 1.0],
-            ),
-          ),
-          child: Row(
-            children: [
-              // Sidebar Region
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeInOut,
-                width: isCompact ? 72 : 280,
-                child: Router.withConfig(config: leftConfig),
-              ),
+    return Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      child: CallbackShortcuts(
+        bindings: {
+          // Session Management
+          AppShortcuts.newSession: _handleNewSession,
+          AppShortcuts.closeSession: _handleCloseSession,
 
-              // Terminal Region
-              Expanded(child: Router.withConfig(config: rightConfig)),
-            ],
+          // Navigation
+          AppShortcuts.toggleSidebar: _handleToggleSidebar,
+          AppShortcuts.prevSession: _handlePrevSession,
+          AppShortcuts.nextSession: _handleNextSession,
+
+          // Quick Actions
+          AppShortcuts.review: _handleReview,
+          AppShortcuts.compact: _handleCompact,
+        },
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  colorScheme.surface,
+                  colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  colorScheme.primaryContainer.withValues(alpha: 0.2),
+                ],
+                stops: const [0.0, 0.7, 1.0],
+              ),
+            ),
+            child: Row(
+              children: [
+                // Sidebar Region
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeInOut,
+                  width: isCompact ? 72 : 280,
+                  child: Router.withConfig(config: leftConfig),
+                ),
+
+                // Terminal Region
+                Expanded(child: Router.withConfig(config: rightConfig)),
+              ],
+            ),
           ),
         ),
       ),

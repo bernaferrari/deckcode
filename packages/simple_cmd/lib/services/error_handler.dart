@@ -37,14 +37,13 @@ class ErrorHandler {
         duration: duration,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        action:
-            actionLabel != null && onAction != null
-                ? SnackBarAction(
-                  label: actionLabel,
-                  onPressed: onAction,
-                  textColor: Colors.white,
-                )
-                : null,
+        action: actionLabel != null && onAction != null
+            ? SnackBarAction(
+                label: actionLabel,
+                onPressed: onAction,
+                textColor: Colors.white,
+              )
+            : null,
       ),
     );
   }
@@ -201,25 +200,24 @@ class ErrorHandler {
   }) async {
     return showDialog(
       context: context,
-      builder:
-          (context) => AlertDialog(
-            title: Text(title),
-            content: Text(message),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK'),
-              ),
-              if (actionLabel != null && onAction != null)
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    onAction();
-                  },
-                  child: Text(actionLabel),
-                ),
-            ],
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
           ),
+          if (actionLabel != null && onAction != null)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                onAction();
+              },
+              child: Text(actionLabel),
+            ),
+        ],
+      ),
     );
   }
 
@@ -233,21 +231,20 @@ class ErrorHandler {
   }) async {
     final result = await showDialog<bool>(
       context: context,
-      builder:
-          (context) => AlertDialog(
-            title: Text(title),
-            content: Text(message),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(cancelLabel),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(confirmLabel),
-              ),
-            ],
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(cancelLabel),
           ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
     );
 
     return result ?? false;

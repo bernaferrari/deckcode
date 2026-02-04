@@ -1,5 +1,24 @@
 import 'package:simple_cmd/terminal/widgets/status_message.dart'; // For StatusType
 
+/// Status of a tool call execution
+enum ToolCallStatus {
+  running,
+  completed,
+  failed;
+
+  String toJson() => name;
+
+  static ToolCallStatus fromJson(dynamic json) {
+    if (json is String) {
+      return ToolCallStatus.values.firstWhere(
+        (e) => e.name == json,
+        orElse: () => ToolCallStatus.running,
+      );
+    }
+    return ToolCallStatus.running;
+  }
+}
+
 sealed class ChatMessage {
   final String id;
   final DateTime timestamp;
@@ -51,15 +70,25 @@ class PlanMessage extends ChatMessage {
       items: (json['items'] as List).cast<String>(),
     );
   }
+
+  PlanMessage copyWith({List<String>? items}) {
+    return PlanMessage(
+      id: id,
+      timestamp: timestamp,
+      items: items ?? this.items,
+    );
+  }
 }
 
 class UserMessage extends ChatMessage {
   final String text;
+  final List<String> imagePaths;
 
   const UserMessage({
     required super.id,
     required super.timestamp,
     required this.text,
+    this.imagePaths = const [],
   });
 
   @override
@@ -68,6 +97,7 @@ class UserMessage extends ChatMessage {
     'id': id,
     'timestamp': timestamp.toIso8601String(),
     'text': text,
+    'imagePaths': imagePaths,
   };
 
   factory UserMessage.fromJson(Map<String, dynamic> json) {
@@ -75,6 +105,17 @@ class UserMessage extends ChatMessage {
       id: json['id'] as String,
       timestamp: DateTime.parse(json['timestamp'] as String),
       text: json['text'] as String,
+      imagePaths:
+          (json['imagePaths'] as List<dynamic>?)?.cast<String>() ?? const [],
+    );
+  }
+
+  UserMessage copyWith({String? text, List<String>? imagePaths}) {
+    return UserMessage(
+      id: id,
+      timestamp: timestamp,
+      text: text ?? this.text,
+      imagePaths: imagePaths ?? this.imagePaths,
     );
   }
 }
@@ -112,12 +153,25 @@ class AgentMessage extends ChatMessage {
       text: json['text'] as String,
       agentName: json['agentName'] as String,
       isThinking: json['isThinking'] as bool? ?? false,
-      thinkingDuration:
-          json['thinkingDurationMicroseconds'] != null
-              ? Duration(
-                microseconds: json['thinkingDurationMicroseconds'] as int,
-              )
-              : null,
+      thinkingDuration: json['thinkingDurationMicroseconds'] != null
+          ? Duration(microseconds: json['thinkingDurationMicroseconds'] as int)
+          : null,
+    );
+  }
+
+  AgentMessage copyWith({
+    String? text,
+    String? agentName,
+    bool? isThinking,
+    Duration? thinkingDuration,
+  }) {
+    return AgentMessage(
+      id: id,
+      timestamp: timestamp,
+      text: text ?? this.text,
+      agentName: agentName ?? this.agentName,
+      isThinking: isThinking ?? this.isThinking,
+      thinkingDuration: thinkingDuration ?? this.thinkingDuration,
     );
   }
 }
@@ -125,7 +179,7 @@ class AgentMessage extends ChatMessage {
 class ToolCallMessage extends ChatMessage {
   final String toolName;
   final String callId;
-  final String status; // 'running', 'completed', 'failed'
+  final ToolCallStatus status;
   final String? output;
 
   const ToolCallMessage({
@@ -144,7 +198,7 @@ class ToolCallMessage extends ChatMessage {
     'timestamp': timestamp.toIso8601String(),
     'toolName': toolName,
     'callId': callId,
-    'status': status,
+    'status': status.toJson(),
     'output': output,
   };
 
@@ -154,12 +208,12 @@ class ToolCallMessage extends ChatMessage {
       timestamp: DateTime.parse(json['timestamp'] as String),
       toolName: json['toolName'] as String,
       callId: json['callId'] as String,
-      status: json['status'] as String,
+      status: ToolCallStatus.fromJson(json['status']),
       output: json['output'] as String?,
     );
   }
 
-  ToolCallMessage copyWith({String? status, String? output}) {
+  ToolCallMessage copyWith({ToolCallStatus? status, String? output}) {
     return ToolCallMessage(
       id: id,
       timestamp: timestamp,
@@ -197,6 +251,15 @@ class SystemMessage extends ChatMessage {
       timestamp: DateTime.parse(json['timestamp'] as String),
       text: json['text'] as String,
       type: StatusType.values[json['statusType'] as int],
+    );
+  }
+
+  SystemMessage copyWith({String? text, StatusType? type}) {
+    return SystemMessage(
+      id: id,
+      timestamp: timestamp,
+      text: text ?? this.text,
+      type: type ?? this.type,
     );
   }
 }

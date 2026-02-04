@@ -5,6 +5,7 @@ import 'package:simple_cmd/app/settings_provider.dart';
 import 'package:simple_cmd/terminal/terminal_provider.dart';
 import 'package:simple_cmd/terminal/widgets/animations.dart';
 import 'package:simple_cmd/terminal/widgets/smart_command_input.dart';
+import 'package:simple_cmd/card_mode/card_mode_provider.dart';
 
 /// Welcome screen shown when no conversation has started
 class WelcomeScreen extends ConsumerStatefulWidget {
@@ -103,6 +104,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               // Suggestion chips
               _buildSuggestions(colorScheme),
 
+              const SizedBox(height: 24),
+
+              // Card Mode toggle
+              _buildCardModeButton(colorScheme),
+
               const Spacer(flex: 3),
             ],
           ),
@@ -155,86 +161,79 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         alignment: WrapAlignment.center,
         spacing: 8,
         runSpacing: 8,
-        children:
-            agents.map((agent) {
-              final isSelected = _selectedAgent == agent.name;
-              return TiltCard(
-                maxTilt: 5,
-                enableShine: isSelected,
-                borderRadius: BorderRadius.circular(20),
-                child: InkWell(
-                  onTap: () => setState(() => _selectedAgent = agent.name),
+        children: agents.map((agent) {
+          final isSelected = _selectedAgent == agent.name;
+          return TiltCard(
+            maxTilt: 5,
+            enableShine: isSelected,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
+              onTap: () => setState(() => _selectedAgent = agent.name),
+              borderRadius: BorderRadius.circular(20),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(20),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          isSelected
-                              ? colorScheme.primaryContainer
-                              : colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color:
-                            isSelected
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant.withValues(
-                                  alpha: 0.3,
-                                ),
-                        width: 2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _getAgentIcon(agent.iconName),
-                          size: 18,
-                          color:
-                              isSelected
-                                  ? colorScheme.onPrimaryContainer
-                                  : colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          agent.name,
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight:
-                                isSelected ? FontWeight.w600 : FontWeight.w500,
-                            color:
-                                isSelected
-                                    ? colorScheme.onPrimaryContainer
-                                    : colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOut,
-                          child: SizedBox(
-                            width: isSelected ? 20 : 0,
-                            child:
-                                isSelected
-                                    ? Padding(
-                                      padding: const EdgeInsets.only(left: 6),
-                                      child: Icon(
-                                        Icons.check_circle_rounded,
-                                        size: 14,
-                                        color: colorScheme.primary,
-                                      ),
-                                    )
-                                    : const SizedBox.shrink(),
-                          ),
-                        ),
-                      ],
-                    ),
+                  border: Border.all(
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                    width: 2,
                   ),
                 ),
-              );
-            }).toList(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _getAgentIcon(agent.iconName),
+                      size: 18,
+                      color: isSelected
+                          ? colorScheme.onPrimaryContainer
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      agent.name,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? colorScheme.onPrimaryContainer
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOut,
+                      child: SizedBox(
+                        width: isSelected ? 20 : 0,
+                        child: isSelected
+                            ? Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 14,
+                                  color: colorScheme.primary,
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -284,8 +283,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final suggestions = [
       ('💡', 'Explain this code'),
       ('🔧', 'Fix this bug'),
-      ('📝', 'Write a function that'),
-      ('🚀', 'Help me refactor'),
+      ('📝', 'Write tests for'),
+      ('🚀', 'Refactor this'),
+      ('📋', '/help show commands'),
+      ('🔍', '/review changes'),
+      ('📦', '@folder:lib add context'),
     ];
 
     return Padding(
@@ -294,48 +296,42 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         alignment: WrapAlignment.center,
         spacing: 8,
         runSpacing: 8,
-        children:
-            suggestions.map((s) {
-              return InkWell(
-                onTap: () {
-                  _controller.text = '${s.$2} ';
-                  _controller.selection = TextSelection.collapsed(
-                    offset: _controller.text.length,
-                  );
-                  _focusNode.requestFocus();
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHigh.withValues(
-                      alpha: 0.7,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(s.$1, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 6),
-                      Text(
-                        s.$2,
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: colorScheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+        children: suggestions.map((s) {
+          return InkWell(
+            onTap: () {
+              _controller.text = '${s.$2} ';
+              _controller.selection = TextSelection.collapsed(
+                offset: _controller.text.length,
               );
-            }).toList(),
+              _focusNode.requestFocus();
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(s.$1, style: const TextStyle(fontSize: 14)),
+                  const SizedBox(width: 6),
+                  Text(
+                    s.$2,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: colorScheme.onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -351,5 +347,121 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       default:
         return Icons.terminal_rounded;
     }
+  }
+
+  Widget _buildCardModeButton(ColorScheme colorScheme) {
+    return _PulsingCardModeButton(
+      onTap: () => ref.read(cardModeProvider.notifier).enable(),
+    );
+  }
+}
+
+/// Card Mode button with a subtle pulse animation on the experimental badge
+class _PulsingCardModeButton extends StatefulWidget {
+  final VoidCallback onTap;
+
+  const _PulsingCardModeButton({required this.onTap});
+
+  @override
+  State<_PulsingCardModeButton> createState() => _PulsingCardModeButtonState();
+}
+
+class _PulsingCardModeButtonState extends State<_PulsingCardModeButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat(reverse: true);
+
+    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.08).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              const Color(0xFF1A1A2E),
+              const Color(0xFF2D4A37).withAlpha(200),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF4A9D5B).withAlpha(100)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF2D4A37).withAlpha(60),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('🃏', style: TextStyle(fontSize: 20)),
+            const SizedBox(width: 10),
+            Text(
+              'Try Card Mode',
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 8),
+            AnimatedBuilder(
+              animation: _pulseAnimation,
+              builder: (context, child) {
+                return Transform.scale(
+                  scale: _pulseAnimation.value,
+                  child: child,
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD700).withAlpha(180),
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFFD700).withAlpha(40),
+                      blurRadius: 8,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: Text(
+                  'EXPERIMENTAL',
+                  style: GoogleFonts.inter(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF1A1A2E),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

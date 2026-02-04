@@ -133,8 +133,9 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
-          crossAxisAlignment:
-              widget.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: widget.isUser
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           children: [
             // Header (Icon + Name + Time) - Only for Agent
             if (!widget.isUser) ...[
@@ -432,19 +433,17 @@ class _ActionButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color:
-                isActive
-                    ? colorScheme.primaryContainer
-                    : colorScheme.surfaceContainerHigh,
+            color: isActive
+                ? colorScheme.primaryContainer
+                : colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(6),
           ),
           child: Icon(
             icon,
             size: 14,
-            color:
-                isActive
-                    ? colorScheme.primary
-                    : colorScheme.onSurface.withValues(alpha: 0.6),
+            color: isActive
+                ? colorScheme.primary
+                : colorScheme.onSurface.withValues(alpha: 0.6),
           ),
         ),
       ),
@@ -699,12 +698,11 @@ class _CodeBlockState extends State<CodeBlock> {
                                 ? Icons.check_circle_rounded
                                 : Icons.save_alt_rounded,
                             size: 12,
-                            color:
-                                _applied
-                                    ? Colors.green
-                                    : (_applyError != null
-                                        ? Colors.red
-                                        : widget.colorScheme.primary),
+                            color: _applied
+                                ? Colors.green
+                                : (_applyError != null
+                                      ? Colors.red
+                                      : widget.colorScheme.primary),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -712,12 +710,11 @@ class _CodeBlockState extends State<CodeBlock> {
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color:
-                                  _applied
-                                      ? Colors.green
-                                      : (_applyError != null
-                                          ? Colors.red
-                                          : widget.colorScheme.primary),
+                              color: _applied
+                                  ? Colors.green
+                                  : (_applyError != null
+                                        ? Colors.red
+                                        : widget.colorScheme.primary),
                             ),
                           ),
                         ],
@@ -745,24 +742,22 @@ class _CodeBlockState extends State<CodeBlock> {
                         Icon(
                           _copied ? Icons.check_rounded : Icons.copy_rounded,
                           size: 12,
-                          color:
-                              _copied
-                                  ? Colors.green
-                                  : widget.colorScheme.onSurface.withValues(
-                                    alpha: 0.5,
-                                  ),
+                          color: _copied
+                              ? Colors.green
+                              : widget.colorScheme.onSurface.withValues(
+                                  alpha: 0.5,
+                                ),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           _copied ? 'Copied!' : 'Copy',
                           style: GoogleFonts.inter(
                             fontSize: 10,
-                            color:
-                                _copied
-                                    ? Colors.green
-                                    : widget.colorScheme.onSurface.withValues(
-                                      alpha: 0.5,
-                                    ),
+                            color: _copied
+                                ? Colors.green
+                                : widget.colorScheme.onSurface.withValues(
+                                    alpha: 0.5,
+                                  ),
                           ),
                         ),
                       ],

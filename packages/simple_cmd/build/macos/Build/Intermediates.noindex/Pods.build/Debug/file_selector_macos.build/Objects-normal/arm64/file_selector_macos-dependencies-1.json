@@ -2,656 +2,656 @@
   {
     "isFramework" : true,
     "moduleName" : "Accessibility",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Accessibility.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Accessibility.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "AppKit",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/AppKit.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/AppKit.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "Combine",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Combine.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Combine.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "CoreAudio",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreAudio.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreAudio.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "CoreData",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreData.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreData.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "CoreFoundation",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreFoundation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreFoundation.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "CoreGraphics",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreGraphics.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreGraphics.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "CoreImage",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreImage.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreImage.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "CoreMedia",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreMedia.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreMedia.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "CoreText",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreText.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreText.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "CoreTransferable",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreTransferable.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreTransferable.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "CoreVideo",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/CoreVideo.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/CoreVideo.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "Darwin",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Darwin.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Darwin.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "DataDetection",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/DataDetection.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/DataDetection.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "DeveloperToolsSupport",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/DeveloperToolsSupport.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/DeveloperToolsSupport.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "Dispatch",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Dispatch.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Dispatch.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "Foundation",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Foundation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Foundation.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "IOKit",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/IOKit.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/IOKit.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "Metal",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Metal.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Metal.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "OSLog",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/OSLog.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/OSLog.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "ObjectiveC",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/ObjectiveC.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/ObjectiveC.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "Observation",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Observation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Observation.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "QuartzCore",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/QuartzCore.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/QuartzCore.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "Swift",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Swift.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Swift.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "SwiftOnoneSupport",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/SwiftOnoneSupport.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/SwiftOnoneSupport.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "SwiftUICore",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/SwiftUICore.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/SwiftUICore.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "Symbols",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Symbols.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Symbols.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "Synchronization",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/Synchronization.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/Synchronization.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "System",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/System.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/System.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "UniformTypeIdentifiers",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/UniformTypeIdentifiers.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/UniformTypeIdentifiers.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "XPC",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/XPC.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/XPC.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "_Builtin_float",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/_Builtin_float.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/_Builtin_float.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "_Concurrency",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/_Concurrency.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/_Concurrency.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation1",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/_DarwinFoundation1.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/_DarwinFoundation1.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation2",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/_DarwinFoundation2.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/_DarwinFoundation2.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation3",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/_DarwinFoundation3.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/_DarwinFoundation3.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "_StringProcessing",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/_StringProcessing.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/_StringProcessing.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "os",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/os.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/os.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "isFramework" : false,
     "moduleName" : "simd",
-    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.1\/simd.swiftmodule\/arm64e-apple-macos.swiftmodule"
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/26.2\/simd.swiftmodule\/arm64e-apple-macos.swiftmodule"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Accessibility.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Accessibility-61Q2KPC12AM6A0KVGF4PPM7FR.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Accessibility-7STOUA8QWRZZOWSP0954V6DZN.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Accessibility"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/AppKit.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/AppKit-4NC98LW6A6APQVN1Q9ZXU6BXX.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/AppKit-1N44VWJFZKNUU605GPX0S8LPO.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "AppKit"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/ApplicationServices.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ApplicationServices-ELX4M9JIS5OGBBREI7RAYWAVF.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ApplicationServices-CUTAI682WFW4RGUQHB4PJYUQM.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ApplicationServices"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CFNetwork.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CFNetwork-X6DLU15CC7M8J5HB1XNFDDH5.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CFNetwork-9FBCFC3MD5R5RB1VLPILARMOH.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CFNetwork"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/cups.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CUPS-16JLE84G8PC37YPB7U9YFTGGY.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CUPS-6FB1R26ICK4R63B5UXK0FLBXV.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CUPS"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Cocoa.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Cocoa-C2IPZ8UK9OQ36VBGGK7818QWX.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Cocoa-F4V46OPWFGPDZ9EZYUTE73L0W.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Cocoa"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/ColorSync.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ColorSync-2MWVNQNPSDFZCFERB0154ECD1.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ColorSync-5HZ9H5KC73L8VZAQNCVHSMDJR.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ColorSync"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreAudio.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreAudio-4WF6DTZ62VACAZDKQCYZDS2KL.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreAudio-8HF14RVYC3CFXJXTYRW8YHOSP.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreAudio"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreAudioTypes.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreAudioTypes-750R1YMMF1UPJBT9RBH6UDFJK.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreAudioTypes-A7ZGAA2SF51283TNJBV0QH8XV.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreAudioTypes"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreData.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreData-A2802O3ZZ3AUWR8X0AWXCH4LZ.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreData-38WSIKUNFO6X6WQQ9XRA0QFEP.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreData"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreFoundation.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreFoundation-9IJG8YZ6H2B7ITDVGMK8ZY3MC.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreFoundation-3CMK6S7BOA2762YZB93CHDS3X.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreFoundation"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreGraphics.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreGraphics-73VMP3OBY3B75XZ0PPG9WOGRH.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreGraphics-3UGG3XT85UNU88W7V3O8A7ZCP.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreGraphics"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreImage.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreImage-7USJ3B4TB1631EYT7JIK57ZE0.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreImage-5FMDGGBN4KB0NRARC6P3ISSI1.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreImage"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreMedia.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreMedia-DM87ALLP2QJQR6EYN2X5SMNDG.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreMedia-8DUIL9L75CSER8XHX8OPMQ47T.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreMedia"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreServices.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreServices-DM92Z7O2CZIFMR0CMMX9YBTXY.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreServices-8LITZS2R1B4GDIAXHSDDG5U6W.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreServices"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreText.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreText-CON7N3TLP0XMMOQ4NTU7QVPNB.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreText-DLF1S1O3WB8T4JVR59FRC8P22.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreText"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreTransferable.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreTransferable-DS41VH4OJUCKYFUCA02NE25PB.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreTransferable-DODVV4W30O82JPJMP8VY6XBI1.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreTransferable"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreVideo.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreVideo-B9Y0D9YX3YJPNSQYVW6OGHR7S.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/CoreVideo-7TAUN1WBQN1SWL1WT47J4MM2T.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreVideo"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/Darwin.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Darwin-8BSOY1A0QIW327CLWNIFNL6D.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Darwin-807YOPGEPME1PIVK2CC9TK2QS.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Darwin"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/DataDetection.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/DataDetection-8P9K6ZBU43HT5N1L2K4L36121.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/DataDetection-ENSW14GAERBU634WTLO95P2RU.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "DataDetection"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/DeveloperToolsSupport.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/DeveloperToolsSupport-22SLALD6MHXQMS6FS65MSCBFF.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/DeveloperToolsSupport-9ZGTZWERXZ1FECMDKVTDQ54AB.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "DeveloperToolsSupport"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/DiskArbitration.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/DiskArbitration-89KHRZO0LLBF0MOQKCPFAU918.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/DiskArbitration-A30I7V6K0UTUPFEEV30GDAIQI.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "DiskArbitration"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/dispatch.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Dispatch-82Q11QHTZNO45EBVKHCNH4FD.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Dispatch-CNPHT66VLV3GWNE3YFTM9UFU7.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Dispatch"
   },
   {
     "clangModuleMapPath" : "\/Users\/bernardoferrari\/Downloads\/flutter\/bin\/cache\/artifacts\/engine\/darwin-x64\/FlutterMacOS.xcframework\/macos-arm64_x86_64\/FlutterMacOS.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/Build\/Intermediates.noindex\/SwiftExplicitPrecompiledModules\/FlutterMacOS-DM6UFJIMGPIO159TNEP0UNHPC.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/Build\/Intermediates.noindex\/SwiftExplicitPrecompiledModules\/FlutterMacOS-4J9C1LCMJIFL3PY9360YDNP4W.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "FlutterMacOS"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Foundation.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Foundation-38YF80X7I08NT6OBKLVA05YRU.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Foundation-90P6FDSLCWDJCJWBHFVG8E8MG.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Foundation"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/IOKit.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/IOKit-AZAUT7C9P03PPWNKMSEO38MT8.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/IOKit-2T92XP478OD5LNN9GL444WQN1.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "IOKit"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/IOSurface.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/IOSurface-QTRINYKBX9ET8HHZCAL31MQ7.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/IOSurface-1JX32OEHVCWHE8EDZ0FFITLZN.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "IOSurface"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/ImageIO.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ImageIO-5DELTWIYG219MRG2MPSO1N0QT.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ImageIO-7QPWP4JAZOJIZJ112VNQMRNUI.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ImageIO"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinBasic.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/MachO-DGIL7JHKO5II4DNJRUWG4KCHP.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/MachO-2AW63GGCBHFH2B2B9UEFZ1T4I.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "MachO"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Metal.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Metal-E04OUYHGKCHGMWC6890MA7LI9.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Metal-4Q0YZCCUGKPI0ZSVBHV7RM1G.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Metal"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/OSLog.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/OSLog-7FOPJ76OCARNMYXPGEKUH94GF.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/OSLog-6GBK39BTKN8B8BKFM9TGMVQR4.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "OSLog"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/ObjectiveC.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ObjectiveC-81UM7C5UIYI5A6ZW53MPT2H1C.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ObjectiveC-7WIZ0XNOG9U8DSAKDGKU5JNR5.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ObjectiveC"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/OpenGL.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/OpenGL-BSQRUNFEYRMBO6FNBQIDD7BZK.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/OpenGL-ARNEZTPT6UVX6J99ARA4UK82E.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "OpenGL"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/QuartzCore.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/QuartzCore-BCXGU5I03G9E7L4T7UTQ9D4AY.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/QuartzCore-D9X5C23COJNDJGZ0QVEIFUSSB.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "QuartzCore"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Security.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Security-B1XNLEIFH4GCA07HWWCZXVV2O.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Security-9ENY2V8112QNSWF5A5LZP24LM.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Security"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/SwiftShims-765RO38ORZTHV97IXMWOAFF17.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/SwiftShims-C6IOGO1F1XX37NTBVWS63U176.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "SwiftShims"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/SwiftUICore.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/SwiftUICore-ECB5L2CM4WK8YW634WSCZ04EL.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/SwiftUICore-A0C792L2LKOROTWFUIN0OZGXU.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "SwiftUICore"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Symbols.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Symbols-994OCVG8K76C4YZG94SZKASV.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/Symbols-ELWP3B8K8GZS1PJGX89MH4Y3B.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Symbols"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/UniformTypeIdentifiers.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/UniformTypeIdentifiers-3U8MM6UT8T2R5IX2VVPOFWA9C.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/UniformTypeIdentifiers-AFSMJ1OLPWS23XRJS0VRR9ZCY.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "UniformTypeIdentifiers"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/xpc.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/XPC-52X3BPB4GC0RROQ0Q7D7FX24E.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/XPC-586AOKE6UNHLHHZJ4QUKMXCAE.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "XPC"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation1.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_AvailabilityInternal-P1WUT62H0S944WNKZLMG00KR.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_AvailabilityInternal-5U5XZ2WKGF8Q8S8K2HT5LW536.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_AvailabilityInternal"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_float-AT527MVF8AXBZWZ80SKRLCZ5E.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_float-8QJJF5TXP0KK348KOB7DFWUQP.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_float"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_intrinsics-D494T0595KL78SFZ7FKA32218.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_intrinsics-2UZJA7R0LBEOVTG87X69R8VVJ.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_intrinsics"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_inttypes-57SSR0NMNHL7Z7PWQO7Q0J911.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_inttypes-A4C8JYPASR20UEF0A89IT8589.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_inttypes"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_limits-C9IOHYXPJUEQPQ5V87YTUVTOA.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_limits-7T28X7UMYCHZPD7WL76M9RXN7.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_limits"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stdarg-EWHZ9TFABLK76C5KIOOHJO1XD.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stdarg-7IQSKJOLWRSX8OFCIQ3JZQZ22.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stdarg"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stdatomic-7YU3UXAZXSIKOQ407PN4N29PS.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stdatomic-AT2ZK0A0VILWD12RY6DZ42JQO.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stdatomic"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stdbool-4C29NSCU6LKV90LVNFJI5QA4W.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stdbool-6JH8JGBR7SV63AYLWY6WYEQ4L.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stdbool"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stddef-4IUJ4SITG78GUVHPT0AK54IYS.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stddef-5RI0ABAXLD8EICWYIX9LDONUA.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stddef"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stdint-41EZG5IEDNVF2R91SPDB2KV1J.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_stdint-BYYCXTZ8AWR9ROWDKC73RGA0H.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stdint"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_tgmath-9U11VL5HVDN3L0UI1WXFBWVWG.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_Builtin_tgmath-ARDGRBNT9RWQ7YWS31G6OGSW4.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_tgmath"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation1.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_DarwinFoundation1-81UNIUP5QVAEUL8XOKMBE18TR.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_DarwinFoundation1-7DQCS31W5WZR1I6D9ATJQKELV.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation1"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation2.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_DarwinFoundation2-392W20VGQ6ALZ0QFA83UVUDBK.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_DarwinFoundation2-5CJYORSEBF2L7LWIZPG466DER.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation2"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation3.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_DarwinFoundation3-3LU4XBEFGJT57UYOWOT5ILQYG.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_DarwinFoundation3-2XTZ3W21TNARV694R980NYBH6.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation3"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_SwiftConcurrencyShims-9Y5JXJB6NO68WF4EMEDETLJN.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/_SwiftConcurrencyShims-9USRE995HXF7NFZ3FNYR32POM.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_SwiftConcurrencyShims"
   },
   {
     "clangModuleMapPath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/Build\/Products\/Debug\/file_selector_macos\/file_selector_macos.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/Build\/Intermediates.noindex\/SwiftExplicitPrecompiledModules\/file_selector_macos-3MAIDR4EAH771FQDXOM4S4G9U.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/Build\/Intermediates.noindex\/SwiftExplicitPrecompiledModules\/file_selector_macos-DPS0VSBXDSIGHUC9I1Q78I6JH.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "file_selector_macos"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/launch.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/launch-C8F26G5KJRD38RVZC2BAKJC5F.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/launch-97VY3UV4IS33SYA62RQT2N7LE.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "launch"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/libDER\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/libDER-3FNSA5XBT90Q4J7BES29XZ429.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/libDER-24NE7YYGSIR40PBN05FZLD6R4.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "libDER"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/libkern.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/libkern-BB6MF43RSCE9O5BM8M8XUW7YL.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/libkern-8YWGD9VKLB7RWJKZM0ISC7ZMP.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "libkern"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/os-1TPVGG8PYFFQART2KR95S6F1U.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/os-EWG0QGUH89RJO75R81FLWTNO2.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "os"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/os_object-CHBA8DP93RI528M78751IFDPE.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/os_object-72E90HTHWZPRRTDGP7TIALHXS.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "os_object"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/os_workgroup-DZJ87AT6UBJQ7QBKJNEZLDHGD.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/os_workgroup-5NDP9EMC53GSZFS1U8S8QUAN1.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "os_workgroup"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ptrauth-UUD45UAWHVN228NT3BGDQGK0.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ptrauth-ETF3XGWESNBYF0NCWGJIJ9N3D.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ptrauth"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/17\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ptrcheck-2B9NKMXI628978AP3W7FTXL1M.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/ptrcheck-6CSLYQVLU3H3YVTWI3VMUXYCS.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ptrcheck"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/simd\/module.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/simd-5Z45CM86UW73IO3JDENFKJY6O.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/simd-9P3DUA3SWXOPCQVRMYUOBY2EY.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "simd"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation2.modulemap",
-    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/sys_types-EGXKC7E19H95V8334DHB37FT6.pcm",
+    "clangModulePath" : "\/Users\/bernardoferrari\/Documents\/flutter\/simple_cmd\/packages\/simple_cmd\/build\/macos\/ModuleCache.noindex\/sys_types-D4O4C3L15GHAO8ZFZTOF6NY66.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "sys_types"

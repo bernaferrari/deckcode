@@ -83,6 +83,7 @@ class AgentAdapter implements AcpAgentClient {
     String text, {
     List<Map<String, dynamic>>? images,
   }) async {
+    _emittedText.clear();
     if (!_initialized) {
       throw StateError('Adapter not initialized');
     }
@@ -226,10 +227,9 @@ class AgentAdapter implements AcpAgentClient {
       final cwd = params is Map ? params['cwd'] as String? : null;
       return createSession(cwd: cwd);
     } else if (method == 'session/prompt') {
-      final promptStr =
-          params is Map
-              ? (params['prompt'] as List).first['text'] as String
-              : params.toString();
+      final promptStr = params is Map
+          ? (params['prompt'] as List).first['text'] as String
+          : params.toString();
       return prompt(promptStr);
     }
 
@@ -349,7 +349,7 @@ class AgentAdapter implements AcpAgentClient {
               break;
             case 'result':
               // End of turn signal from Gemini
-              if (!_turnCompleter!.isCompleted) {
+              if (_turnCompleter != null && !_turnCompleter!.isCompleted) {
                 _turnCompleter!.complete();
               }
               break;
@@ -396,10 +396,9 @@ class AgentAdapter implements AcpAgentClient {
         .replaceAll('_', ' ')
         .split(' ')
         .map(
-          (word) =>
-              word.isNotEmpty
-                  ? '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}'
-                  : '',
+          (word) => word.isNotEmpty
+              ? '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}'
+              : '',
         )
         .join(' ');
   }

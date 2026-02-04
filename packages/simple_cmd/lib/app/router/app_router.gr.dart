@@ -151,3 +151,19 @@ class TerminalRouteArgs {
   @override
   int get hashCode => key.hashCode ^ containerColor.hashCode;
 }
+
+/// generated route for
+/// [UsageScreen]
+class UsageRoute extends PageRouteInfo<void> {
+  const UsageRoute({List<PageRouteInfo>? children})
+    : super(UsageRoute.name, initialChildren: children);
+
+  static const String name = 'UsageRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const UsageScreen();
+    },
+  );
+}

@@ -43,6 +43,7 @@ dev_dependencies:
   flutter_lints:
   auto_route_generator:
   riverpod_generator:
+  test:
 
 flutter:
   uses-material-design: true

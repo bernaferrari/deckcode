@@ -216,6 +216,7 @@
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/file-7.0.1/lib/src/interface/link.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/file-7.0.1/lib/src/io.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/file_selector-1.1.0/LICENSE
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/file_selector-1.1.0/lib/file_selector.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/file_selector_android-0.5.2+4/LICENSE
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/file_selector_android-0.5.2+4/lib/file_selector_android.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/file_selector_android-0.5.2+4/lib/src/file_selector_android.dart
@@ -644,6 +645,15 @@
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/meta-1.17.0/lib/meta.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/meta-1.17.0/lib/meta_meta.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/LICENSE
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/mime.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/src/bound_multipart_stream.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/src/char_code.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/src/default_extension_map.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/src/extension.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/src/magic_number.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/src/mime_multipart_transformer.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/src/mime_shared.dart
+/Users/bernardoferrari/.pub-cache/hosted/pub.dev/mime-2.0.0/lib/src/mime_type.dart
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/mockito-5.6.1/LICENSE
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/node_preamble-2.0.2/LICENSE
 /Users/bernardoferrari/.pub-cache/hosted/pub.dev/package_config-2.2.0/LICENSE

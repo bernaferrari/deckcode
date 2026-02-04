@@ -41,7 +41,7 @@ final class TerminalProvider
   }
 }
 
-String _$terminalHash() => r'29450dfa2606c3e208bbdbeec6986e5a8d186866';
+String _$terminalHash() => r'def4330ad5593aaa30ad287dba224feae89bd17c';
 
 abstract class _$Terminal extends $Notifier<TerminalState> {
   TerminalState build();
