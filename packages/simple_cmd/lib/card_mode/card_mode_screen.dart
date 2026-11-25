@@ -1179,6 +1179,28 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(child: field),
+        // While a card is lifted mid-session: the conversation dims and
+        // four numbered places to play it appear above the dock.
+        if (hasRun)
+          Positioned.fill(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: CardAnchors.dragging,
+              builder: (context, dragging, _) => IgnorePointer(
+                ignoring: !dragging,
+                child: AnimatedOpacity(
+                  opacity: dragging ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: _DragSlots(
+                    slots: table.slotCards,
+                    onPlace: (id, index) {
+                      HapticFeedback.lightImpact();
+                      notifier.placeCard(id, index);
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (table.moment case final moment?)
           Positioned(
             top: 46,
@@ -1626,6 +1648,144 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 }
 
 // -----------------------------------------------------------------------------
+
+/// The four places a lifted card can be played, numbered in play order,
+/// over a dimmed table. Filled places show their card.
+class _DragSlots extends StatelessWidget {
+  final List<PromptCard?> slots;
+  final void Function(String cardId, int index) onPlace;
+
+  const _DragSlots({required this.slots, required this.onPlace});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.black.withValues(alpha: 0.15),
+            Colors.black.withValues(alpha: 0.45),
+          ],
+        ),
+      ),
+      child: Align(
+        alignment: const Alignment(0, 0.25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Play it as card',
+              style: AppType.serif(
+                size: 17,
+                italic: true,
+                color: CardVisuals.chalk,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Or drop it on the input, or on Discard.',
+              style: AppType.sans(size: 12, color: CardVisuals.chalkMuted),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (i, card) in slots.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                    child: _DragSlot(
+                      number: i + 1,
+                      card: card,
+                      onPlace: (id) => onPlace(id, i),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DragSlot extends StatelessWidget {
+  final int number;
+  final PromptCard? card;
+  final ValueChanged<String> onPlace;
+
+  const _DragSlot({
+    required this.number,
+    required this.card,
+    required this.onPlace,
+  });
+
+  static const w = 96.0;
+  static const h = 134.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return DragTarget<CardDrag>(
+      onWillAcceptWithDetails: (d) => d.data.cardId != card?.id,
+      onAcceptWithDetails: (d) => onPlace(d.data.cardId),
+      builder: (context, candidates, _) {
+        final over = candidates.isNotEmpty;
+        final card = this.card;
+        return AnimatedScale(
+          scale: over ? 1.08 : 1,
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutBack,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            width: w,
+            height: h,
+            decoration: BoxDecoration(
+              color: over
+                  ? CardVisuals.gold.withValues(alpha: 0.2)
+                  : CardVisuals.feltDeep.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(CardVisuals.cardRadius + 2),
+              border: Border.all(
+                color: over
+                    ? CardVisuals.gold
+                    : CardVisuals.chalk.withValues(alpha: 0.35),
+                width: over ? 2 : 1.2,
+              ),
+              boxShadow: over
+                  ? [
+                      BoxShadow(
+                        color: CardVisuals.gold.withValues(alpha: 0.35),
+                        blurRadius: 20,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: card == null
+                ? Center(
+                    child: Text(
+                      '$number',
+                      style: AppType.serif(
+                        size: 34,
+                        weight: FontWeight.w600,
+                        color: over
+                            ? CardVisuals.gold
+                            : CardVisuals.chalk.withValues(alpha: 0.5),
+                      ),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Opacity(
+                      opacity: over ? 0.5 : 1,
+                      child: FittedBox(child: PlayingCard(card: card)),
+                    ),
+                  ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 /// Everything a finished turn did before answering, folded into one line.
 class _WorkFold {
