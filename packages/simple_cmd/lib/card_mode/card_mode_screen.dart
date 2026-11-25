@@ -1743,14 +1743,14 @@ class _DragSlots extends StatelessWidget {
 }
 
 /// A blur that deepens toward the bottom, where the hand and dock are,
-/// under a tint that does the same: bands of increasing blur, each faded
-/// into the next.
+/// under a tint that does the same: side-by-side bands of increasing blur.
 class _ProgressiveBlur extends StatelessWidget {
   const _ProgressiveBlur();
 
   @override
   Widget build(BuildContext context) {
-    const bands = [2.0, 5.0, 9.0, 14.0];
+    // Each band blurs only its own strip; stacked, they compounded.
+    const bands = [1.0, 2.0, 3.5, 5.0, 7.0, 9.0];
     return LayoutBuilder(
       builder: (context, c) {
         final h = c.maxHeight;
@@ -1761,7 +1761,7 @@ class _ProgressiveBlur extends StatelessWidget {
                 left: 0,
                 right: 0,
                 top: h * i / bands.length,
-                bottom: 0,
+                height: h / bands.length + 0.5,
                 child: ClipRect(
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
