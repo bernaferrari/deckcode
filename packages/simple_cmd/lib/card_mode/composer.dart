@@ -165,7 +165,7 @@ class Composer extends StatelessWidget {
                               duration: const Duration(milliseconds: 200),
                               curve: Curves.easeOutCubic,
                               alignment: Alignment.topLeft,
-                              child: cards.isEmpty && !armed && !dragActive
+                              child: cards.isEmpty
                                   ? const SizedBox(width: double.infinity)
                                   : Padding(
                                       padding: const EdgeInsets.only(bottom: 4),
@@ -282,7 +282,7 @@ class Composer extends StatelessWidget {
             Positioned.fill(
               child: IgnorePointer(
                 child: AnimatedOpacity(
-                  opacity: dragActive || armed ? 1 : 0,
+                  opacity: armed ? 1 : 0,
                   duration: const Duration(milliseconds: 160),
                   child: _DropZone(over: armed),
                 ),

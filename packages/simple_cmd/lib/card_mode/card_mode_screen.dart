@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 
 import 'package:codex_acp/codex_acp.dart';
@@ -513,55 +514,94 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               ),
             ),
             child: SafeArea(
-              child: Column(
+              child: Stack(
                 children: [
-                  _buildHeader(table, enabledAgents, compact: hasRun),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Positioned.fill(
+                    child: Column(
                       children: [
+                        _buildHeader(table, enabledAgents, compact: hasRun),
                         Expanded(
-                          child: _buildPlayfield(
-                            table: table,
-                            enabledAgents: enabledAgents,
-                            history: history,
-                            statusMessage: sessionData.status,
-                            workingDirectory: sessionData.workingDirectory,
-                            hasRun: hasRun,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: _buildPlayfield(
+                                  table: table,
+                                  enabledAgents: enabledAgents,
+                                  history: history,
+                                  statusMessage: sessionData.status,
+                                  workingDirectory:
+                                      sessionData.workingDirectory,
+                                  hasRun: hasRun,
+                                ),
+                              ),
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOutCubic,
+                                width: shellOpen ? 460 : 0,
+                                child: ClipRect(
+                                  child: OverflowBox(
+                                    alignment: Alignment.centerLeft,
+                                    minWidth: 460,
+                                    maxWidth: 460,
+                                    child: shellOpen
+                                        ? Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              0,
+                                              16,
+                                              24,
+                                              8,
+                                            ),
+                                            child: ShellPanel(
+                                              focusNode: _shellFocus,
+                                              onPin: _pinShellEntry,
+                                              onAskAgent: (e) => _askAgentToFix(
+                                                e,
+                                                enabledAgents,
+                                              ),
+                                            ),
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
-                          width: shellOpen ? 460 : 0,
-                          child: ClipRect(
-                            child: OverflowBox(
-                              alignment: Alignment.centerLeft,
-                              minWidth: 460,
-                              maxWidth: 460,
-                              child: shellOpen
-                                  ? Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        0,
-                                        16,
-                                        24,
-                                        8,
-                                      ),
-                                      child: ShellPanel(
-                                        focusNode: _shellFocus,
-                                        onPin: _pinShellEntry,
-                                        onAskAgent: (e) =>
-                                            _askAgentToFix(e, enabledAgents),
-                                      ),
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                          ),
-                        ),
+                        _buildComposer(table, enabledAgents, hasRun: hasRun),
                       ],
                     ),
                   ),
-                  _buildComposer(table, enabledAgents, hasRun: hasRun),
+                  // While a card is lifted mid-session, one layer over the
+                  // whole table: everything blurs back, and the only places
+                  // to drop are the four numbered slots and Discard.
+                  if (hasRun)
+                    Positioned.fill(
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: CardAnchors.dragging,
+                        builder: (context, dragging, _) => IgnorePointer(
+                          ignoring: !dragging,
+                          child: AnimatedOpacity(
+                            opacity: dragging ? 1 : 0,
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
+                            child: _DragSlots(
+                              slots: table.slotCards,
+                              onPlace: (id, index) {
+                                HapticFeedback.lightImpact();
+                                ref
+                                    .read(cardTableProvider.notifier)
+                                    .placeCard(id, index);
+                              },
+                              onDiscard: (id) {
+                                HapticFeedback.mediumImpact();
+                                _discard(id);
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1179,28 +1219,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(child: field),
-        // While a card is lifted mid-session: the conversation dims and
-        // four numbered places to play it appear above the dock.
-        if (hasRun)
-          Positioned.fill(
-            child: ValueListenableBuilder<bool>(
-              valueListenable: CardAnchors.dragging,
-              builder: (context, dragging, _) => IgnorePointer(
-                ignoring: !dragging,
-                child: AnimatedOpacity(
-                  opacity: dragging ? 1 : 0,
-                  duration: const Duration(milliseconds: 180),
-                  child: _DragSlots(
-                    slots: table.slotCards,
-                    onPlace: (id, index) {
-                      HapticFeedback.lightImpact();
-                      notifier.placeCard(id, index);
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
         if (table.moment case final moment?)
           Positioned(
             top: 46,
@@ -1650,62 +1668,128 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 // -----------------------------------------------------------------------------
 
 /// The four places a lifted card can be played, numbered in play order,
-/// over a dimmed table. Filled places show their card.
+/// and a place to discard it, over the whole table blurred back.
 class _DragSlots extends StatelessWidget {
   final List<PromptCard?> slots;
   final void Function(String cardId, int index) onPlace;
+  final ValueChanged<String> onDiscard;
 
-  const _DragSlots({required this.slots, required this.onPlace});
+  const _DragSlots({
+    required this.slots,
+    required this.onPlace,
+    required this.onDiscard,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.15),
-            Colors.black.withValues(alpha: 0.45),
-          ],
-        ),
-      ),
-      child: Align(
-        alignment: const Alignment(0, 0.25),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Play it as card',
-              style: AppType.serif(
-                size: 17,
-                italic: true,
-                color: CardVisuals.chalk,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Or drop it on the input, or on Discard.',
-              style: AppType.sans(size: 12, color: CardVisuals.chalkMuted),
-            ),
-            const SizedBox(height: 16),
-            Row(
+    // Opaque, so nothing underneath takes the drop: let go anywhere but a
+    // slot and the card goes back to the hand.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const _ProgressiveBlur(),
+          Align(
+            alignment: const Alignment(0, 0.15),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final (i, card) in slots.indexed)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 7),
-                    child: _DragSlot(
-                      number: i + 1,
-                      card: card,
-                      onPlace: (id) => onPlace(id, i),
-                    ),
+                Text(
+                  'Play it as card',
+                  style: AppType.serif(
+                    size: 22,
+                    weight: FontWeight.w500,
+                    color: CardVisuals.chalk,
                   ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Let go anywhere else to put it back.',
+                  style: AppType.sans(
+                    size: 12.5,
+                    color: CardVisuals.chalkMuted,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (i, card) in slots.indexed)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        child: _DragSlot(
+                          number: i + 1,
+                          card: card,
+                          onPlace: (id) => onPlace(id, i),
+                        ),
+                      ),
+                    Container(
+                      width: 1,
+                      height: 90,
+                      margin: const EdgeInsets.symmetric(horizontal: 18),
+                      color: CardVisuals.chalk.withValues(alpha: 0.15),
+                    ),
+                    _DragSlot(discard: true, onPlace: onDiscard),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// A blur that deepens toward the bottom, where the hand and dock are,
+/// under a tint that does the same: bands of increasing blur, each faded
+/// into the next.
+class _ProgressiveBlur extends StatelessWidget {
+  const _ProgressiveBlur();
+
+  @override
+  Widget build(BuildContext context) {
+    const bands = [2.0, 5.0, 9.0, 14.0];
+    return LayoutBuilder(
+      builder: (context, c) {
+        final h = c.maxHeight;
+        return Stack(
+          children: [
+            for (final (i, sigma) in bands.indexed)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: h * i / bands.length,
+                bottom: 0,
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      CardVisuals.feltDeep.withValues(alpha: 0.35),
+                      Color.lerp(
+                        CardVisuals.feltDeep,
+                        Colors.black,
+                        0.4,
+                      )!.withValues(alpha: 0.75),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1715,10 +1799,14 @@ class _DragSlot extends StatelessWidget {
   final PromptCard? card;
   final ValueChanged<String> onPlace;
 
+  /// The discard place rather than a play slot.
+  final bool discard;
+
   const _DragSlot({
-    required this.number,
-    required this.card,
+    this.number = 0,
+    this.card,
     required this.onPlace,
+    this.discard = false,
   });
 
   static const w = 96.0;
@@ -1742,25 +1830,55 @@ class _DragSlot extends StatelessWidget {
             height: h,
             decoration: BoxDecoration(
               color: over
-                  ? CardVisuals.gold.withValues(alpha: 0.2)
-                  : CardVisuals.feltDeep.withValues(alpha: 0.7),
+                  ? (discard
+                        ? const Color(0x33E8857D)
+                        : CardVisuals.gold.withValues(alpha: 0.2))
+                  : Colors.black.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(CardVisuals.cardRadius + 2),
               border: Border.all(
                 color: over
-                    ? CardVisuals.gold
+                    ? (discard ? const Color(0xFFE8857D) : CardVisuals.gold)
                     : CardVisuals.chalk.withValues(alpha: 0.35),
                 width: over ? 2 : 1.2,
               ),
               boxShadow: over
                   ? [
                       BoxShadow(
-                        color: CardVisuals.gold.withValues(alpha: 0.35),
+                        color:
+                            (discard
+                                    ? const Color(0xFFE8857D)
+                                    : CardVisuals.gold)
+                                .withValues(alpha: 0.35),
                         blurRadius: 20,
                       ),
                     ]
                   : null,
             ),
-            child: card == null
+            child: discard
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      DeckIcon(
+                        DeckGlyph.trash,
+                        size: 26,
+                        color: over
+                            ? const Color(0xFFE8857D)
+                            : CardVisuals.chalk.withValues(alpha: 0.5),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Discard',
+                        style: AppType.sans(
+                          size: 12,
+                          weight: FontWeight.w600,
+                          color: over
+                              ? const Color(0xFFE8857D)
+                              : CardVisuals.chalk.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ],
+                  )
+                : card == null
                 ? Center(
                     child: Text(
                       '$number',
@@ -1930,8 +2048,10 @@ class _WorkFoldViewState extends State<_WorkFoldView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final item in fold.items) widget.build(item),
-                        // Opened, the line shows how its chips were won.
-                        if (fold.score.total > 0)
+                        // Opened, a small hand shows how its chips were
+                        // won; a big one already shows that below.
+                        if (fold.score.total > 0 &&
+                            fold.score.total < _TurnEnd.bigHand)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Align(
