@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:simple_cmd/theme/app_type.dart';
+import 'package:simple_cmd/theme/deck_icons.dart';
 import 'card_deck.dart';
 import 'card_visuals.dart';
 import 'playing_card.dart';
@@ -104,7 +105,8 @@ class _Leaving {
   });
 }
 
-class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
+class _CardHandState extends State<CardHand>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   int? _hoveredIndex;
   bool _reaching = false;
 
@@ -153,7 +155,7 @@ class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
 
   /// Piles are drawn smaller than hand cards; a little larger on the dock,
   /// where they are the only way to see the deck.
-  double get pileScale => widget.peek ? 0.74 : 0.56;
+  double get pileScale => widget.peek ? 0.92 : 0.56;
   static const pileInset = 18.0;
   static const pileBottom = 34.0;
 
@@ -162,7 +164,23 @@ class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _deal(widget.cards);
+  }
+
+  /// A window that loses focus mid-hover may never hear the pointer leave,
+  /// which would leave a card stuck raised; settle the hand instead.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) return;
+    _hoverClear?.cancel();
+    if (_hoveredIndex == null && !_reaching) return;
+    setState(() {
+      _hoveredIndex = null;
+      _reaching = false;
+    });
+    widget.onHoverChanged?.call(null);
+    widget.onRaisedChanged?.call(false);
   }
 
   void _deal(List<PromptCard> cards, {Duration delay = Duration.zero}) {
@@ -253,6 +271,7 @@ class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _dealDelay?.cancel();
     _hoverClear?.cancel();
     _dealController.dispose();
@@ -1042,8 +1061,8 @@ class _DiscardPile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message:
-          'Drag a card here to burn it: it leaves the game for this '
-          'session, and you draw a new one.',
+          'Drag a card here to discard it. You draw a new one in its '
+          'place.',
       waitDuration: const Duration(milliseconds: 500),
       child: DragTarget<CardDrag>(
         onWillAcceptWithDetails: (d) => canAccept(d.data),
@@ -1113,8 +1132,8 @@ class _DiscardPile extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     over
-                        ? 'Let go to burn it'
-                        : (armed ? 'Drop to burn' : 'Burn'),
+                        ? 'Let go to discard'
+                        : (armed ? 'Drop to discard' : 'Discard'),
                     style: AppType.sans(
                       size: 11.5,
                       weight: armed ? FontWeight.w600 : FontWeight.w400,
@@ -2482,8 +2501,8 @@ class _PlayedFlightState extends State<_PlayedFlight>
   }
 }
 
-/// The burn slot when empty: a dark hole ringed with ash, and a flame that
-/// glows while a card is being dragged and flares when one is over it.
+/// The empty discard slot: a dark tray with a bin that glows while a card
+/// is being dragged and brightens when one is over it.
 class _BurnMark extends StatelessWidget {
   final bool lit;
   final bool hot;
@@ -2492,11 +2511,11 @@ class _BurnMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glow = hot ? 1.0 : (lit ? 0.55 : 0.0);
-    const ember = Color(0xFFE0703A);
+    const ember = Color(0xFFE8857D);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Colors.black.withValues(alpha: 0.35),
@@ -2516,47 +2535,16 @@ class _BurnMark extends StatelessWidget {
         ],
       ),
       alignment: Alignment.center,
-      child: CustomPaint(
-        size: const Size(18, 22),
-        painter: _FlamePainter(
-          Color.lerp(CardVisuals.chalk.withValues(alpha: 0.35), ember, glow)!,
-        ),
+      child: DeckIcon(
+        DeckGlyph.trash,
+        size: 20,
+        weight: 1.8,
+        color: Color.lerp(
+          CardVisuals.chalk.withValues(alpha: 0.4),
+          ember,
+          glow,
+        )!,
       ),
     );
   }
-}
-
-class _FlamePainter extends CustomPainter {
-  final Color color;
-  const _FlamePainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final outer = Path()
-      ..moveTo(w * 0.5, 0)
-      ..cubicTo(w * 0.62, h * 0.28, w, h * 0.42, w, h * 0.68)
-      ..cubicTo(w, h * 0.88, w * 0.78, h, w * 0.5, h)
-      ..cubicTo(w * 0.22, h, 0, h * 0.88, 0, h * 0.68)
-      ..cubicTo(0, h * 0.5, w * 0.2, h * 0.42, w * 0.3, h * 0.26)
-      ..cubicTo(w * 0.34, h * 0.4, w * 0.4, h * 0.46, w * 0.44, h * 0.48)
-      ..cubicTo(w * 0.42, h * 0.3, w * 0.46, h * 0.14, w * 0.5, 0)
-      ..close();
-    canvas.drawPath(outer, Paint()..color = color);
-    final inner = Path()
-      ..moveTo(w * 0.5, h * 0.55)
-      ..cubicTo(w * 0.62, h * 0.66, w * 0.7, h * 0.74, w * 0.7, h * 0.82)
-      ..cubicTo(w * 0.7, h * 0.92, w * 0.6, h * 0.97, w * 0.5, h * 0.97)
-      ..cubicTo(w * 0.4, h * 0.97, w * 0.3, h * 0.92, w * 0.3, h * 0.82)
-      ..cubicTo(w * 0.3, h * 0.72, w * 0.42, h * 0.66, w * 0.5, h * 0.55)
-      ..close();
-    canvas.drawPath(
-      inner,
-      Paint()..color = Colors.black.withValues(alpha: 0.35),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_FlamePainter old) => old.color != color;
 }

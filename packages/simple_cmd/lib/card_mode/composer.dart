@@ -146,71 +146,85 @@ class Composer extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Cards ride in a row above the text, which only takes
-                  // room when there are cards, or one is being dragged in.
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topLeft,
-                    child: cards.isEmpty && !armed && !dragActive
-                        ? const SizedBox(width: double.infinity)
-                        : Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: SizedBox(
-                              height: 28,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: _ChipRow(
-                                        cards: cards,
-                                        inHand: inHand,
-                                        fromHand: cardsFromHand,
-                                        onRemove: onRemoveCard,
-                                        // While a card is in the air, the end of
-                                        // the row shows where it will go.
-                                        trailing: armed || dragActive
-                                            ? _DropSlot(over: armed)
-                                            : null,
-                                      ),
+                  // The space for a row of cards is always there: empty, the
+                  // input is simply roomier; picking a card fills it without
+                  // the composer (or the dock above it) moving.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 66),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Cards ride in a row above the text, which only takes
+                        // room when there are cards, or one is being dragged in.
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topLeft,
+                          child: cards.isEmpty && !armed && !dragActive
+                              ? const SizedBox(width: double.infinity)
+                              : Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: SizedBox(
+                                    height: 28,
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: SingleChildScrollView(
+                                            scrollDirection: Axis.horizontal,
+                                            child: _ChipRow(
+                                              cards: cards,
+                                              inHand: inHand,
+                                              fromHand: cardsFromHand,
+                                              onRemove: onRemoveCard,
+                                              // While a card is in the air, the end of
+                                              // the row shows where it will go.
+                                              trailing: armed || dragActive
+                                                  ? _DropSlot(over: armed)
+                                                  : null,
+                                            ),
+                                          ),
+                                        ),
+                                        if (combo case final c?
+                                            when cards.isNotEmpty) ...[
+                                          const SizedBox(width: 10),
+                                          _HandPreview(combo: c),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                  if (combo case final c?
-                                      when cards.isNotEmpty) ...[
-                                    const SizedBox(width: 10),
-                                    _HandPreview(combo: c),
-                                  ],
-                                ],
+                                ),
+                        ),
+                        TextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          minLines: 1,
+                          maxLines: 6,
+                          cursorColor: CardVisuals.inkBlack,
+                          cursorWidth: 1.5,
+                          style: AppType.sans(
+                            size: 14,
+                            color: CardVisuals.inkBlack,
+                          ).copyWith(height: 1.45),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 6,
+                            ),
+                            hintText: _hint,
+                            hintStyle: AppType.sans(
+                              size: 14,
+                              color: CardVisuals.inkMutedOnStock.withValues(
+                                alpha: 0.75,
                               ),
                             ),
                           ),
-                  ),
-                  TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    minLines: 1,
-                    maxLines: 6,
-                    cursorColor: CardVisuals.inkBlack,
-                    cursorWidth: 1.5,
-                    style: AppType.sans(
-                      size: 14,
-                      color: CardVisuals.inkBlack,
-                    ).copyWith(height: 1.45),
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      filled: false,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                      hintText: _hint,
-                      hintStyle: AppType.sans(
-                        size: 14,
-                        color: CardVisuals.inkMutedOnStock.withValues(
-                          alpha: 0.75,
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -963,7 +977,7 @@ class _DropSlot extends StatelessWidget {
           const DeckIcon(DeckGlyph.plus, size: 13, weight: 2.2, color: ink),
           const SizedBox(width: 6),
           Text(
-            over ? 'Let go to play it' : 'Drop here to play this card',
+            over ? 'Let go to play it' : 'Drop here to play it',
             style: AppType.sans(
               size: 12.5,
               weight: FontWeight.w600,
