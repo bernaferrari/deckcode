@@ -191,9 +191,9 @@ class _HandTallyState extends State<HandTally>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text('$chips', style: operand),
-              Text('  ×  ', style: sign),
+              Text(' × ', style: sign),
               Text(mult.toStringAsFixed(1), style: operand),
-              Text('  =  ', style: sign),
+              Text(' = ', style: sign),
               Opacity(
                 opacity: land.clamp(0.0, 1.0),
                 child: Transform.scale(
