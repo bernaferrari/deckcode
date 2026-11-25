@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:simple_cmd/card_mode/permission_slip.dart' show DiffText;
 import 'package:simple_cmd/terminal/models/chat_message.dart';
 
 /// Visual widget for displaying tool calls with progress and status
@@ -32,6 +32,17 @@ class _ToolCallCardState extends State<ToolCallCard>
       duration: const Duration(milliseconds: 300),
     );
     _controller.forward();
+    _isExpanded = _isDiff;
+  }
+
+  bool get _isDiff => DiffText.looksLikeDiff(widget.output ?? '');
+
+  @override
+  void didUpdateWidget(ToolCallCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_isDiff && !DiffText.looksLikeDiff(oldWidget.output ?? '')) {
+      _isExpanded = true;
+    }
   }
 
   @override
@@ -56,13 +67,13 @@ class _ToolCallCardState extends State<ToolCallCard>
         ),
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainer.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(5),
           border: Border.all(
             color: colorScheme.outlineVariant.withValues(alpha: 0.15),
           ),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(5),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -108,23 +119,26 @@ class _ToolCallCardState extends State<ToolCallCard>
 
                         const SizedBox(width: 10),
 
-                        // "Used tool_name"
                         Expanded(
                           child: RichText(
                             text: TextSpan(
-                              style: GoogleFonts.inter(
+                              style: TextStyle(
+                                fontFamily: 'PlexSans',
                                 fontSize: 13,
                                 color: colorScheme.onSurface.withValues(
                                   alpha: 0.8,
                                 ),
                               ),
                               children: [
-                                const TextSpan(text: 'Used '),
                                 TextSpan(
                                   text: widget.toolName,
-                                  style: const TextStyle(
+                                  style: TextStyle(
+                                    fontFamily: 'PlexMono',
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
-                                    fontFamily: 'monospace',
+                                    color: colorScheme.onSurface.withValues(
+                                      alpha: 0.95,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -176,14 +190,19 @@ class _ToolCallCardState extends State<ToolCallCard>
                         alpha: 0.2,
                       ), // Darker inner block
                     ),
-                    child: SelectableText(
-                      widget.output!.trim(),
-                      style: GoogleFonts.firaCode(
-                        fontSize: 12,
-                        height: 1.5,
-                        color: colorScheme.onSurface.withValues(alpha: 0.9),
-                      ),
-                    ),
+                    child: _isDiff
+                        ? DiffText(text: widget.output!.trim(), size: 12)
+                        : SelectableText(
+                            widget.output!.trim(),
+                            style: TextStyle(
+                              fontFamily: 'PlexMono',
+                              fontSize: 12,
+                              height: 1.5,
+                              color: colorScheme.onSurface.withValues(
+                                alpha: 0.9,
+                              ),
+                            ),
+                          ),
                   ),
                   crossFadeState: _isExpanded
                       ? CrossFadeState.showSecond
@@ -202,6 +221,53 @@ class _ToolCallCardState extends State<ToolCallCard>
     final out = widget.output?.trim() ?? '';
     if (out.isEmpty) return null;
 
+    if (_isDiff) {
+      final lines = out.split('\n');
+      final added = lines.where((l) => l.startsWith('+ ')).length;
+      final removed = lines.where((l) => l.startsWith('- ')).length;
+      return Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '+$added',
+              style: const TextStyle(color: Color(0xFF9BD49F)),
+            ),
+            const TextSpan(text: '  '),
+            TextSpan(
+              text: '−$removed',
+              style: const TextStyle(color: Color(0xFFE8857D)),
+            ),
+          ],
+        ),
+        style: const TextStyle(fontFamily: 'PlexMono', fontSize: 11),
+      );
+    }
+
+    // Test pass cases
+    if (out.contains('All tests passed') ||
+        out.contains('tests passed') ||
+        out.contains('PASSED')) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: const Color(0xFF10B981).withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(
+            color: const Color(0xFF10B981).withValues(alpha: 0.38),
+          ),
+        ),
+        child: Text(
+          'Passed',
+          style: TextStyle(
+            fontFamily: 'PlexSans',
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF34D399),
+          ),
+        ),
+      );
+    }
+
     // Success Cases
     if (out.contains('No issues found') ||
         out.contains('0 issues found') ||
@@ -217,7 +283,8 @@ class _ToolCallCardState extends State<ToolCallCard>
         ),
         child: Text(
           'No Issues',
-          style: GoogleFonts.inter(
+          style: TextStyle(
+            fontFamily: 'PlexSans',
             fontSize: 10,
             fontWeight: FontWeight.w600,
             color: Colors.green,
@@ -241,7 +308,8 @@ class _ToolCallCardState extends State<ToolCallCard>
           ),
           child: Text(
             '$count Issues',
-            style: GoogleFonts.inter(
+            style: TextStyle(
+              fontFamily: 'PlexSans',
               fontSize: 10,
               fontWeight: FontWeight.w600,
               color: Colors.orange,
@@ -262,7 +330,8 @@ class _ToolCallCardState extends State<ToolCallCard>
         ),
         child: Text(
           'Failed',
-          style: GoogleFonts.inter(
+          style: TextStyle(
+            fontFamily: 'PlexSans',
             fontSize: 10,
             fontWeight: FontWeight.w600,
             color: Colors.red,
@@ -313,7 +382,7 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(5),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -326,7 +395,8 @@ class _ThinkingIndicatorState extends State<ThinkingIndicator>
             const SizedBox(width: 10),
             Text(
               'Thinking',
-              style: GoogleFonts.inter(
+              style: TextStyle(
+                fontFamily: 'PlexSans',
                 fontSize: 13,
                 color: colorScheme.onSurface.withValues(alpha: 0.6),
                 fontWeight: FontWeight.w500,
@@ -389,15 +459,16 @@ class MessageBubble extends StatelessWidget {
               ? colorScheme.primaryContainer
               : colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
+            topLeft: const Radius.circular(6),
+            topRight: const Radius.circular(6),
             bottomLeft: Radius.circular(isUser ? 16 : 4),
             bottomRight: Radius.circular(isUser ? 4 : 16),
           ),
         ),
         child: Text(
           text,
-          style: GoogleFonts.inter(
+          style: TextStyle(
+            fontFamily: 'PlexSans',
             fontSize: 14,
             height: 1.5,
             color: isUser

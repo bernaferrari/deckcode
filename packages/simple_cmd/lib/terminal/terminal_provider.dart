@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:mime/mime.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:codex_acp/codex_acp.dart';
-import 'package:claude_code_acp/claude_code_acp.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_cmd/terminal/models/session.dart';
 import 'package:simple_cmd/terminal/models/chat_message.dart';
@@ -21,6 +20,10 @@ part 'terminal_provider.g.dart';
 @riverpod
 class Terminal extends _$Terminal {
   final Map<String, AcpAgentClient> _adapters = {};
+  final Map<String, LocalAcpClientHandler> _handlers = {};
+  final Map<String, StreamSubscription<Map<String, dynamic>>> _subscriptions =
+      {};
+  final Map<String, Completer<String?>> _permissionWaiters = {};
   final Map<String, DateTime> _commandStartTimes = {};
   Timer? _saveDebouncer;
 
@@ -35,6 +38,7 @@ class Terminal extends _$Terminal {
     // Auto-connect to local if it's a fresh state
     Future.microtask(() async {
       await _load();
+      if (!ref.mounted) return;
       if (state.sessions.length == 1 &&
           state.sessions.first.id == defaultSessionId) {
         connect('local', sessionId: defaultSessionId);
@@ -57,6 +61,7 @@ class Terminal extends _$Terminal {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted) return;
       final sessionsJson = prefs.getString('sessions_v2');
       final activeId = prefs.getString('active_session_id');
 
@@ -111,10 +116,14 @@ class Terminal extends _$Terminal {
     String name, {
     String? command,
     List<String> args = const [],
-    AgentProtocol protocol = AgentProtocol.mcp,
+    String? workingDirectory,
   }) async {
     final newId = const Uuid().v4();
-    final newSession = Session(id: newId, name: name);
+    final newSession = Session(
+      id: newId,
+      name: name,
+      workingDirectory: workingDirectory ?? activeSession.workingDirectory,
+    );
 
     state = state.copyWith(
       sessions: [...state.sessions, newSession],
@@ -122,7 +131,13 @@ class Terminal extends _$Terminal {
     );
 
     if (command != null) {
-      await connect(command, args: args, sessionId: newId, protocol: protocol);
+      final parts = AgentConfig.splitCommandLine(command);
+      if (parts.isEmpty) return;
+      await connect(
+        parts.first,
+        args: [...parts.skip(1), ...args],
+        sessionId: newId,
+      );
     }
   }
 
@@ -133,202 +148,454 @@ class Terminal extends _$Terminal {
   }
 
   void deleteSession(String sessionId) {
-    // Don't delete if it's the only session or if it's currently active
     if (state.sessions.length <= 1) return;
-    if (sessionId == state.activeSessionId) return;
 
-    // Remove the adapter if it exists
-    _adapters[sessionId]?.close();
-    _adapters.remove(sessionId);
+    _disconnect(sessionId);
 
-    state = state.copyWith(
-      sessions: state.sessions.where((s) => s.id != sessionId).toList(),
+    final remaining = state.sessions.where((s) => s.id != sessionId).toList();
+    var activeId = state.activeSessionId;
+    if (activeId == sessionId) {
+      activeId = (List.of(
+        remaining,
+      )..sort((a, b) => b.lastActive.compareTo(a.lastActive))).first.id;
+    }
+    state = state.copyWith(sessions: remaining, activeSessionId: activeId);
+    _save();
+  }
+
+  void renameSession(String sessionId, String title) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    _applySessionUpdate(sessionId, (s) => s.copyWith(title: trimmed));
+  }
+
+  /// Moves a session to another folder. A connected agent keeps the folder it
+  /// started in, so this reconnects it.
+  Future<void> setWorkingDirectory(String sessionId, String path) async {
+    final session = state.sessions.firstWhere((s) => s.id == sessionId);
+    if (session.workingDirectory == path) return;
+    _applySessionUpdate(sessionId, (s) => s.copyWith(workingDirectory: path));
+    if (session.isConnected) await _disconnect(sessionId);
+    _applySessionUpdate(
+      sessionId,
+      (s) => s.copyWith(connectionState: ConnectionState.disconnected),
     );
   }
 
+  Future<void> _disconnect(String sessionId) async {
+    _subscriptions.remove(sessionId)?.cancel();
+    final adapter = _adapters.remove(sessionId);
+    _handlers.remove(sessionId);
+    await adapter?.close();
+  }
+
+  /// Connects a session to a configured agent.
+  Future<void> connectAgent(AgentConfig agent, {String? sessionId}) => connect(
+    agent.command,
+    args: agent.args,
+    env: agent.env,
+    sessionId: sessionId,
+    displayName: agent.name,
+  );
+
+  /// Starts [command] and speaks ACP to it. `local` and `demo` are built in.
   Future<void> connect(
     String command, {
     List<String> args = const [],
+    Map<String, String> env = const {},
     String? sessionId,
-    AgentProtocol protocol = AgentProtocol.acp,
+    String? displayName,
   }) async {
     final targetId = sessionId ?? state.activeSessionId;
+    final label = displayName ?? command;
+    final session = state.sessions.firstWhere((s) => s.id == targetId);
+    final cwd = session.workingDirectory ?? Directory.current.path;
 
     _applySessionUpdate(
       targetId,
       (s) => s.copyWith(
         connectionState: ConnectionState.connecting,
-        statusMessage: 'Starting $command...',
+        statusMessage: 'Starting $label',
+        modes: const [],
+        configOptions: const [],
+        agentCommands: const [],
       ),
     );
 
+    await _disconnect(targetId);
+
+    final AcpAgentClient adapter;
+    if (command == 'local') {
+      adapter = LocalShellAdapter();
+    } else if (command == 'demo') {
+      adapter = DemoAgentAdapter();
+    } else {
+      final handler = LocalAcpClientHandler(
+        workingDirectory: cwd,
+        onPermission: (params) => _askPermission(targetId, params),
+      );
+      _handlers[targetId] = handler;
+      adapter = AcpConnection(
+        command: command,
+        args: args,
+        env: env,
+        workingDirectory: cwd,
+        handler: handler,
+      );
+    }
+    _adapters[targetId] = adapter;
+    _subscriptions[targetId] = adapter.onUpdate.listen(
+      (message) => _onAgentMessage(targetId, message),
+    );
+
     try {
-      // Select adapter based on command
-      AcpAgentClient adapter;
-
-      if (command == 'claude') {
-        adapter = ClaudeAdapter(command: command, args: args);
-      } else if (command == 'local') {
-        adapter = LocalShellAdapter();
-      } else {
-        adapter = AgentAdapter(
-          agentCommand: command,
-          agentArgs: args,
-          protocol: protocol,
-        );
-      }
-
-      _adapters[targetId] = adapter;
-
-      // Initialize adapter
       final initResult = await adapter.initialize();
-
-      final agentInfo = initResult['agentInfo'];
-      final agentName = agentInfo?['title'] ?? agentInfo?['name'] ?? command;
+      final agentInfo = initResult['agentInfo'] as Map?;
+      final agentName =
+          displayName ?? agentInfo?['title'] ?? agentInfo?['name'] ?? command;
 
       _applySessionUpdate(
         targetId,
-        (s) => s.copyWith(statusMessage: 'Ready: $agentName'),
+        (s) => s.copyWith(statusMessage: 'Opening a session with $agentName'),
       );
 
-      // Create session
-      await adapter.createSession();
-
-      // Listen for notifications from adapter
-      adapter.onUpdate.listen((message) {
-        Duration? thinkingDuration;
-
-        // Check if this is the first response chunk for a pending command
-        if (_commandStartTimes.containsKey(targetId)) {
-          final startTime = _commandStartTimes[targetId]!;
-          // Basic heuristic: if message is 'agent_message_chunk', calculate duration
-          // We only want to do this ONCE per turn.
-          final params = message['params'] as Map<String, dynamic>?;
-          final update = params?['update'] as Map<String, dynamic>?;
-          final updateType = update?['sessionUpdate'];
-
-          if (updateType == 'agent_message_chunk') {
-            final content = update?['content'] as Map<String, dynamic>?;
-            final text = content?['text'] as String?;
-            if (text != null && text.isNotEmpty) {
-              ref.read(usageProvider.notifier).trackAgentMessage(text);
-            }
-
-            thinkingDuration = DateTime.now().difference(startTime);
-            _commandStartTimes.remove(
-              targetId,
-            ); // Clear so subsequent chunks don't overwrite
-          }
-        }
-
-        _applySessionUpdate(
-          targetId,
-          (s) => AgentMessageParser.process(
-            s,
-            message,
-            thinkingDuration: thinkingDuration,
-          ),
-        );
-
-        // Check for tool calls to execute
-        final params = message['params'] as Map<String, dynamic>?;
-        final update = params?['update'] as Map<String, dynamic>?;
-        if (update?['sessionUpdate'] == 'tool_call') {
-          final toolName =
-              update?['title'] ??
-              'unknown'; // Using title as name for simplicity or need better parsing
-          final callId = update?['toolCallId']?.toString();
-          final args =
-              update?['arguments'] as Map<String, dynamic>? ??
-              {}; // Assuming arguments come in update, verify protocol
-
-          // ACP Tool Call Spec: usually arguments are in 'input' or 'arguments'
-          // Let's assume 'arguments' based on standard practice.
-          // If missing, we might need to parse 'content' if it's there.
-
-          if (callId != null) {
-            Future(() async {
-              final session = state.sessions
-                  .where((s) => s.id == targetId)
-                  .firstOrNull;
-              if (session == null) return;
-              final result = await ToolExecutor.execute(
-                toolName,
-                args,
-                workingDirectory:
-                    session.workingDirectory ?? Directory.current.path,
-              );
-
-              // Send result back
-              // Protocol: session/update with tool_call_update? Or prompt?
-              // Usually for ACP/MCP, we send a notification tool_result?
-              // Let's try sending a session/update with tool_call_update to 'complete' it in UI
-              // AND send actual result to Agent.
-              // NOTE: AgentAdapter likely needs to forward this to the actual CLI process.
-
-              // 1. Update UI
-              _applySessionUpdate(
-                targetId,
-                (s) => AgentMessageParser.process(s, {
-                  'method': 'session/update',
-                  'params': {
-                    'update': {
-                      'sessionUpdate': 'tool_call_update',
-                      'toolCallId': callId,
-                      'status': 'completed',
-                      'output': result,
-                    },
-                  },
-                }),
-              );
-
-              // 2. Send to Agent
-              // For now, assume we send it via 'tool_result' notification
-              await adapter.sendNotification('tool_result', {
-                'toolCallId': callId,
-                'result': result,
-              });
-
-              // 3. Trigger next turn?
-              // Often necessary to tell agent "Here is result, continue".
-              // Some agents wait, some need a kick.
-              // try prompt('')?
-              // await adapter.prompt('');
-            });
-          }
-        }
-      });
+      await adapter.createSession(cwd: cwd);
 
       _applySessionUpdate(
         targetId,
         (s) => s.copyWith(
           connectionState: ConnectionState.connected,
-          name: agentName, // Update session name to the agent name
+          name: agentName,
           activeAgentName: agentName,
-          clearStatus: true, // Clear status on connect
+          modes: adapter is AcpConnection ? adapter.modes : const [],
+          currentModeId: adapter is AcpConnection
+              ? adapter.currentModeId
+              : null,
+          configOptions: switch (adapter) {
+            AcpConfigurable c => c.configOptions,
+            _ => const [],
+          },
+          clearStatus: true,
         ),
       );
+
+      if (adapter case final AcpConnection connection) {
+        connection.exitCode?.then((code) {
+          if (_adapters[targetId] != connection) return;
+          _adapters.remove(targetId);
+          _handlers.remove(targetId);
+          _subscriptions.remove(targetId)?.cancel();
+          final why = _lastMeaningfulLine(connection.recentStderr) ?? '';
+          _applySessionUpdate(
+            targetId,
+            (s) => s.copyWith(
+              connectionState: ConnectionState.error,
+              clearStatus: true,
+              history: [
+                ...s.history,
+                _system(
+                  '$agentName stopped (exit $code)${why.isEmpty ? '' : ': $why'}',
+                  StatusType.error,
+                ),
+              ],
+            ),
+          );
+        });
+      }
+    } on AcpAuthRequired catch (e) {
+      await _disconnect(targetId);
+      _reportSignIn(targetId, label, command, args, env, cwd, e);
     } catch (e) {
+      final stderr = adapter is AcpConnection ? adapter.recentStderr : '';
+      await _disconnect(targetId);
+      final detail = _lastMeaningfulLine(stderr);
       _applySessionUpdate(
         targetId,
         (s) => s.copyWith(
           connectionState: ConnectionState.error,
-          statusMessage: 'Failed to connect: $e',
+          clearStatus: true,
+          history: [
+            ...s.history,
+            _system(
+              'Could not start $label: $e${detail == null ? '' : '\n$detail'}',
+              StatusType.error,
+            ),
+          ],
         ),
       );
     }
   }
 
-  Future<void> submitCommand(
+  void _onAgentMessage(String targetId, Map<String, dynamic> message) {
+    Duration? thinkingDuration;
+    final params = message['params'] as Map<String, dynamic>?;
+    final update = params?['update'] as Map<String, dynamic>?;
+
+    if (update?['sessionUpdate'] == 'agent_message_chunk') {
+      final text = (update?['content'] as Map?)?['text'] as String?;
+      if (text != null && text.isNotEmpty) {
+        ref.read(usageProvider.notifier).trackAgentMessage(text);
+      }
+      final startTime = _commandStartTimes.remove(targetId);
+      if (startTime != null) {
+        thinkingDuration = DateTime.now().difference(startTime);
+      }
+    }
+
+    final handler = _handlers[targetId];
+    _applySessionUpdate(
+      targetId,
+      (s) => AgentMessageParser.process(
+        s,
+        message,
+        thinkingDuration: thinkingDuration,
+        resolveTerminal: handler?.terminalText,
+      ),
+    );
+  }
+
+  /// Shows a permission slip in the feed and waits for the user's choice.
+  Future<String?> _askPermission(String targetId, Map<String, dynamic> params) {
+    final toolCall = (params['toolCall'] as Map?)?.cast<String, dynamic>();
+    final options = [
+      for (final o in (params['options'] as List?) ?? const [])
+        if (o is Map && o['optionId'] != null)
+          PermissionOption(
+            id: '${o['optionId']}',
+            name: '${o['name'] ?? o['optionId']}',
+            kind: '${o['kind'] ?? ''}',
+          ),
+    ];
+    final callId = toolCall?['toolCallId']?.toString();
+    String? title = toolCall?['title']?.toString();
+    if (title == null && callId != null) {
+      title = state.sessions
+          .firstWhere((s) => s.id == targetId)
+          .history
+          .whereType<ToolCallMessage>()
+          .where((m) => m.callId == callId)
+          .firstOrNull
+          ?.toolName;
+    }
+
+    final message = PermissionMessage(
+      id: const Uuid().v4(),
+      timestamp: DateTime.now(),
+      title: title ?? 'Run a tool',
+      detail: AgentMessageParser.toolOutput(toolCall),
+      options: options,
+    );
+    final completer = Completer<String?>();
+    _permissionWaiters[message.id] = completer;
+    _applySessionUpdate(
+      targetId,
+      (s) => s.copyWith(history: [...s.history, message]),
+    );
+    return completer.future;
+  }
+
+  /// Answers a permission slip. A `null` [optionId] dismisses it.
+  void resolvePermission(String messageId, String? optionId) {
+    final completer = _permissionWaiters.remove(messageId);
+    for (final s in state.sessions) {
+      final index = s.history.indexWhere((m) => m.id == messageId);
+      if (index == -1) continue;
+      final message = s.history[index];
+      if (message is! PermissionMessage || message.isResolved) break;
+      _applySessionUpdate(s.id, (session) {
+        final history = [...session.history];
+        history[index] = message.resolve(optionId);
+        return session.copyWith(history: history);
+      });
+      break;
+    }
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(optionId);
+    }
+  }
+
+  /// Answers the active session's pending slip with the first option of
+  /// [kind] (`allow_once`, `allow_always`, `reject_once`).
+  bool answerPendingPermission(String kind) {
+    final pending = activeSession.pendingPermission;
+    if (pending == null) return false;
+    final option = pending.options.where((o) => o.kind == kind).firstOrNull;
+    if (option == null) return false;
+    resolvePermission(pending.id, option.id);
+    return true;
+  }
+
+  Future<void> setConfigOption(String optionId, String value) async {
+    final id = state.activeSessionId;
+    if (_adapters[id] case final AcpConfigurable adapter) {
+      await _setConfigOption(id, adapter, optionId, value);
+    }
+  }
+
+  Future<void> _setConfigOption(
+    String id,
+    AcpConfigurable adapter,
+    String optionId,
+    String value,
+  ) async {
+    final previous = activeSession.configOptions;
+    _applySessionUpdate(
+      id,
+      (s) => s.copyWith(
+        configOptions: [
+          for (final o in s.configOptions)
+            o.id == optionId ? o.withValue(value) : o,
+        ],
+      ),
+    );
+    try {
+      await adapter.setConfigOption(optionId, value);
+      if (!ref.mounted) return;
+      _applySessionUpdate(
+        id,
+        (s) => s.copyWith(configOptions: adapter.configOptions),
+      );
+    } catch (e) {
+      if (!ref.mounted) return;
+      _applySessionUpdate(
+        id,
+        (s) => s.copyWith(
+          configOptions: previous,
+          history: [
+            ...s.history,
+            _system('Could not change that setting: $e', StatusType.error),
+          ],
+        ),
+      );
+    }
+  }
+
+  Future<void> setMode(String modeId) async {
+    final id = state.activeSessionId;
+    final adapter = _adapters[id];
+    if (adapter is! AcpConnection) return;
+    final previous = activeSession.currentModeId;
+    _applySessionUpdate(id, (s) => s.copyWith(currentModeId: modeId));
+    try {
+      await adapter.setMode(modeId);
+    } catch (e) {
+      _applySessionUpdate(
+        id,
+        (s) => s.copyWith(
+          currentModeId: previous,
+          history: [
+            ...s.history,
+            _system('Could not switch mode: $e', StatusType.error),
+          ],
+        ),
+      );
+    }
+  }
+
+  void _reportSignIn(
+    String targetId,
+    String label,
+    String command,
+    List<String> args,
+    Map<String, String> env,
+    String cwd,
+    AcpAuthRequired error,
+  ) {
+    final terminal = error.methods
+        .where((m) => m.type == 'terminal')
+        .firstOrNull;
+    String text;
+    if (terminal != null && Platform.isMacOS) {
+      // Keep the launcher (e.g. `npx -y <package>`) and swap in the login args.
+      final launcher = command == 'npx' && args.length >= 2
+          ? args.take(2).toList()
+          : <String>[];
+      final line = [
+        'cd ${_shellQuote(cwd)} &&',
+        for (final e in {...env, ...terminal.env}.entries)
+          '${e.key}=${_shellQuote(e.value)}',
+        _shellQuote(command),
+        ...[...launcher, ...terminal.args].map(_shellQuote),
+      ].join(' ');
+      final script = line.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+      Process.run('osascript', [
+        '-e',
+        'tell application "Terminal" to do script "$script"',
+        '-e',
+        'tell application "Terminal" to activate',
+      ]);
+      text =
+          '$label needs you to sign in. Finish in the Terminal window that '
+          'just opened, then play again.';
+    } else {
+      final ways = error.methods
+          .map(
+            (m) =>
+                m.description == null ? m.name : '${m.name}: ${m.description}',
+          )
+          .join('\n');
+      text =
+          '$label needs you to sign in before it can work.'
+          '${ways.isEmpty ? '' : '\n$ways'}';
+    }
+    _applySessionUpdate(
+      targetId,
+      (s) => s.copyWith(
+        connectionState: ConnectionState.error,
+        clearStatus: true,
+        history: [...s.history, _system(text, StatusType.warning)],
+      ),
+    );
+  }
+
+  static String _shellQuote(String s) => RegExp(r'^[\w@%+=:,./-]+$').hasMatch(s)
+      ? s
+      : "'${s.replaceAll("'", r"'\''")}'";
+
+  static String? _lastMeaningfulLine(String text) {
+    final lines = text
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    return lines.isEmpty ? null : lines.last;
+  }
+
+  SystemMessage _system(String text, StatusType type) => SystemMessage(
+    id: const Uuid().v4(),
+    timestamp: DateTime.now(),
+    text: text,
+    type: type,
+  );
+
+  Future<void> cancelActive() async {
+    final currentId = state.activeSessionId;
+    for (final m in activeSession.history.whereType<PermissionMessage>()) {
+      if (m.isPending) resolvePermission(m.id, null);
+    }
+    await _adapters[currentId]?.cancel();
+    _applySessionUpdate(currentId, (s) => s.copyWith(clearStatus: true));
+  }
+
+  /// Returns `false` when the turn could not run or ended in an error.
+  Future<bool> submitCommand(
     String input, {
     List<String> imagePaths = const [],
+    String? displayText,
   }) async {
     final currentId = state.activeSessionId;
     final adapter = _adapters[currentId];
     var promptText = input;
 
-    // Slash commands
-    if (input.startsWith('/')) {
+    // Slash commands the agent advertises go straight to the agent.
+    final agentCommand = input.startsWith('/')
+        ? input.substring(1).split(' ').first
+        : null;
+    final isAgentCommand =
+        agentCommand != null &&
+        activeSession.agentCommands.contains(agentCommand);
+
+    if (input.startsWith('/') && !isAgentCommand) {
       final parts = input.split(' ');
       final cmd = parts.first.toLowerCase();
       final argsStr = parts.length > 1
@@ -338,12 +605,12 @@ class Terminal extends _$Terminal {
       switch (cmd) {
         case '/connect':
           await createSession('Remote ($argsStr)', command: argsStr);
-          return;
+          return true;
 
         case '/new':
           // Start a new chat
           await createSession('New Session');
-          return;
+          return true;
 
         case '/init':
           // Create AGENTS.md
@@ -375,7 +642,7 @@ class Terminal extends _$Terminal {
               ],
             ),
           );
-          return;
+          return true;
 
         case '/review':
           // Review changes - set the prompt and fall through to normal execution
@@ -408,7 +675,7 @@ class Terminal extends _$Terminal {
               ],
             ),
           );
-          return;
+          return true;
 
         case '/mcp':
           // List MCP tools
@@ -433,7 +700,7 @@ class Terminal extends _$Terminal {
               ],
             ),
           );
-          return;
+          return true;
 
         case '/help':
           final helpText =
@@ -472,7 +739,7 @@ class Terminal extends _$Terminal {
               ],
             ),
           );
-          return;
+          return true;
       }
     }
 
@@ -551,7 +818,7 @@ class Terminal extends _$Terminal {
           ),
         );
       }
-      return;
+      return true;
     }
 
     // Context Injection for @file mentions
@@ -716,12 +983,13 @@ class Terminal extends _$Terminal {
     _applySessionUpdate(
       currentId,
       (s) => s.copyWith(
+        title: s.title ?? _titleFrom(displayText ?? input),
         history: [
           ...s.history,
           UserMessage(
             id: const Uuid().v4(),
             timestamp: DateTime.now(),
-            text: input,
+            text: displayText ?? input,
             imagePaths: imagePaths,
           ),
         ],
@@ -734,6 +1002,7 @@ class Terminal extends _$Terminal {
     _commandStartTimes[currentId] = DateTime.now();
 
     if (adapter != null && activeSession.isConnected) {
+      var ok = true;
       try {
         // Show processing indicator via statusMessage, NOT history
         _applySessionUpdate(
@@ -753,7 +1022,7 @@ class Terminal extends _$Terminal {
               final mimeType = lookupMimeType(path) ?? 'image/png';
               images.add({
                 'type': 'image',
-                'image': base64Image,
+                'data': base64Image,
                 'mimeType': mimeType,
               });
             }
@@ -792,6 +1061,7 @@ class Terminal extends _$Terminal {
           }
         }
 
+        if (stopReason == 'error') ok = false;
         if (stopReason == 'error') {
           _applySessionUpdate(
             currentId,
@@ -808,25 +1078,48 @@ class Terminal extends _$Terminal {
             ),
           );
         } else if (stopReason != 'end_turn') {
+          final reason = switch (stopReason) {
+            'cancelled' => 'Stopped.',
+            'max_tokens' => 'The agent ran out of tokens for this turn.',
+            'max_turn_requests' =>
+              'The agent hit its step limit for this turn.',
+            'refusal' => 'The agent declined this request.',
+            _ => 'Turn ended: $stopReason',
+          };
           _applySessionUpdate(
             currentId,
             (s) => s.copyWith(
-              history: [
-                ...s.history,
-                SystemMessage(
-                  id: const Uuid().v4(),
-                  timestamp: DateTime.now(),
-                  text: 'Turn ended: $stopReason',
-                  type: StatusType.warning,
-                ),
-              ],
+              history: [...s.history, _system(reason, StatusType.warning)],
             ),
           );
         }
+      } on AcpError catch (e) {
+        ok = false;
+        final name = activeSession.activeAgentName ?? 'The agent';
+        final text = e.code == AcpError.authRequired
+            ? '$name needs you to sign in. Run its login command in the '
+                  'terminal (press `), then play again.'
+            : '$name: ${e.message}';
+        _applySessionUpdate(
+          currentId,
+          (s) => s.copyWith(
+            history: [...s.history, _system(text, StatusType.error)],
+          ),
+        );
+      } catch (e) {
+        ok = false;
+        _applySessionUpdate(
+          currentId,
+          (s) => s.copyWith(
+            history: [...s.history, _system('$e', StatusType.error)],
+          ),
+        );
       } finally {
+        _commandStartTimes.remove(currentId);
         // Clear processing indicator
         _applySessionUpdate(currentId, (s) => s.copyWith(clearStatus: true));
       }
+      return ok;
     } else {
       _applySessionUpdate(
         currentId,
@@ -844,6 +1137,13 @@ class Terminal extends _$Terminal {
         ),
       );
     }
+    return false;
+  }
+
+  static String? _titleFrom(String input) {
+    final line = input.trim().split('\n').first.trim();
+    if (line.isEmpty) return null;
+    return line.length <= 48 ? line : '${line.substring(0, 47).trimRight()}…';
   }
 
   void _applySessionUpdate(String id, Session Function(Session) update) {

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- The table: felt under one overhead lamp, with a faint nap. -->
+  <defs>
+    <radialGradient id="lamp" cx=".5" cy=".36" r=".78"><stop offset="0" stop-color="#2B5C46"/><stop offset=".55" stop-color="#1B4232"/><stop offset="1" stop-color="#102A1F"/></radialGradient>
+    <filter id="nap" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0"/></filter>
+  </defs>
+  <rect width="108" height="108" fill="url(#lamp)"/>
+  <rect width="108" height="108" filter="url(#nap)"/>
+</svg>

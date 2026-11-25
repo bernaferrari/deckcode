@@ -10,11 +10,11 @@ part of 'settings_provider.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(Settings)
-const settingsProvider = SettingsProvider._();
+final settingsProvider = SettingsProvider._();
 
 final class SettingsProvider
     extends $NotifierProvider<Settings, SettingsState> {
-  const SettingsProvider._()
+  SettingsProvider._()
     : super(
         from: null,
         argument: null,
@@ -41,14 +41,13 @@ final class SettingsProvider
   }
 }
 
-String _$settingsHash() => r'65a3a656a099051d7dbe39558977a7c72dcdb5f8';
+String _$settingsHash() => r'04e66bcb3dbeb51f5d94c10e752b934b5a4477a7';
 
 abstract class _$Settings extends $Notifier<SettingsState> {
   SettingsState build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<SettingsState, SettingsState>;
     final element =
         ref.element
@@ -58,6 +57,6 @@ abstract class _$Settings extends $Notifier<SettingsState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

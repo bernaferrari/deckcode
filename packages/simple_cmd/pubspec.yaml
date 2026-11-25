@@ -12,15 +12,12 @@ environment:
 dependencies:
   codex_acp:
     path: ../codex_acp
-  claude_code_acp:
-    path: ../claude_code_acp
   flutter:
     sdk: flutter
   code_text_field: ^1.1.0
   equatable: ^2.0.7
   file_selector: ^1.1.0
   flex_color_scheme: ^8.4.0
-  google_fonts: ^6.3.3
   json_annotation: ^4.9.0
   path_provider: ^2.1.5
   phosphor_flutter: ^2.1.0
@@ -47,3 +44,29 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Caslon
+      fonts:
+        - asset: assets/fonts/LibreCaslonText-VF.ttf
+        - asset: assets/fonts/LibreCaslonText-Italic-VF.ttf
+          style: italic
+    - family: PlexSans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+        - asset: assets/fonts/IBMPlexSans-Italic.ttf
+          style: italic
+        - asset: assets/fonts/IBMPlexSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSans-Bold.ttf
+          weight: 700
+    - family: PlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexMono-Bold.ttf
+          weight: 700

@@ -9,9 +9,11 @@ import 'package:simple_cmd/terminal/widgets/status_message.dart';
 import 'package:simple_cmd/terminal/widgets/tool_call_widget.dart'
     hide ThinkingIndicator;
 import 'package:simple_cmd/terminal/widgets/plan_widget.dart';
+import 'package:simple_cmd/terminal/widgets/thought_block.dart';
 import 'package:simple_cmd/terminal/widgets/welcome_screen.dart';
 import 'package:simple_cmd/card_mode/card_mode_provider.dart';
 import 'package:simple_cmd/card_mode/card_mode_screen.dart';
+import 'package:simple_cmd/card_mode/permission_slip.dart';
 import 'package:simple_cmd/card_mode/suggestion_provider.dart';
 import 'package:simple_cmd/card_mode/suggestion_tray.dart';
 import 'package:simple_cmd/card_mode/queue_builder.dart';
@@ -74,7 +76,8 @@ class _OutputRendererState extends ConsumerState<OutputRenderer> {
     });
 
     // Determine if we need to show a status row at the end
-    final showStatus = statusMessage != null;
+    final isWorking = statusMessage != null;
+    final showStatus = isWorking && history.lastOrNull is! ThoughtMessage;
     final suggestionState = ref.watch(cardSuggestionsProvider);
     final showSuggestions =
         suggestionState.suggestions.isNotEmpty && !showStatus;
@@ -111,6 +114,7 @@ class _OutputRendererState extends ConsumerState<OutputRenderer> {
                   ref,
                   history.length,
                   workingDirectory,
+                  isWorking: isWorking,
                 );
               },
             ),
@@ -184,8 +188,9 @@ class _OutputRendererState extends ConsumerState<OutputRenderer> {
     int index,
     WidgetRef ref,
     int totalLength,
-    String? workingDirectory,
-  ) {
+    String? workingDirectory, {
+    required bool isWorking,
+  }) {
     if (item is UserMessage) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -201,7 +206,7 @@ class _OutputRendererState extends ConsumerState<OutputRenderer> {
                 runSpacing: 8,
                 children: item.imagePaths.map((path) {
                   return ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(6),
                     child: Image.file(
                       File(path),
                       width: 120,
@@ -240,6 +245,24 @@ class _OutputRendererState extends ConsumerState<OutputRenderer> {
 
     if (item is PlanMessage) {
       return PlanWidget(items: item.items);
+    }
+
+    if (item is ThoughtMessage) {
+      return ThoughtBlock(
+        key: ValueKey(item.id),
+        thought: item,
+        live: isWorking && index == totalLength - 1,
+      );
+    }
+
+    if (item is PermissionMessage) {
+      return PermissionSlip(
+        key: ValueKey(item.id),
+        message: item,
+        onAnswer: (optionId) => ref
+            .read(terminalProvider.notifier)
+            .resolvePermission(item.id, optionId),
+      );
     }
 
     if (item is SystemMessage) {

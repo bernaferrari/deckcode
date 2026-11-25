@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Data class for slash commands
 class SlashCommand {
@@ -142,7 +141,7 @@ class _SlashCommandPopupState extends State<SlashCommandPopup> {
       onKeyEvent: _handleKeyEvent,
       child: Material(
         elevation: 8,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         color: colorScheme.surfaceContainer,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 300, maxWidth: 400),
@@ -180,7 +179,8 @@ class _SlashCommandPopupState extends State<SlashCommandPopup> {
                           children: [
                             Text(
                               cmd.command,
-                              style: GoogleFonts.firaCode(
+                              style: TextStyle(
+                                fontFamily: 'PlexMono',
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: colorScheme.onSurface,
@@ -189,7 +189,8 @@ class _SlashCommandPopupState extends State<SlashCommandPopup> {
                             const SizedBox(height: 2),
                             Text(
                               cmd.description,
-                              style: GoogleFonts.inter(
+                              style: TextStyle(
+                                fontFamily: 'PlexSans',
                                 fontSize: 12,
                                 color: colorScheme.onSurfaceVariant,
                               ),

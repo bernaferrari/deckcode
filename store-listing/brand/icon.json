@@ -1,0 +1,30 @@
+{
+  "icons": [
+    {
+      "layers": ".",
+      "monochrome": false,
+      "files": [
+        {"path": "store-listing/brand/icon.svg", "shape": "square"},
+        {"path": "store-listing/brand/icon.png", "size": 1024, "shape": "square"},
+        {"path": "store-listing/brand/icon-rounded.png", "size": 512, "shape": "rounded"}
+      ]
+    },
+    {
+      "layers": "macos",
+      "monochrome": false,
+      "files": [
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_16@1x.png", "size": 16, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_16@2x.png", "size": 32, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_32@1x.png", "size": 32, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_32@2x.png", "size": 64, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_128@1x.png", "size": 128, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_128@2x.png", "size": 256, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_256@1x.png", "size": 256, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_256@2x.png", "size": 512, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_512@1x.png", "size": 512, "shape": "square", "scale": 0.805},
+        {"path": "packages/simple_cmd/macos/Runner/Assets.xcassets/AppIcon.appiconset/icon_512@2x.png", "size": 1024, "shape": "square", "scale": 0.805},
+        {"path": "store-listing/brand/icon-macos.png", "size": 1024, "shape": "square", "scale": 0.805}
+      ]
+    }
+  ]
+}

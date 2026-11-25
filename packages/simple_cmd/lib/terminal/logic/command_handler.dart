@@ -25,19 +25,15 @@ class CommandHandler {
         return CommandResult.createSession('New Session', null);
 
       case '/init':
-        final result = await ToolExecutor.execute(
-          'write_file',
-          {
-            'path': 'AGENTS.md',
-            'content':
-                '# Agent Instructions\n\n'
-                'This file contains instructions for AI agents working in this codebase.\n'
-                '1. Always run tests after changes.\n'
-                '2. Follow the existing project structure.\n'
-                '3. Use descriptive commit messages.\n',
-          },
-          workingDirectory: session.workingDirectory ?? Directory.current.path,
-        );
+        final result = await ToolExecutor.execute('write_file', {
+          'path': 'AGENTS.md',
+          'content':
+              '# Agent Instructions\n\n'
+              'This file contains instructions for AI agents working in this codebase.\n'
+              '1. Always run tests after changes.\n'
+              '2. Follow the existing project structure.\n'
+              '3. Use descriptive commit messages.\n',
+        }, workingDirectory: session.workingDirectory ?? Directory.current.path);
         return CommandResult.message(
           SystemMessage(
             id: const Uuid().v4(),

@@ -10,10 +10,10 @@ part of 'card_mode_provider.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(CardMode)
-const cardModeProvider = CardModeProvider._();
+final cardModeProvider = CardModeProvider._();
 
 final class CardModeProvider extends $NotifierProvider<CardMode, bool> {
-  const CardModeProvider._()
+  CardModeProvider._()
     : super(
         from: null,
         argument: null,
@@ -40,14 +40,13 @@ final class CardModeProvider extends $NotifierProvider<CardMode, bool> {
   }
 }
 
-String _$cardModeHash() => r'1483095f8d26fd51f6fc3bfa4d4679d8a492602b';
+String _$cardModeHash() => r'd65b2b78179e5fd4baf575ed09fa0ff99648a955';
 
 abstract class _$CardMode extends $Notifier<bool> {
   bool build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
     final element =
         ref.element
@@ -57,6 +56,6 @@ abstract class _$CardMode extends $Notifier<bool> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

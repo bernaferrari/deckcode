@@ -248,6 +248,171 @@ void main() {
       });
     });
 
+    group('ACP payloads', () {
+      Map<String, dynamic> wrap(Map<String, dynamic> update) => {
+        'method': 'session/update',
+        'params': {'sessionId': 's', 'update': update},
+      };
+
+      test('maps pending and in_progress to running', () {
+        final result = AgentMessageParser.process(
+          baseSession,
+          wrap({
+            'sessionUpdate': 'tool_call',
+            'toolCallId': 't',
+            'title': 'Read lib/main.dart',
+            'status': 'pending',
+          }),
+        );
+        final tool = result.history.single as ToolCallMessage;
+        expect(tool.status, ToolCallStatus.running);
+      });
+
+      test('renders diff content and updates the title', () {
+        final started = AgentMessageParser.process(
+          baseSession,
+          wrap({
+            'sessionUpdate': 'tool_call',
+            'toolCallId': 't',
+            'title': 'Edit',
+          }),
+        );
+        final result = AgentMessageParser.process(
+          started,
+          wrap({
+            'sessionUpdate': 'tool_call_update',
+            'toolCallId': 't',
+            'title': 'Edit a.txt',
+            'status': 'completed',
+            'content': [
+              {
+                'type': 'diff',
+                'path': 'a.txt',
+                'oldText': 'one\ntwo\nthree',
+                'newText': 'one\n2\nthree',
+              },
+            ],
+          }),
+        );
+        final tool = result.history.single as ToolCallMessage;
+        expect(tool.toolName, 'Edit a.txt');
+        expect(tool.status, ToolCallStatus.completed);
+        expect(tool.output, contains('--- a.txt'));
+        expect(tool.output, contains('- two'));
+        expect(tool.output, contains('+ 2'));
+      });
+
+      test('reads text and terminal content', () {
+        final result = AgentMessageParser.process(
+          baseSession,
+          wrap({
+            'sessionUpdate': 'tool_call',
+            'toolCallId': 't',
+            'title': 'Run tests',
+            'content': [
+              {
+                'type': 'content',
+                'content': {'type': 'text', 'text': 'summary'},
+              },
+              {'type': 'terminal', 'terminalId': 'term_0'},
+            ],
+          }),
+          resolveTerminal: (id) => id == 'term_0' ? 'All tests passed' : null,
+        );
+        final tool = result.history.single as ToolCallMessage;
+        expect(tool.output, 'summary\n\nAll tests passed');
+      });
+
+      test('replaces the plan within a turn', () {
+        var s = AgentMessageParser.process(
+          baseSession,
+          wrap({
+            'sessionUpdate': 'plan',
+            'entries': [
+              {'content': 'A', 'status': 'in_progress'},
+              {'content': 'B', 'status': 'pending'},
+            ],
+          }),
+        );
+        s = AgentMessageParser.process(
+          s,
+          wrap({
+            'sessionUpdate': 'plan',
+            'entries': [
+              {'content': 'A', 'status': 'completed'},
+              {'content': 'B', 'status': 'in_progress'},
+            ],
+          }),
+        );
+        final plans = s.history.whereType<PlanMessage>().toList();
+        expect(plans, hasLength(1));
+        expect(plans.single.items, ['[x] A', '[>] B']);
+      });
+
+      test('streams thoughts into one thought message', () {
+        var s = AgentMessageParser.process(
+          baseSession,
+          wrap({
+            'sessionUpdate': 'agent_thought_chunk',
+            'content': {'type': 'text', 'text': 'Looking at '},
+          }),
+        );
+        s = AgentMessageParser.process(
+          s,
+          wrap({
+            'sessionUpdate': 'agent_thought_chunk',
+            'content': {'type': 'text', 'text': 'the router'},
+          }),
+        );
+        expect(s.statusMessage, 'Thinking');
+        final thought = s.history.single as ThoughtMessage;
+        expect(thought.text, 'Looking at the router');
+      });
+
+      test('tracks modes and agent commands', () {
+        var s = AgentMessageParser.process(
+          baseSession,
+          wrap({
+            'sessionUpdate': 'current_mode_update',
+            'currentModeId': 'code',
+          }),
+        );
+        s = AgentMessageParser.process(
+          s,
+          wrap({
+            'sessionUpdate': 'available_commands_update',
+            'availableCommands': [
+              {'name': 'review', 'description': 'Review'},
+            ],
+          }),
+        );
+        expect(s.currentModeId, 'code');
+        expect(s.agentCommands, ['review']);
+      });
+    });
+
+    group('PermissionMessage', () {
+      test('pending slips are dismissed when a session is restored', () {
+        final session = baseSession.copyWith(
+          history: [
+            PermissionMessage(
+              id: 'p',
+              timestamp: DateTime(2026),
+              title: 'Edit',
+              options: const [
+                PermissionOption(id: 'y', name: 'Allow', kind: 'allow_once'),
+              ],
+            ),
+          ],
+        );
+        final restored = Session.fromJson(session.toJson());
+        final slip = restored.history.single as PermissionMessage;
+        expect(slip.isResolved, isTrue);
+        expect(slip.selectedOptionId, isNull);
+        expect(restored.pendingPermission, isNull);
+      });
+    });
+
     group('unknown methods', () {
       test('ignores unknown session update types', () {
         final message = {

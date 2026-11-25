@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:simple_cmd/profiles/profile_model.dart';
 import 'package:simple_cmd/profiles/profile_provider.dart';
 
@@ -42,7 +41,8 @@ class ProfileSelector extends ConsumerWidget {
               const SizedBox(width: 12),
               Text(
                 'No Profile',
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'PlexSans',
                   fontSize: 14,
                   color: colorScheme.onSurface,
                 ),
@@ -71,7 +71,8 @@ class ProfileSelector extends ConsumerWidget {
                     children: [
                       Text(
                         profile.name,
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
+                          fontFamily: 'PlexSans',
                           fontSize: 14,
                           fontWeight: profile.id == profileState.activeProfileId
                               ? FontWeight.w600
@@ -83,7 +84,8 @@ class ProfileSelector extends ConsumerWidget {
                         profile.systemPrompt.length > 50
                             ? '${profile.systemPrompt.substring(0, 50)}...'
                             : profile.systemPrompt,
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
+                          fontFamily: 'PlexSans',
                           fontSize: 11,
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -122,7 +124,8 @@ class ProfileSelector extends ConsumerWidget {
             const SizedBox(width: 8),
             Text(
               profileState.activeProfile?.name ?? 'No Profile',
-              style: GoogleFonts.inter(
+              style: TextStyle(
+                fontFamily: 'PlexSans',
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: colorScheme.onSurface,

@@ -1,13 +1,25 @@
+import 'dart:math' as math;
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:simple_cmd/app/settings_provider.dart';
-import 'package:simple_cmd/terminal/terminal_provider.dart';
-import 'package:simple_cmd/terminal/widgets/animations.dart';
-import 'package:simple_cmd/terminal/widgets/smart_command_input.dart';
+import 'package:simple_cmd/card_mode/card_deck.dart';
 import 'package:simple_cmd/card_mode/card_mode_provider.dart';
+import 'package:simple_cmd/card_mode/card_visuals.dart';
+import 'package:simple_cmd/projects/projects_provider.dart';
+import 'package:simple_cmd/terminal/terminal_provider.dart';
+import 'package:simple_cmd/terminal/widgets/smart_command_input.dart';
+import 'package:simple_cmd/theme/app_type.dart';
 
-/// Welcome screen shown when no conversation has started
+String greetingFor(DateTime now) => switch (now.hour) {
+  < 5 => 'Burning the midnight oil',
+  < 12 => 'Good morning',
+  < 18 => 'Good afternoon',
+  _ => 'Good evening',
+};
+
+/// Shown when the session has no messages yet.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -19,6 +31,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   final _controller = CommandTextEditingController();
   final _focusNode = FocusNode();
   String? _selectedAgent;
+
+  static const _starters = [
+    (CardSuit.clubs, 'Explain this code'),
+    (CardSuit.spades, 'Fix this bug'),
+    (CardSuit.diamonds, 'Write tests for'),
+    (CardSuit.spades, 'Refactor this'),
+    (CardSuit.diamonds, '/review changes'),
+  ];
 
   @override
   void initState() {
@@ -33,211 +53,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final settings = ref.watch(settingsProvider);
-    final enabledAgents = settings.agents.where((a) => a.isEnabled).toList();
-
-    // Auto-select Gemini or first agent if none selected
-    if (_selectedAgent == null && enabledAgents.isNotEmpty) {
-      // Try to find Gemini first, otherwise use the first one
-      final gemini = enabledAgents.firstWhere(
-        (a) => a.name.toLowerCase().contains('gemini'),
-        orElse: () => enabledAgents.first,
-      );
-      _selectedAgent = gemini.name;
-    }
-
-    return Stack(
-      children: [
-        // Gradient Mesh Background
-        Positioned.fill(
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(-0.5, -0.5),
-                radius: 1.5,
-                colors: [
-                  colorScheme.primary.withValues(alpha: 0.05),
-                  colorScheme.surface,
-                ],
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.8, 0.8),
-                radius: 1.2,
-                colors: [
-                  colorScheme.secondary.withValues(alpha: 0.05),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        SafeArea(
-          child: Column(
-            children: [
-              const Spacer(flex: 2),
-
-              // Logo/Title
-              _buildHeader(colorScheme),
-
-              const SizedBox(height: 48),
-
-              // Agent selector
-              _buildAgentSelector(enabledAgents, colorScheme),
-
-              const SizedBox(height: 24),
-
-              // Main input
-              _buildMainInput(colorScheme),
-
-              const SizedBox(height: 24),
-
-              // Suggestion chips
-              _buildSuggestions(colorScheme),
-
-              const SizedBox(height: 24),
-
-              // Card Mode toggle
-              _buildCardModeButton(colorScheme),
-
-              const Spacer(flex: 3),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHeader(ColorScheme colorScheme) {
-    return Column(
-      children: [
-        // App icon/logo
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            Icons.auto_awesome_rounded,
-            size: 48,
-            color: colorScheme.primary,
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'What can I help you with?',
-          style: GoogleFonts.inter(
-            fontSize: 28,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Ask anything, get instant answers from AI agents',
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            color: colorScheme.onSurface.withValues(alpha: 0.6),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAgentSelector(List<dynamic> agents, ColorScheme colorScheme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: agents.map((agent) {
-          final isSelected = _selectedAgent == agent.name;
-          return TiltCard(
-            maxTilt: 5,
-            enableShine: isSelected,
-            borderRadius: BorderRadius.circular(20),
-            child: InkWell(
-              onTap: () => setState(() => _selectedAgent = agent.name),
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? colorScheme.primaryContainer
-                      : colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected
-                        ? colorScheme.primary
-                        : colorScheme.outlineVariant.withValues(alpha: 0.3),
-                    width: 2,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _getAgentIcon(agent.iconName),
-                      size: 18,
-                      color: isSelected
-                          ? colorScheme.onPrimaryContainer
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      agent.name,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: isSelected
-                            ? colorScheme.onPrimaryContainer
-                            : colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOut,
-                      child: SizedBox(
-                        width: isSelected ? 20 : 0,
-                        child: isSelected
-                            ? Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Icon(
-                                  Icons.check_circle_rounded,
-                                  size: 14,
-                                  color: colorScheme.primary,
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
   void _submit(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _selectedAgent == null) return;
@@ -248,218 +63,499 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       orElse: () => settings.agents.first,
     );
 
-    // Get the current active session ID
     final activeSessionId = ref.read(terminalProvider).activeSessionId;
-
-    // Connect the CURRENT empty session to the selected agent
     await ref
         .read(terminalProvider.notifier)
-        .connect(
-          agent.command,
-          args: agent.args,
-          sessionId: activeSessionId,
-          protocol: agent.protocol,
-        );
+        .connectAgent(agent, sessionId: activeSessionId);
 
-    // Submit the initial message
     await ref.read(terminalProvider.notifier).submitCommand(trimmed);
     _controller.clear();
   }
 
-  Widget _buildMainInput(ColorScheme colorScheme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: SmartCommandInput(
-        isHero: true,
-        controller: _controller,
-        focusNode: _focusNode,
-        hintText: 'Ask ${_selectedAgent ?? 'AI'} anything...',
-        onSubmitted: _submit,
-      ),
+  void _insertStarter(String text) {
+    _controller.text = '$text ';
+    _controller.selection = TextSelection.collapsed(
+      offset: _controller.text.length,
     );
+    _focusNode.requestFocus();
   }
 
-  Widget _buildSuggestions(ColorScheme colorScheme) {
-    final suggestions = [
-      ('💡', 'Explain this code'),
-      ('🔧', 'Fix this bug'),
-      ('📝', 'Write tests for'),
-      ('🚀', 'Refactor this'),
-      ('📋', '/help show commands'),
-      ('🔍', '/review changes'),
-      ('📦', '@folder:lib add context'),
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: suggestions.map((s) {
-          return InkWell(
-            onTap: () {
-              _controller.text = '${s.$2} ';
-              _controller.selection = TextSelection.collapsed(
-                offset: _controller.text.length,
-              );
-              _focusNode.requestFocus();
-            },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(s.$1, style: const TextStyle(fontSize: 14)),
-                  const SizedBox(width: 6),
-                  Text(
-                    s.$2,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  IconData _getAgentIcon(String? iconName) {
-    switch (iconName) {
-      case 'smart_toy':
-        return Icons.smart_toy_rounded;
-      case 'psychology':
-        return Icons.psychology_rounded;
-      case 'auto_awesome':
-        return Icons.auto_awesome_rounded;
-      default:
-        return Icons.terminal_rounded;
-    }
-  }
-
-  Widget _buildCardModeButton(ColorScheme colorScheme) {
-    return _PulsingCardModeButton(
-      onTap: () => ref.read(cardModeProvider.notifier).enable(),
-    );
-  }
-}
-
-/// Card Mode button with a subtle pulse animation on the experimental badge
-class _PulsingCardModeButton extends StatefulWidget {
-  final VoidCallback onTap;
-
-  const _PulsingCardModeButton({required this.onTap});
-
-  @override
-  State<_PulsingCardModeButton> createState() => _PulsingCardModeButtonState();
-}
-
-class _PulsingCardModeButtonState extends State<_PulsingCardModeButton>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
-
-    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.08).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
+  Future<void> _moveTo(String? path) async {
+    path ??= await getDirectoryPath(confirmButtonText: 'Open');
+    if (path == null) return;
+    ref.read(projectsProvider.notifier).add(path);
+    final id = ref.read(terminalProvider).activeSessionId;
+    await ref.read(terminalProvider.notifier).setWorkingDirectory(id, path);
   }
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              const Color(0xFF1A1A2E),
-              const Color(0xFF2D4A37).withAlpha(200),
-            ],
+    final colorScheme = Theme.of(context).colorScheme;
+    final enabledAgents = ref.watch(settingsProvider).enabledAgents;
+    final projectPath =
+        ref.watch(
+          terminalProvider.select(
+            (s) => s.sessions
+                .firstWhere((x) => x.id == s.activeSessionId)
+                .workingDirectory,
           ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF4A9D5B).withAlpha(100)),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF2D4A37).withAlpha(60),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+        ) ??
+        defaultProjectPath();
+    final project = Project(projectPath);
+    final branch = ref.watch(projectBranchProvider(projectPath)).value;
+
+    if (_selectedAgent == null && enabledAgents.isNotEmpty) {
+      _selectedAgent = enabledAgents.first.name;
+    }
+
+    final muted = colorScheme.onSurfaceVariant;
+
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${greetingFor(DateTime.now())}.',
+                  style: AppType.serif(
+                    size: 32,
+                    weight: FontWeight.w500,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'What are we building in ',
+                      style: AppType.sans(size: 14.5, color: muted),
+                    ),
+                    _ProjectPicker(project: project, onSelected: _moveTo),
+                    if (branch != null)
+                      Text(
+                        '  on $branch',
+                        style: AppType.mono(
+                          size: 12.5,
+                          color: muted.withValues(alpha: 0.7),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 30),
+                if (enabledAgents.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 6,
+                    children: [
+                      for (final agent in enabledAgents)
+                        _AgentTab(
+                          label: agent.name,
+                          selected: agent.name == _selectedAgent,
+                          onTap: () =>
+                              setState(() => _selectedAgent = agent.name),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                SmartCommandInput(
+                  isHero: true,
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  hintText:
+                      'Ask ${_selectedAgent ?? 'the agent'}. @ attaches files, / runs commands',
+                  onSubmitted: _submit,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final (suit, text) in _starters)
+                      _StarterChip(
+                        suit: suit,
+                        label: text,
+                        onTap: () => _insertStarter(text),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 44),
+                _CardTableTile(
+                  onTap: () => ref.read(cardModeProvider.notifier).enable(),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('🃏', style: TextStyle(fontSize: 20)),
-            const SizedBox(width: 10),
-            Text(
-              'Try Card Mode',
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 8),
-            AnimatedBuilder(
-              animation: _pulseAnimation,
-              builder: (context, child) {
-                return Transform.scale(
-                  scale: _pulseAnimation.value,
-                  child: child,
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFD700).withAlpha(180),
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFFD700).withAlpha(40),
-                      blurRadius: 8,
-                      spreadRadius: 1,
+      ),
+    );
+  }
+}
+
+class _ProjectPicker extends StatefulWidget {
+  final Project project;
+  final ValueChanged<String?> onSelected;
+
+  const _ProjectPicker({required this.project, required this.onSelected});
+
+  @override
+  State<_ProjectPicker> createState() => _ProjectPickerState();
+}
+
+class _ProjectPickerState extends State<_ProjectPicker> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Consumer(
+      builder: (context, ref, _) {
+        final projects = ref.watch(projectsProvider);
+        return PopupMenuButton<String>(
+          tooltip: widget.project.shortPath,
+          offset: const Offset(0, 28),
+          color: colorScheme.surfaceContainerHigh,
+          menuPadding: const EdgeInsets.symmetric(vertical: 4),
+          constraints: const BoxConstraints(minWidth: 240, maxWidth: 360),
+          onSelected: (v) => widget.onSelected(v.isEmpty ? null : v),
+          itemBuilder: (_) => [
+            for (final p in projects.where((p) => p != widget.project))
+              PopupMenuItem(
+                value: p.path,
+                height: 40,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      p.name,
+                      style: AppType.sans(
+                        size: 13,
+                        weight: FontWeight.w500,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      p.shortPath,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.mono(
+                        size: 10.5,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
-                child: Text(
-                  'EXPERIMENTAL',
-                  style: GoogleFonts.inter(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF1A1A2E),
-                  ),
-                ),
+              ),
+            if (projects.any((p) => p != widget.project))
+              const PopupMenuDivider(height: 9),
+            PopupMenuItem(
+              value: '',
+              height: 34,
+              child: Text(
+                'Open another folder…',
+                style: AppType.sans(size: 13, color: colorScheme.onSurface),
               ),
             ),
           ],
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 110),
+              padding: const EdgeInsets.fromLTRB(7, 2, 4, 2),
+              decoration: BoxDecoration(
+                color: colorScheme.onSurface.withValues(
+                  alpha: _hovered ? 0.1 : 0.05,
+                ),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.project.name,
+                    style: AppType.sans(
+                      size: 14.5,
+                      weight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  Icon(
+                    Icons.expand_more_rounded,
+                    size: 17,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AgentTab extends StatefulWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _AgentTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_AgentTab> createState() => _AgentTabState();
+}
+
+class _AgentTabState extends State<_AgentTab> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final selected = widget.selected;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 130),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected
+                ? colorScheme.onSurface.withValues(alpha: 0.1)
+                : _hovered
+                ? colorScheme.onSurface.withValues(alpha: 0.05)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            widget.label,
+            style: AppType.sans(
+              size: 13,
+              weight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: selected || _hovered
+                  ? colorScheme.onSurface
+                  : colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StarterChip extends StatefulWidget {
+  final CardSuit suit;
+  final String label;
+  final VoidCallback onTap;
+
+  const _StarterChip({
+    required this.suit,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  State<_StarterChip> createState() => _StarterChipState();
+}
+
+class _StarterChipState extends State<_StarterChip> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final red =
+        widget.suit == CardSuit.hearts || widget.suit == CardSuit.diamonds;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.fromLTRB(9, 6, 11, 6),
+          decoration: BoxDecoration(
+            color: _hovered
+                ? colorScheme.onSurface.withValues(alpha: 0.06)
+                : Colors.transparent,
+            border: Border.all(
+              color: _hovered
+                  ? colorScheme.outline
+                  : colorScheme.outlineVariant,
+            ),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SuitPip(
+                suit: widget.suit,
+                size: 9,
+                color: red
+                    ? const Color(0xFFE8857D)
+                    : colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                widget.label,
+                style: AppType.sans(
+                  size: 12.5,
+                  color: _hovered
+                      ? colorScheme.onSurface
+                      : colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A felt tile with three cards that fan out on hover.
+class _CardTableTile extends StatefulWidget {
+  final VoidCallback onTap;
+  const _CardTableTile({required this.onTap});
+
+  @override
+  State<_CardTableTile> createState() => _CardTableTileState();
+}
+
+class _CardTableTileState extends State<_CardTableTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(-0.7, -0.4),
+              radius: 1.6,
+              colors: [
+                _hovered ? CardVisuals.feltLight : CardVisuals.felt,
+                CardVisuals.feltDeep,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: CardVisuals.rule),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 84,
+                height: 56,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final (i, suit) in const [
+                      CardSuit.clubs,
+                      CardSuit.diamonds,
+                      CardSuit.spades,
+                    ].indexed)
+                      _MiniCard(suit: suit, index: i, fanned: _hovered),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Play a hand instead',
+                      style: AppType.serif(
+                        size: 16,
+                        weight: FontWeight.w500,
+                        color: CardVisuals.chalk,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Compose prompts as cards, with house rules that apply to every prompt.',
+                      style: AppType.sans(
+                        size: 12.5,
+                        color: CardVisuals.chalkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedSlide(
+                offset: Offset(_hovered ? 0.15 : 0, 0),
+                duration: const Duration(milliseconds: 160),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 16,
+                  color: CardVisuals.chalkMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniCard extends StatelessWidget {
+  final CardSuit suit;
+  final int index;
+  final bool fanned;
+
+  const _MiniCard({
+    required this.suit,
+    required this.index,
+    required this.fanned,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final spread = fanned ? 1.0 : 0.55;
+    final angle = (index - 1) * 0.16 * spread;
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutBack,
+      left: 18 + (index - 1) * 17 * spread,
+      top: fanned && index == 1 ? 0 : 4,
+      child: AnimatedRotation(
+        turns: angle / (2 * math.pi),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutBack,
+        child: Container(
+          width: 36,
+          height: 50,
+          decoration: BoxDecoration(
+            color: CardVisuals.stock,
+            borderRadius: BorderRadius.circular(4),
+            boxShadow: CardVisuals.cardShadow(lift: fanned ? 0.4 : 0),
+          ),
+          alignment: Alignment.center,
+          child: SuitPip(suit: suit, size: 14, color: CardVisuals.ink(suit)),
         ),
       ),
     );

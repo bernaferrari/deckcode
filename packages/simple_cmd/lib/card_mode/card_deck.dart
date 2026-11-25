@@ -1,21 +1,38 @@
 import 'dart:math';
 
-/// Card suits representing different prompt categories
+/// Card suits representing distinct developer prompt archetypes
 enum CardSuit {
-  spades, // Code tasks (fix, refactor, explain)
-  hearts, // Creative (write, generate, brainstorm)
-  diamonds, // Analysis (review, optimize, debug)
-  clubs, // Context (add files, git, folder)
-  special, // Meta actions (repeat, queue, custom)
+  spades, // Code tasks (fix, refactor, optimize, architect)
+  hearts, // Craft & Design (UI polish, docs, naming, feature spec)
+  diamonds, // Analysis & Verify (bugs, security, review, tests)
+  clubs, // Context (git diff, git status, files, folder)
+  special, // Reactive / Meta actions (repeat, follow-up, custom)
+}
+
+/// Functional role of a card when compiling a multi-card hand
+enum CardRole {
+  context, // Attaches files/git state to every action in the hand
+  action, // Primary coding / craft step executed sequentially
+  verify, // Review / test / security verification step
+  reactive, // Dynamically spawned from the last turn or repo state
 }
 
 /// Card type for different behaviors
 enum CardType {
-  static, // Pre-defined prompts
-  suggested, // LLM-suggested based on context
+  static, // Pre-defined deck cards
+  suggested, // Context-reactive follow-up cards
   repeat, // "Do it again" variants
-  custom, // User-created
-  meta, // Queue control, settings
+  custom, // User-forged cards
+  meta, // Queue control / meta actions
+}
+
+/// Where a card came from, printed on its face.
+enum CardSource {
+  deck, // The starter deck
+  repo, // Dealt from what the repository looks like right now
+  loot, // Dealt from what the agent just did
+  skill, // An agent skill found on disk
+  forged, // Made by the user
 }
 
 /// Variation for repeat cards
@@ -64,18 +81,33 @@ extension CardSuitX on CardSuit {
       case CardSuit.spades:
         return 'Code';
       case CardSuit.hearts:
-        return 'Creative';
+        return 'Craft';
       case CardSuit.diamonds:
-        return 'Analysis';
+        return 'Verify';
       case CardSuit.clubs:
         return 'Context';
       case CardSuit.special:
-        return 'Action';
+        return 'Reactive';
     }
   }
 
   bool get isRed => this == CardSuit.hearts || this == CardSuit.diamonds;
   bool get isSpecial => this == CardSuit.special;
+}
+
+extension CardRoleX on CardRole {
+  String get label {
+    switch (this) {
+      case CardRole.context:
+        return 'CONTEXT';
+      case CardRole.action:
+        return 'ACTION';
+      case CardRole.verify:
+        return 'VERIFY';
+      case CardRole.reactive:
+        return 'LIVE';
+    }
+  }
 }
 
 extension CardRankX on CardRank {
@@ -119,12 +151,18 @@ class PromptCard {
   final CardSuit suit;
   final CardRank rank;
   final String title;
+  final String subtitle;
   final String prompt;
   final String emoji;
+  final String iconId;
+  final CardRole role;
   final CardType type;
   final int repeatCount;
+  final int chips;
+  final bool isFoil;
   final RepeatVariation? variation;
-  final String? reason; // Why this card was suggested
+  final String? reason;
+  final CardSource source;
 
   const PromptCard({
     required this.id,
@@ -133,10 +171,16 @@ class PromptCard {
     required this.title,
     required this.prompt,
     required this.emoji,
+    this.subtitle = '',
+    this.iconId = 'sparkle',
+    this.role = CardRole.action,
     this.type = CardType.static,
     this.repeatCount = 1,
+    this.chips = 25,
+    this.isFoil = false,
     this.variation,
     this.reason,
+    this.source = CardSource.deck,
   });
 
   /// Create a repeat card based on a previous prompt
@@ -145,22 +189,34 @@ class PromptCard {
     RepeatVariation variation = RepeatVariation.same,
     int repeatCount = 1,
   }) {
-    final (title, emoji, suffix) = switch (variation) {
-      RepeatVariation.same => ('Again', '🔄', ''),
+    final (title, subtitle, emoji, iconId, suffix) = switch (variation) {
+      RepeatVariation.same => (
+        'Run Again',
+        'Re-run last move',
+        '🔄',
+        'repeat',
+        '',
+      ),
       RepeatVariation.deeper => (
-        'Deeper',
+        'Go Deeper',
+        'Expand edge cases',
         '🔍',
-        '\n\nGo deeper on this. Explain more details.',
+        'magnifying_glass',
+        '\n\nGo deeper on this. Unpack edge cases and concrete details.',
       ),
       RepeatVariation.different => (
-        'Different',
+        'Alt Approach',
+        'Rethink strategy',
         '🔀',
-        '\n\nTry a completely different approach.',
+        'shuffle',
+        '\n\nTry a fundamentally different, simpler approach to this problem.',
       ),
       RepeatVariation.critique => (
-        'Critique',
+        'Self-Critique',
+        'Challenge last output',
         '🤔',
-        '\n\nCritique your previous response. What could be better?',
+        'scales',
+        '\n\nCritique your previous response ruthlessly. What could break or be cleaner?',
       ),
     };
 
@@ -169,48 +225,82 @@ class PromptCard {
       suit: CardSuit.special,
       rank: CardRank.ace,
       title: repeatCount > 1 ? '$title ×$repeatCount' : title,
+      subtitle: subtitle,
       prompt: '$lastPrompt$suffix',
       emoji: emoji,
+      iconId: iconId,
+      role: CardRole.reactive,
       type: CardType.repeat,
       repeatCount: repeatCount,
+      chips: 40,
+      isFoil: true,
       variation: variation,
+      source: CardSource.loot,
     );
   }
 
-  /// Create a suggested card from LLM analysis
+  /// Create a reactive suggested card from turn/repo analysis
   factory PromptCard.suggested({
     required String action,
     required String reason,
     required String prompt,
     String? emoji,
+    String iconId = 'lightning',
+    CardSuit suit = CardSuit.special,
+    CardRole role = CardRole.reactive,
+    CardSource source = CardSource.loot,
   }) {
     return PromptCard(
       id: 'suggested_${action}_${DateTime.now().millisecondsSinceEpoch}',
-      suit: CardSuit.special,
+      suit: suit,
       rank: CardRank.king,
       title: action,
+      subtitle: reason,
       prompt: prompt,
-      emoji: emoji ?? '💡',
+      emoji: emoji ?? '⚡',
+      iconId: iconId,
+      role: role,
       type: CardType.suggested,
+      chips: 45,
+      isFoil: true,
       reason: reason,
+      source: source,
     );
   }
 
-  /// Create a custom user card
+  /// Create a custom user-forged card
   factory PromptCard.custom({
     required String title,
     required String prompt,
     required String emoji,
+    String subtitle = 'Custom move',
+    String iconId = 'wand',
     CardSuit suit = CardSuit.hearts,
+    CardRole? role,
   }) {
+    final inferredRole =
+        role ??
+        switch (suit) {
+          CardSuit.clubs => CardRole.context,
+          CardSuit.diamonds => CardRole.verify,
+          CardSuit.special => CardRole.reactive,
+          _ => CardRole.action,
+        };
+
     return PromptCard(
       id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
       suit: suit,
       rank: CardRank.queen,
       title: title,
+      subtitle: subtitle,
       prompt: prompt,
       emoji: emoji,
+      iconId: iconId,
+      role: inferredRole,
       type: CardType.custom,
+      chips: 50,
+      isFoil: true,
+      source: CardSource.forged,
     );
   }
 
@@ -219,24 +309,36 @@ class PromptCard {
     CardSuit? suit,
     CardRank? rank,
     String? title,
+    String? subtitle,
     String? prompt,
     String? emoji,
+    String? iconId,
+    CardRole? role,
     CardType? type,
     int? repeatCount,
+    int? chips,
+    bool? isFoil,
     RepeatVariation? variation,
     String? reason,
+    CardSource? source,
   }) {
     return PromptCard(
       id: id ?? this.id,
       suit: suit ?? this.suit,
       rank: rank ?? this.rank,
       title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
       prompt: prompt ?? this.prompt,
       emoji: emoji ?? this.emoji,
+      iconId: iconId ?? this.iconId,
+      role: role ?? this.role,
       type: type ?? this.type,
       repeatCount: repeatCount ?? this.repeatCount,
+      chips: chips ?? this.chips,
+      isFoil: isFoil ?? this.isFoil,
       variation: variation ?? this.variation,
       reason: reason ?? this.reason,
+      source: source ?? this.source,
     );
   }
 
@@ -248,234 +350,639 @@ class PromptCard {
   int get hashCode => id.hashCode;
 }
 
-/// The full deck of prompt cards
-final List<PromptCard> fullDeck = [
-  // ♠ SPADES - Code Tasks
-  const PromptCard(
-    id: 'spades_2',
-    suit: CardSuit.spades,
-    rank: CardRank.two,
-    title: 'Quick Fix',
-    prompt: 'Fix this small bug: ',
-    emoji: '🔧',
-  ),
-  const PromptCard(
-    id: 'spades_3',
-    suit: CardSuit.spades,
-    rank: CardRank.three,
-    title: 'Add Comments',
-    prompt: 'Add helpful comments to this code',
-    emoji: '💬',
-  ),
-  const PromptCard(
-    id: 'spades_5',
-    suit: CardSuit.spades,
-    rank: CardRank.five,
-    title: 'Refactor',
-    prompt: 'Refactor this code for better readability',
-    emoji: '♻️',
-  ),
-  const PromptCard(
-    id: 'spades_7',
-    suit: CardSuit.spades,
-    rank: CardRank.seven,
-    title: 'Add Tests',
-    prompt: 'Write unit tests for this code',
-    emoji: '🧪',
-  ),
-  const PromptCard(
-    id: 'spades_10',
-    suit: CardSuit.spades,
-    rank: CardRank.ten,
-    title: 'Explain Code',
-    prompt: 'Explain how this code works step by step',
-    emoji: '📚',
-  ),
-  const PromptCard(
-    id: 'spades_j',
-    suit: CardSuit.spades,
-    rank: CardRank.jack,
-    title: 'Type Safety',
-    prompt: 'Add proper type annotations and null safety',
-    emoji: '🛡️',
-  ),
-  const PromptCard(
-    id: 'spades_q',
-    suit: CardSuit.spades,
-    rank: CardRank.queen,
-    title: 'Error Handling',
-    prompt: 'Add proper error handling and edge cases',
-    emoji: '⚠️',
-  ),
-  const PromptCard(
-    id: 'spades_k',
-    suit: CardSuit.spades,
-    rank: CardRank.king,
-    title: 'Optimization',
-    prompt: 'Optimize this code for performance',
-    emoji: '⚡',
-  ),
-  const PromptCard(
-    id: 'spades_a',
-    suit: CardSuit.spades,
-    rank: CardRank.ace,
-    title: 'Architecture',
-    prompt: 'Suggest a better architecture for this feature',
-    emoji: '🏗️',
-  ),
+/// Passive modifier card (Balatro Joker) that applies constraints to every played hand
+class JokerCard {
+  final String id;
+  final String name;
+  final String badge;
+  final String tagline;
+  final String rulePrompt;
+  final String iconId;
+  final int accentColorValue;
+  final bool isActive;
 
-  // ♥ HEARTS - Creative
-  const PromptCard(
-    id: 'hearts_2',
-    suit: CardSuit.hearts,
-    rank: CardRank.two,
-    title: 'Name It',
-    prompt: 'Suggest better names for these variables/functions',
-    emoji: '🏷️',
-  ),
-  const PromptCard(
-    id: 'hearts_5',
-    suit: CardSuit.hearts,
-    rank: CardRank.five,
-    title: 'Write Docs',
-    prompt: 'Write documentation for this API',
-    emoji: '📝',
-  ),
-  const PromptCard(
-    id: 'hearts_7',
-    suit: CardSuit.hearts,
-    rank: CardRank.seven,
-    title: 'Brainstorm',
-    prompt: 'Brainstorm 5 ways to improve this',
-    emoji: '💡',
-  ),
-  const PromptCard(
-    id: 'hearts_10',
-    suit: CardSuit.hearts,
-    rank: CardRank.ten,
-    title: 'New Feature',
-    prompt: 'Help me design a new feature for ',
-    emoji: '✨',
-  ),
-  const PromptCard(
-    id: 'hearts_q',
-    suit: CardSuit.hearts,
-    rank: CardRank.queen,
-    title: 'UI Design',
-    prompt: 'Suggest UI/UX improvements for this screen',
-    emoji: '🎨',
-  ),
-  const PromptCard(
-    id: 'hearts_a',
-    suit: CardSuit.hearts,
-    rank: CardRank.ace,
-    title: 'Wild Card',
-    prompt: 'Surprise me with something creative!',
-    emoji: '🎲',
-  ),
+  const JokerCard({
+    required this.id,
+    required this.name,
+    required this.badge,
+    required this.tagline,
+    required this.rulePrompt,
+    required this.iconId,
+    required this.accentColorValue,
+    this.isActive = false,
+  });
 
-  // ♦ DIAMONDS - Analysis
-  const PromptCard(
-    id: 'diamonds_2',
-    suit: CardSuit.diamonds,
-    rank: CardRank.two,
-    title: 'Find Bugs',
-    prompt: 'Find potential bugs in this code',
-    emoji: '🐛',
-  ),
-  const PromptCard(
-    id: 'diamonds_5',
-    suit: CardSuit.diamonds,
-    rank: CardRank.five,
-    title: 'Security',
-    prompt: 'Check this code for security vulnerabilities',
-    emoji: '🔒',
-  ),
-  const PromptCard(
-    id: 'diamonds_7',
-    suit: CardSuit.diamonds,
-    rank: CardRank.seven,
-    title: 'Code Review',
-    prompt: '/review',
-    emoji: '🔍',
-  ),
-  const PromptCard(
-    id: 'diamonds_10',
-    suit: CardSuit.diamonds,
-    rank: CardRank.ten,
-    title: 'Memory Check',
-    prompt: 'Check for memory leaks and resource issues',
-    emoji: '🧠',
-  ),
-  const PromptCard(
-    id: 'diamonds_k',
-    suit: CardSuit.diamonds,
-    rank: CardRank.king,
-    title: 'Deep Dive',
-    prompt: 'Do a thorough analysis of this entire file',
-    emoji: '🔬',
-  ),
-  const PromptCard(
-    id: 'diamonds_a',
-    suit: CardSuit.diamonds,
-    rank: CardRank.ace,
-    title: 'Full Audit',
-    prompt: 'Perform a complete code quality audit',
-    emoji: '📊',
-  ),
+  JokerCard copyWith({bool? isActive}) {
+    return JokerCard(
+      id: id,
+      name: name,
+      badge: badge,
+      tagline: tagline,
+      rulePrompt: rulePrompt,
+      iconId: iconId,
+      accentColorValue: accentColorValue,
+      isActive: isActive ?? this.isActive,
+    );
+  }
+}
 
-  // ♣ CLUBS - Context
-  const PromptCard(
-    id: 'clubs_2',
-    suit: CardSuit.clubs,
-    rank: CardRank.two,
-    title: 'Add File',
-    prompt: '@',
-    emoji: '📄',
+/// Default collectible Jokers pinned in the top rail
+const List<JokerCard> defaultJokers = [
+  JokerCard(
+    id: 'joker_tdd',
+    name: 'Strict TDD',
+    badge: '×1.5 TDD',
+    tagline: 'Failing test before any implementation',
+    rulePrompt:
+        'Follow strict TDD: write or update a failing test first, then implement the smallest change to pass it.',
+    iconId: 'flask',
+    accentColorValue: 0xFFF59E0B,
+    isActive: true,
   ),
-  const PromptCard(
-    id: 'clubs_5',
-    suit: CardSuit.clubs,
-    rank: CardRank.five,
-    title: 'Add Folder',
-    prompt: '@folder:lib ',
-    emoji: '📁',
+  JokerCard(
+    id: 'joker_min_diff',
+    name: 'Minimal Diff',
+    badge: '+SURGICAL',
+    tagline: 'Smallest patch, zero drive-by edits',
+    rulePrompt:
+        'Keep the diff strictly minimal. Do not refactor unrelated code or reformat untouched files.',
+    iconId: 'scissors',
+    accentColorValue: 0xFF10B981,
+    isActive: true,
   ),
-  const PromptCard(
-    id: 'clubs_7',
-    suit: CardSuit.clubs,
-    rank: CardRank.seven,
-    title: 'Git Diff',
-    prompt: '@git ',
-    emoji: '🔀',
+  JokerCard(
+    id: 'joker_staff_rigor',
+    name: 'Staff Rigor',
+    badge: '×2 AUDIT',
+    tagline: 'Call out edge cases & tradeoffs',
+    rulePrompt:
+        'Think like a staff engineer: explicitly call out edge cases, failure modes, and architectural tradeoffs.',
+    iconId: 'crown',
+    accentColorValue: 0xFFA855F7,
+    isActive: false,
   ),
-  const PromptCard(
-    id: 'clubs_10',
-    suit: CardSuit.clubs,
-    rank: CardRank.ten,
-    title: 'Git Status',
-    prompt: '@git:status ',
-    emoji: '📋',
+  JokerCard(
+    id: 'joker_zero_deps',
+    name: 'Zero New Deps',
+    badge: '0 DEPS',
+    tagline: 'Use only existing packages & stdlib',
+    rulePrompt:
+        'Do not add new third-party dependencies. Solve the problem cleanly using existing packages and standard libraries.',
+    iconId: 'shield_check',
+    accentColorValue: 0xFF3B82F6,
+    isActive: false,
   ),
-  const PromptCard(
-    id: 'clubs_k',
-    suit: CardSuit.clubs,
-    rank: CardRank.king,
-    title: 'Summarize',
-    prompt: '/compact',
-    emoji: '📦',
-  ),
-  const PromptCard(
-    id: 'clubs_a',
-    suit: CardSuit.clubs,
-    rank: CardRank.ace,
-    title: 'Full Context',
-    prompt: '@folder:. @git:status ',
-    emoji: '🌐',
+  JokerCard(
+    id: 'joker_verify',
+    name: 'Auto-Verify',
+    badge: 'VERIFY ✓',
+    tagline: 'Run analyzer & tests before finishing',
+    rulePrompt:
+        'Before concluding, run static analysis and relevant tests and report exact pass/fail evidence.',
+    iconId: 'check_circle',
+    accentColorValue: 0xFFF43F5E,
+    isActive: false,
   ),
 ];
 
-/// Shuffle and draw cards from the deck
+/// Curated deck preset
+class StarterDeck {
+  final String id;
+  final String name;
+  final String subtitle;
+  final String iconId;
+  final List<String> cardIds;
+
+  const StarterDeck({
+    required this.id,
+    required this.name,
+    required this.subtitle,
+    required this.iconId,
+    required this.cardIds,
+  });
+}
+
+/// The full catalog of developer prompt cards
+final List<PromptCard> fullDeck = [
+  // ♣ CLUBS — Context Cards (fold into Action cards in a combo)
+  const PromptCard(
+    id: 'clubs_diff',
+    suit: CardSuit.clubs,
+    rank: CardRank.ace,
+    title: 'Git Diff',
+    subtitle: 'Attach unstaged diff',
+    prompt: '@git',
+    emoji: '🔀',
+    iconId: 'git_diff',
+    role: CardRole.context,
+    chips: 35,
+    isFoil: true,
+  ),
+  const PromptCard(
+    id: 'clubs_status',
+    suit: CardSuit.clubs,
+    rank: CardRank.ten,
+    title: 'Git Status',
+    subtitle: 'Attach modified files',
+    prompt: '@git:status',
+    emoji: '📋',
+    iconId: 'git_branch',
+    role: CardRole.context,
+    chips: 20,
+  ),
+  const PromptCard(
+    id: 'clubs_staged',
+    suit: CardSuit.clubs,
+    rank: CardRank.king,
+    title: 'Staged Diff',
+    subtitle: 'Inspect staged patch',
+    prompt: '@git:staged',
+    emoji: '📦',
+    iconId: 'package',
+    role: CardRole.context,
+    chips: 30,
+  ),
+  const PromptCard(
+    id: 'clubs_log',
+    suit: CardSuit.clubs,
+    rank: CardRank.seven,
+    title: 'Recent Log',
+    subtitle: 'Last 10 commits',
+    prompt: '@git:log',
+    emoji: '🕒',
+    iconId: 'clock_counter',
+    role: CardRole.context,
+    chips: 20,
+  ),
+  const PromptCard(
+    id: 'clubs_lib',
+    suit: CardSuit.clubs,
+    rank: CardRank.queen,
+    title: 'Lib Tree',
+    subtitle: 'Attach lib/ snapshot',
+    prompt: '@folder:lib',
+    emoji: '📁',
+    iconId: 'folder_open',
+    role: CardRole.context,
+    chips: 30,
+  ),
+
+  // ♠ SPADES — Code Execution Cards
+  const PromptCard(
+    id: 'spades_fix',
+    suit: CardSuit.spades,
+    rank: CardRank.ace,
+    title: 'Patch Bug',
+    subtitle: 'Root-cause & fix',
+    prompt:
+        'Identify the root cause of any bug in the current changes and apply a clean, minimal fix.',
+    emoji: '🔧',
+    iconId: 'wrench',
+    role: CardRole.action,
+    chips: 50,
+    isFoil: true,
+  ),
+  const PromptCard(
+    id: 'spades_refactor',
+    suit: CardSuit.spades,
+    rank: CardRank.jack,
+    title: 'Clean Refactor',
+    subtitle: 'Simplify cleanly',
+    prompt:
+        'Refactor this code for clarity and cohesion without changing external behavior.',
+    emoji: '♻️',
+    iconId: 'arrows_clockwise',
+    role: CardRole.action,
+    chips: 35,
+  ),
+  const PromptCard(
+    id: 'spades_perf',
+    suit: CardSuit.spades,
+    rank: CardRank.king,
+    title: 'Optimize Hotpath',
+    subtitle: 'Cut rebuilds',
+    prompt:
+        'Profile and optimize the main performance bottlenecks, allocations, and unnecessary rebuilds.',
+    emoji: '⚡',
+    iconId: 'lightning',
+    role: CardRole.action,
+    chips: 45,
+  ),
+  const PromptCard(
+    id: 'spades_errors',
+    suit: CardSuit.spades,
+    rank: CardRank.queen,
+    title: 'Harden Errors',
+    subtitle: 'Nulls & guards',
+    prompt:
+        'Audit error handling, null safety, and failure states. Add clean recovery and boundary checks.',
+    emoji: '🛡️',
+    iconId: 'shield_warning',
+    role: CardRole.action,
+    chips: 40,
+  ),
+  const PromptCard(
+    id: 'spades_arch',
+    suit: CardSuit.spades,
+    rank: CardRank.ten,
+    title: 'Extract Module',
+    subtitle: 'Clean seam',
+    prompt:
+        'Identify tightly coupled logic and propose a cleaner module boundary with a small, testable interface.',
+    emoji: '🏗️',
+    iconId: 'cube',
+    role: CardRole.action,
+    chips: 40,
+  ),
+
+  // ♦ DIAMONDS — Verify & Analysis Cards
+  const PromptCard(
+    id: 'diamonds_tests',
+    suit: CardSuit.diamonds,
+    rank: CardRank.ace,
+    title: 'Add Tests',
+    subtitle: 'Unit & edge cases',
+    prompt:
+        'Write focused unit tests covering the core behavior and key edge cases, then verify they pass.',
+    emoji: '🧪',
+    iconId: 'flask',
+    role: CardRole.verify,
+    chips: 50,
+    isFoil: true,
+  ),
+  const PromptCard(
+    id: 'diamonds_bugs',
+    suit: CardSuit.diamonds,
+    rank: CardRank.king,
+    title: 'Find Bugs',
+    subtitle: 'Hunt races & edge',
+    prompt:
+        'Review the code for subtle bugs, race conditions, state desyncs, and unhandled edge cases.',
+    emoji: '🐛',
+    iconId: 'bug',
+    role: CardRole.verify,
+    chips: 45,
+  ),
+  const PromptCard(
+    id: 'diamonds_review',
+    suit: CardSuit.diamonds,
+    rank: CardRank.queen,
+    title: 'Staff Review',
+    subtitle: 'Line-by-line audit',
+    prompt: '/review',
+    emoji: '🔍',
+    iconId: 'magnifying_glass',
+    role: CardRole.verify,
+    chips: 40,
+  ),
+  const PromptCard(
+    id: 'diamonds_security',
+    suit: CardSuit.diamonds,
+    rank: CardRank.jack,
+    title: 'Security Scan',
+    subtitle: 'I/O & secrets',
+    prompt:
+        'Audit this code for security vulnerabilities: shell injection, path traversal, secret leaks, and unsafe parsing.',
+    emoji: '🔒',
+    iconId: 'lock_key',
+    role: CardRole.verify,
+    chips: 45,
+  ),
+  const PromptCard(
+    id: 'diamonds_memory',
+    suit: CardSuit.diamonds,
+    rank: CardRank.nine,
+    title: 'Leak Check',
+    subtitle: 'Streams & timers',
+    prompt:
+        'Check for undisposed controllers, stream subscriptions, timers, or memory leaks.',
+    emoji: '🧠',
+    iconId: 'cpu',
+    role: CardRole.verify,
+    chips: 35,
+  ),
+
+  // ♥ HEARTS — Craft, UX & Shipping Cards
+  const PromptCard(
+    id: 'hearts_ui',
+    suit: CardSuit.hearts,
+    rank: CardRank.ace,
+    title: 'Polish UI',
+    subtitle: 'Motion & feel',
+    prompt:
+        'Audit the UI for visual hierarchy, motion timing, spacing consistency, and tactile polish, then refine it.',
+    emoji: '🎨',
+    iconId: 'sparkle',
+    role: CardRole.action,
+    chips: 45,
+    isFoil: true,
+  ),
+  const PromptCard(
+    id: 'hearts_pr',
+    suit: CardSuit.hearts,
+    rank: CardRank.king,
+    title: 'Draft PR Note',
+    subtitle: 'Summary & checks',
+    prompt:
+        'Draft a clear, concise pull request summary covering what changed, why, and how it was verified.',
+    emoji: '📝',
+    iconId: 'git_pull_request',
+    role: CardRole.action,
+    chips: 30,
+  ),
+  const PromptCard(
+    id: 'hearts_names',
+    suit: CardSuit.hearts,
+    rank: CardRank.eight,
+    title: 'Sharpen Names',
+    subtitle: 'Cleaner APIs & symbols',
+    prompt:
+        'Suggest clearer, more idiomatic names for confusing functions, classes, and state fields.',
+    emoji: '🏷️',
+    iconId: 'tag',
+    role: CardRole.action,
+    chips: 25,
+  ),
+  const PromptCard(
+    id: 'hearts_compact',
+    suit: CardSuit.hearts,
+    rank: CardRank.ten,
+    title: 'Compact Context',
+    subtitle: 'Distill key decisions',
+    prompt: '/compact',
+    emoji: '📦',
+    iconId: 'stack',
+    role: CardRole.action,
+    chips: 25,
+  ),
+];
+
+/// Built-in starter decks users can switch in one click
+const List<StarterDeck> starterDecks = [
+  StarterDeck(
+    id: 'ship_safe',
+    name: 'Ship-Safe Deck',
+    subtitle: 'Balanced context, patching, tests & staff review',
+    iconId: 'rocket',
+    cardIds: [
+      'clubs_diff',
+      'spades_fix',
+      'diamonds_bugs',
+      'diamonds_tests',
+      'diamonds_review',
+      'spades_refactor',
+      'hearts_pr',
+    ],
+  ),
+  StarterDeck(
+    id: 'bug_hunt',
+    name: 'Bug Hunt Deck',
+    subtitle: 'Isolate regressions, memory leaks & harden errors',
+    iconId: 'bug',
+    cardIds: [
+      'clubs_diff',
+      'clubs_status',
+      'diamonds_bugs',
+      'spades_fix',
+      'diamonds_memory',
+      'spades_errors',
+      'diamonds_tests',
+    ],
+  ),
+  StarterDeck(
+    id: 'pr_rescue',
+    name: 'PR Rescue Deck',
+    subtitle: 'Audit staged changes, security scan & draft PR',
+    iconId: 'shield_check',
+    cardIds: [
+      'clubs_staged',
+      'clubs_log',
+      'diamonds_review',
+      'diamonds_security',
+      'spades_errors',
+      'diamonds_tests',
+      'hearts_pr',
+    ],
+  ),
+  StarterDeck(
+    id: 'flutter_craft',
+    name: 'Flutter Craft Deck',
+    subtitle: '120fps polish, rebuild audits, leaks & widget craft',
+    iconId: 'sparkle',
+    cardIds: [
+      'clubs_lib',
+      'hearts_ui',
+      'spades_perf',
+      'diamonds_memory',
+      'spades_refactor',
+      'diamonds_tests',
+      'hearts_names',
+    ],
+  ),
+];
+
+/// Result of evaluating a selected hand of cards + active Jokers
+class HandCombo {
+  final String name;
+  final String description;
+  final double baseMultiplier;
+  final double jokerBonus;
+  final int chips;
+  final List<PromptCard> contextCards;
+  final List<PromptCard> actionCards;
+
+  const HandCombo({
+    required this.name,
+    required this.description,
+    required this.baseMultiplier,
+    required this.jokerBonus,
+    required this.chips,
+    required this.contextCards,
+    required this.actionCards,
+  });
+
+  double get totalMultiplier => baseMultiplier + jokerBonus;
+  int get totalScore => (chips * totalMultiplier).round();
+  bool get hasExecutableSteps =>
+      actionCards.isNotEmpty || contextCards.isNotEmpty;
+  int get stepCount =>
+      actionCards.isNotEmpty ? actionCards.length : contextCards.length;
+}
+
+/// Evaluates Balatro-style synergies across selected cards and compiles
+/// structured prompts for ACP agents.
+class ComboDetector {
+  /// Every combo a hand can make, best first.
+  static const allNames = [
+    'Royal Pipeline',
+    'Ship-Safe Straight',
+    'Verified Strike',
+    'Grounded Play',
+    'Chained Sequence',
+    'Double Audit',
+    'Context Snapshot',
+    'High Card',
+  ];
+
+  static HandCombo evaluate(
+    List<PromptCard> selectedCards,
+    List<JokerCard> activeJokers,
+  ) {
+    final contextCards = selectedCards
+        .where((c) => c.role == CardRole.context)
+        .toList();
+    final actionCards = selectedCards
+        .where((c) => c.role != CardRole.context)
+        .toList();
+
+    final hasContext = contextCards.isNotEmpty;
+    final hasCode = selectedCards.any((c) => c.suit == CardSuit.spades);
+    final hasVerify = selectedCards.any(
+      (c) => c.suit == CardSuit.diamonds || c.role == CardRole.verify,
+    );
+    final hasCraft = selectedCards.any((c) => c.suit == CardSuit.hearts);
+    final uniqueSuits = selectedCards.map((c) => c.suit).toSet().length;
+
+    final baseChips = selectedCards.fold<int>(0, (sum, c) => sum + c.chips);
+    final jokerBonus = activeJokers.length * 0.5;
+
+    if (selectedCards.isEmpty) {
+      return HandCombo(
+        name: 'Select Cards',
+        description: 'Pick 1–4 cards to build a combo hand',
+        baseMultiplier: 1.0,
+        jokerBonus: jokerBonus,
+        chips: 0,
+        contextCards: const [],
+        actionCards: const [],
+      );
+    }
+
+    if (selectedCards.length == 4 && uniqueSuits >= 3) {
+      return HandCombo(
+        name: 'Royal Pipeline',
+        description: '4-card multi-suit agent chain',
+        baseMultiplier: 4.0,
+        jokerBonus: jokerBonus,
+        chips: baseChips + 40,
+        contextCards: contextCards,
+        actionCards: actionCards,
+      );
+    }
+
+    if (hasContext && hasCode && hasVerify) {
+      return HandCombo(
+        name: 'Ship-Safe Straight',
+        description: 'Context fused into Patch + Verify pipeline',
+        baseMultiplier: 3.0,
+        jokerBonus: jokerBonus,
+        chips: baseChips + 30,
+        contextCards: contextCards,
+        actionCards: actionCards,
+      );
+    }
+
+    if (hasCode && hasVerify) {
+      return HandCombo(
+        name: 'Verified Strike',
+        description: 'Implement and immediately verify',
+        baseMultiplier: 2.5,
+        jokerBonus: jokerBonus,
+        chips: baseChips + 20,
+        contextCards: contextCards,
+        actionCards: actionCards,
+      );
+    }
+
+    if (hasContext && (hasCode || hasVerify || hasCraft)) {
+      return HandCombo(
+        name: 'Grounded Play',
+        description: 'Live repo context fused into your move',
+        baseMultiplier: 2.0,
+        jokerBonus: jokerBonus,
+        chips: baseChips + 15,
+        contextCards: contextCards,
+        actionCards: actionCards,
+      );
+    }
+
+    if (actionCards.length >= 2) {
+      final allVerify = actionCards.every((c) => c.role == CardRole.verify);
+      return HandCombo(
+        name: allVerify ? 'Double Audit' : 'Chained Sequence',
+        description: '${actionCards.length} steps queued in order',
+        baseMultiplier: 1.5 + (actionCards.length - 1) * 0.5,
+        jokerBonus: jokerBonus,
+        chips: baseChips + 10,
+        contextCards: contextCards,
+        actionCards: actionCards,
+      );
+    }
+
+    if (hasContext && actionCards.isEmpty) {
+      return HandCombo(
+        name: 'Context Snapshot',
+        description: 'Tip: pair with a Code or Verify card for ×2.0!',
+        baseMultiplier: 1.0,
+        jokerBonus: jokerBonus,
+        chips: baseChips,
+        contextCards: contextCards,
+        actionCards: actionCards,
+      );
+    }
+
+    return HandCombo(
+      name: 'High Card',
+      description: 'Focused single-card move',
+      baseMultiplier: 1.0,
+      jokerBonus: jokerBonus,
+      chips: baseChips,
+      contextCards: contextCards,
+      actionCards: actionCards,
+    );
+  }
+
+  /// Compile the actual prompt sent to the ACP agent for a single executable step,
+  /// fusing shared Context cards and active Joker constraints.
+  static String compileStepPrompt({
+    required PromptCard stepCard,
+    required List<PromptCard> contextCards,
+    required List<JokerCard> activeJokers,
+  }) {
+    final parts = <String>[];
+
+    // Context tokens like @git / @folder:lib are parsed by TerminalProvider
+    if (contextCards.isNotEmpty) {
+      final contextTokens = contextCards
+          .map((c) => c.prompt.trim())
+          .where((p) => p.isNotEmpty)
+          .join(' ');
+      if (contextTokens.isNotEmpty) {
+        parts.add(contextTokens);
+      }
+    }
+
+    if (activeJokers.isNotEmpty) {
+      final names = activeJokers.map((j) => j.name).join(', ');
+      final rules = activeJokers
+          .map((j) => '- ${j.name}: ${j.rulePrompt}')
+          .join('\n');
+      parts.add('[HOUSE RULES: $names]\nFollow these throughout:\n$rules');
+    }
+
+    if (stepCard.role == CardRole.context) {
+      parts.add(
+        '${stepCard.prompt.trim()}\nInspect this context and summarize the most important observations and next steps.',
+      );
+    } else {
+      parts.add(stepCard.prompt.trim());
+    }
+
+    return parts.join('\n\n');
+  }
+}
+
+/// Shuffle and draw cards from the deck (kept compatible with existing callers)
 class CardDeck {
   final List<PromptCard> _cards;
   final Random _random = Random();
@@ -489,9 +996,78 @@ class CardDeck {
     return _cards.take(count).toList();
   }
 
+  List<PromptCard> drawForDeck(StarterDeck deck, {int count = 7}) {
+    final byId = {for (final c in fullDeck) c.id: c};
+    final cards = deck.cardIds
+        .map((id) => byId[id])
+        .whereType<PromptCard>()
+        .toList();
+    if (cards.length >= count) {
+      return cards.take(count).toList();
+    }
+    final remaining = fullDeck.where((c) => !cards.contains(c)).toList()
+      ..shuffle(_random);
+    return [...cards, ...remaining.take(count - cards.length)];
+  }
+
+  List<PromptCard> drawBalanced(int count) {
+    final clubs = _cards.where((c) => c.suit == CardSuit.clubs).toList()
+      ..shuffle(_random);
+    final spades = _cards.where((c) => c.suit == CardSuit.spades).toList()
+      ..shuffle(_random);
+    final diamonds = _cards.where((c) => c.suit == CardSuit.diamonds).toList()
+      ..shuffle(_random);
+    final hearts = _cards.where((c) => c.suit == CardSuit.hearts).toList()
+      ..shuffle(_random);
+
+    final hand = <PromptCard>[
+      if (clubs.isNotEmpty) clubs.first,
+      ...spades.take(2),
+      ...diamonds.take(2),
+      if (hearts.isNotEmpty) hearts.first,
+      if (clubs.length > 1) clubs[1],
+    ];
+
+    if (hand.length < count) {
+      final rest = _cards.where((c) => !hand.contains(c)).toList()
+        ..shuffle(_random);
+      hand.addAll(rest.take(count - hand.length));
+    }
+
+    return hand.take(count).toList();
+  }
+
   List<PromptCard> drawBySuit(CardSuit suit, int count) {
     final filtered = _cards.where((c) => c.suit == suit).toList();
     filtered.shuffle(_random);
     return filtered.take(count).toList();
+  }
+
+  /// Export the current hand + active Jokers as a shareable `.deck.yaml` file.
+  static String exportDeckYaml({
+    required String deckName,
+    required List<PromptCard> hand,
+    required List<JokerCard> jokers,
+  }) {
+    String q(String s) =>
+        '"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')}"';
+    final buf = StringBuffer()
+      ..writeln('# Deckcode workflow deck (.deck.yaml)')
+      ..writeln('name: ${q(deckName)}')
+      ..writeln('jokers:');
+    for (final j in jokers.where((j) => j.isActive)) {
+      buf.writeln('  - id: ${j.id}');
+      buf.writeln('    name: ${q(j.name)}');
+      buf.writeln('    rule: ${q(j.rulePrompt)}');
+    }
+    buf.writeln('cards:');
+    for (final c in hand) {
+      buf.writeln('  - id: ${c.id}');
+      buf.writeln('    suit: ${c.suit.name}');
+      buf.writeln('    title: ${q(c.title)}');
+      buf.writeln('    role: ${c.role.name}');
+      buf.writeln('    prompt: ${q(c.prompt)}');
+    }
+    return buf.toString();
   }
 }

@@ -10,11 +10,11 @@ part of 'card_queue_provider.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(CardQueue)
-const cardQueueProvider = CardQueueProvider._();
+final cardQueueProvider = CardQueueProvider._();
 
 final class CardQueueProvider
     extends $NotifierProvider<CardQueue, CardQueueState> {
-  const CardQueueProvider._()
+  CardQueueProvider._()
     : super(
         from: null,
         argument: null,
@@ -47,8 +47,7 @@ abstract class _$CardQueue extends $Notifier<CardQueueState> {
   CardQueueState build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<CardQueueState, CardQueueState>;
     final element =
         ref.element
@@ -58,6 +57,6 @@ abstract class _$CardQueue extends $Notifier<CardQueueState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

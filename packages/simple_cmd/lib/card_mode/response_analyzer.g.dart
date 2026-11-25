@@ -11,7 +11,7 @@ part of 'response_analyzer.dart';
 /// Provider for the response analyzer
 
 @ProviderFor(responseAnalyzer)
-const responseAnalyzerProvider = ResponseAnalyzerProvider._();
+final responseAnalyzerProvider = ResponseAnalyzerProvider._();
 
 /// Provider for the response analyzer
 
@@ -24,7 +24,7 @@ final class ResponseAnalyzerProvider
         >
     with $Provider<ResponseAnalyzer> {
   /// Provider for the response analyzer
-  const ResponseAnalyzerProvider._()
+  ResponseAnalyzerProvider._()
     : super(
         from: null,
         argument: null,

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 enum StatusType { info, success, warning, error }
@@ -43,7 +42,7 @@ class EphemeralStatusWidget extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: color.withValues(alpha: 0.2)),
         ),
         child: Row(
@@ -58,7 +57,8 @@ class EphemeralStatusWidget extends StatelessWidget {
             Flexible(
               child: Text(
                 text,
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'PlexSans',
                   fontSize: 13,
                   color: colorScheme.onSurface.withValues(alpha: 0.8),
                   fontWeight: FontWeight.w500,
@@ -126,7 +126,8 @@ class ThinkingIndicator extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
                   'Thinking...',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'PlexSans',
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: colorScheme.onSurface.withValues(alpha: 0.6),

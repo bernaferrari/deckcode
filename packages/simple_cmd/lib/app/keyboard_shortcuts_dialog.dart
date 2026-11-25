@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 import 'package:simple_cmd/app/keyboard_shortcuts.dart';
 
 /// Dialog showing all available keyboard shortcuts
@@ -19,7 +19,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
 
     return Dialog(
       backgroundColor: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400, maxHeight: 500),
         child: Padding(
@@ -34,7 +34,8 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                   const SizedBox(width: 12),
                   Text(
                     'Keyboard Shortcuts',
-                    style: GoogleFonts.outfit(
+                    style: TextStyle(
+                      fontFamily: 'PlexSans',
                       fontSize: 20,
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onSurface,
@@ -54,6 +55,21 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
+                    _buildSection(context, 'Deckcode Table', [
+                      (
+                        'Play Hand',
+                        'Execute selected 1–4 card combo',
+                        const SingleActivator(
+                          LogicalKeyboardKey.enter,
+                          meta: true,
+                        ),
+                      ),
+                      (
+                        'Clear Selection',
+                        'Deselect stacked cards in hand',
+                        const SingleActivator(LogicalKeyboardKey.escape),
+                      ),
+                    ]),
                     _buildSection(context, 'Session Management', [
                       allShortcuts[0], // New Session
                       allShortcuts[1], // Close Session
@@ -97,7 +113,8 @@ class KeyboardShortcutsDialog extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Text(
             title,
-            style: GoogleFonts.inter(
+            style: TextStyle(
+              fontFamily: 'PlexSans',
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: colorScheme.primary,
@@ -128,7 +145,8 @@ class KeyboardShortcutsDialog extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'PlexSans',
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: colorScheme.onSurface,
@@ -136,7 +154,8 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                 ),
                 Text(
                   description,
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'PlexSans',
                     fontSize: 11,
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -155,7 +174,8 @@ class KeyboardShortcutsDialog extends StatelessWidget {
             ),
             child: Text(
               AppShortcuts.format(shortcut),
-              style: GoogleFonts.firaCode(
+              style: TextStyle(
+                fontFamily: 'PlexMono',
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: colorScheme.onSurface,

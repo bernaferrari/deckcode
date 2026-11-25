@@ -8,4 +8,3 @@ environment:
 workspace:
   - packages/simple_cmd
   - packages/codex_acp
-  - packages/claude_code_acp

@@ -32,19 +32,31 @@ class SettingsService {
       final Map<String, dynamic> json = jsonDecode(content);
       final List<dynamic> agentsJson = json['agents'] ?? [];
 
-      return agentsJson
+      final saved = agentsJson
           .map((a) => AgentConfig.fromJson(a as Map<String, dynamic>))
           .toList();
+      return _withCurrentPresets(saved);
     } catch (_) {
       return AgentConfig.knownAgents();
     }
+  }
+
+  /// Known agents always use the current launch command; only the user's
+  /// on/off choice is kept. New presets are added, retired ones dropped.
+  List<AgentConfig> _withCurrentPresets(List<AgentConfig> saved) {
+    final byId = {for (final a in saved) a.id: a};
+    return [
+      for (final preset in AgentConfig.knownAgents())
+        preset.copyWith(isEnabled: byId[preset.id]?.isEnabled ?? false),
+      ...saved.where((a) => !a.isKnown),
+    ];
   }
 
   Future<List<AgentConfig>> _initializeKnownAgents() async {
     final agents = <AgentConfig>[];
 
     for (final agent in AgentConfig.knownAgents()) {
-      final isAvailable = await checkAgentAvailable(agent.command);
+      final isAvailable = await isInstalled(agent);
       agents.add(agent.copyWith(isEnabled: isAvailable));
     }
 
@@ -53,10 +65,22 @@ class SettingsService {
     return agents;
   }
 
+  /// The vendor CLI that signals a user actually uses an agent. Presets run
+  /// through `npx`, which is present for everyone with Node.
+  static const _signatureCommands = {
+    'claude-code': 'claude',
+    'codex': 'codex',
+    'gemini-cli': 'gemini',
+    'copilot': 'copilot',
+    'qwen': 'qwen',
+  };
+
+  Future<bool> isInstalled(AgentConfig agent) =>
+      checkAgentAvailable(_signatureCommands[agent.id] ?? agent.command);
+
   Future<bool> checkAgentAvailable(String command) async {
     try {
-      final result = await Process.run('which', [command]);
-      return result.exitCode == 0 && result.stdout.toString().trim().isNotEmpty;
+      return await ShellEnvironment.which(command) != null;
     } catch (_) {
       return false;
     }

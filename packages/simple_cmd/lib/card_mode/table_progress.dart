@@ -1,0 +1,179 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'dealer.dart';
+
+/// What the player has earned across sessions: Jokers, habits the table has
+/// noticed, combos found, and goals cleared.
+class TableProgress {
+  final Set<String> ownedJokers;
+
+  /// Owned rules the player has switched off.
+  final Set<String> offJokers;
+  final Map<String, int> habits;
+  final Map<String, int> declinedAt;
+  final Set<String> combos;
+  final int goalsCleared;
+
+  const TableProgress({
+    this.ownedJokers = Dealer.startingJokers,
+    this.offJokers = const {},
+    this.habits = const {},
+    this.declinedAt = const {},
+    this.combos = const {},
+    this.goalsCleared = 0,
+  });
+
+  TableProgress copyWith({
+    Set<String>? ownedJokers,
+    Set<String>? offJokers,
+    Map<String, int>? habits,
+    Map<String, int>? declinedAt,
+    Set<String>? combos,
+    int? goalsCleared,
+  }) => TableProgress(
+    ownedJokers: ownedJokers ?? this.ownedJokers,
+    offJokers: offJokers ?? this.offJokers,
+    habits: habits ?? this.habits,
+    declinedAt: declinedAt ?? this.declinedAt,
+    combos: combos ?? this.combos,
+    goalsCleared: goalsCleared ?? this.goalsCleared,
+  );
+
+  Map<String, Object> toJson() => {
+    'ownedJokers': ownedJokers.toList(),
+    'offJokers': offJokers.toList(),
+    'habits': habits,
+    'declinedAt': declinedAt,
+    'combos': combos.toList(),
+    'goalsCleared': goalsCleared,
+  };
+
+  factory TableProgress.fromJson(Map<String, dynamic> json) {
+    Map<String, int> counts(Object? raw) => {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (e.value is num) e.key.toString(): (e.value as num).toInt(),
+    };
+    Set<String> names(Object? raw) => {
+      if (raw is List)
+        for (final v in raw) v.toString(),
+    };
+    return TableProgress(
+      ownedJokers: json.containsKey('ownedJokers')
+          ? names(json['ownedJokers'])
+          : Dealer.startingJokers,
+      offJokers: names(json['offJokers']),
+      habits: counts(json['habits']),
+      declinedAt: counts(json['declinedAt']),
+      combos: names(json['combos']),
+      goalsCleared: (json['goalsCleared'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static const _key = 'deckcode.progress.v1';
+
+  static Future<TableProgress> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (raw == null) return const TableProgress();
+      return TableProgress.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return const TableProgress();
+    }
+  }
+
+  Future<void> save() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, jsonEncode(toJson()));
+    } catch (_) {
+      // Progress is a nicety; never break play over it.
+    }
+  }
+}
+
+/// Finds agent skills (folders holding a SKILL.md) in the project and the
+/// user's home, and the project's own rules file.
+class SkillLibrary {
+  static const _roots = [
+    '.cursor/skills',
+    '.claude/skills',
+    '.agents/skills',
+    '.codex/skills',
+  ];
+  static const rulesFiles = ['AGENTS.md', 'CLAUDE.md', '.cursorrules'];
+
+  static Future<List<SkillInfo>> scan(String? projectDir) async {
+    final home = Platform.environment['HOME'];
+    final seen = <String>{};
+    final out = <SkillInfo>[];
+    Future<void> visit(String base, {required bool inProject}) async {
+      for (final root in _roots) {
+        final dir = Directory('$base/$root');
+        try {
+          if (!await dir.exists()) continue;
+          await for (final entry in dir.list(followLinks: true)) {
+            if (entry is! Directory) continue;
+            final file = File('${entry.path}/SKILL.md');
+            if (!await file.exists()) continue;
+            final skill = parse(
+              await file.readAsString(),
+              path: file.path,
+              inProject: inProject,
+            );
+            if (skill != null && seen.add(skill.name)) out.add(skill);
+          }
+        } catch (_) {
+          // Unreadable folders are skipped.
+        }
+      }
+    }
+
+    if (projectDir != null) await visit(projectDir, inProject: true);
+    if (home != null && home != projectDir) {
+      await visit(home, inProject: false);
+    }
+    return out;
+  }
+
+  /// Reads `name` and `description` from SKILL.md front matter.
+  static SkillInfo? parse(
+    String text, {
+    required String path,
+    bool inProject = false,
+  }) {
+    final match = RegExp(r'^---\s*\n([\s\S]*?)\n---').firstMatch(text);
+    if (match == null) return null;
+    String? field(String key) {
+      final m = RegExp(
+        '^$key:\\s*(.+)\$',
+        multiLine: true,
+      ).firstMatch(match.group(1)!);
+      final v = m?.group(1)?.trim();
+      if (v == null || v.isEmpty) return null;
+      return v.replaceAll(RegExp(r'''^["']|["']$'''), '');
+    }
+
+    final name = field('name');
+    final description = field('description');
+    if (name == null || description == null) return null;
+    return SkillInfo(
+      name: name,
+      description: description,
+      path: path,
+      inProject: inProject,
+    );
+  }
+
+  static Future<String?> rulesFile(String? projectDir) async {
+    if (projectDir == null) return null;
+    for (final name in rulesFiles) {
+      if (await File('$projectDir/$name').exists()) return name;
+    }
+    return null;
+  }
+}

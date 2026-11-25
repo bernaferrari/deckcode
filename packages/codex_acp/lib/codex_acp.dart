@@ -1,12 +1,10 @@
 library codex_acp;
 
-export 'src/acp_agent_server.dart';
-export 'src/acp_client.dart';
 export 'src/acp_agent_client.dart';
+export 'src/acp_config.dart';
+export 'src/acp_connection.dart';
+export 'src/acp_local_handler.dart';
+export 'src/acp_registry.dart';
 export 'src/agent_config.dart';
-export 'src/agent_adapter.dart';
 export 'src/local_shell_adapter.dart';
-export 'src/claude_adapter.dart';
-// Moved here
-
-// Export other core ACP classes
+export 'src/demo_agent_adapter.dart';

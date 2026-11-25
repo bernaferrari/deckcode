@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:simple_cmd/terminal/terminal_provider.dart';
 import 'package:simple_cmd/terminal/widgets/slash_command_popup.dart';
 
@@ -125,7 +124,10 @@ class _CommandInputState extends ConsumerState<CommandInput> {
         color: Theme.of(context).colorScheme.surface,
         child: Row(
           children: [
-            Text('>', style: GoogleFonts.ibmPlexMono(color: Colors.green)),
+            Text(
+              '>',
+              style: TextStyle(fontFamily: 'PlexMono', color: Colors.green),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Focus(
@@ -133,11 +135,12 @@ class _CommandInputState extends ConsumerState<CommandInput> {
                 child: TextField(
                   controller: _controller,
                   focusNode: _focusNode,
-                  style: GoogleFonts.ibmPlexMono(),
+                  style: TextStyle(fontFamily: 'PlexMono'),
                   decoration: InputDecoration(
                     border: InputBorder.none,
                     hintText: 'Type / for commands, ! for shell...',
-                    hintStyle: GoogleFonts.ibmPlexMono(
+                    hintStyle: TextStyle(
+                      fontFamily: 'PlexMono',
                       color: Theme.of(
                         context,
                       ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),

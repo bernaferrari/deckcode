@@ -1,170 +1,195 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:simple_cmd/theme/deck_icons.dart';
+import 'package:simple_cmd/theme/app_type.dart';
 
+enum PlanStepState { pending, active, done }
+
+/// Splits a plan line (`[x] …`, `[>] …`, `- [ ] …`) into its state and text.
+(PlanStepState, String) parsePlanStep(String item) {
+  final match = RegExp(r'^(?:- )?\[([ x>])\] ?').firstMatch(item.trim());
+  final text = item.trim().substring(match?.end ?? 0);
+  final state = switch (match?.group(1)) {
+    'x' => PlanStepState.done,
+    '>' => PlanStepState.active,
+    _ => PlanStepState.pending,
+  };
+  return (state, text.startsWith('- ') ? text.substring(2) : text);
+}
+
+/// The agent's checklist for this turn.
 class PlanWidget extends StatelessWidget {
   final List<String> items;
 
-  const PlanWidget({super.key, required this.items});
+  /// The agent is working on this plan right now; otherwise the active step
+  /// is shown as where it stopped, not as spinning.
+  final bool live;
+
+  const PlanWidget({super.key, required this.items, this.live = true});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-
     if (items.isEmpty) return const SizedBox.shrink();
 
-    // Parse items for status
-    int completed = 0;
-    final parsedItems = items.map((item) {
-      var text = item.trim();
-      var isDone = false;
-      if (text.startsWith('- [x]') || text.startsWith('[x]')) {
-        isDone = true;
-        text = text.replaceAll(RegExp(r'^-? ?\[x\] ?'), '');
-      } else if (text.startsWith('- [ ]') || text.startsWith('[ ]')) {
-        text = text.replaceAll(RegExp(r'^-? ?\[ \] ?'), '');
-      } else if (text.startsWith('- ')) {
-        text = text.substring(2);
-      }
-      if (isDone) completed++;
-      return (text: text, isDone: isDone);
-    }).toList();
+    final steps = items.map(parsePlanStep).toList();
+    final done = steps.where((s) => s.$1 == PlanStepState.done).length;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.5);
 
-    final total = items.length;
-    final progress = total > 0 ? completed / total : 0.0;
-    final isAllDone = completed == total && total > 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'PLAN  ·  $done OF ${steps.length}',
+            style: AppType.sans(
+              size: 10,
+              weight: FontWeight.w600,
+              letterSpacing: 1.2,
+              color: muted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final (state, text) in steps)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 22,
+                    height: 18,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: switch (state) {
+                        PlanStepState.done => DeckIcon(
+                          DeckGlyph.check,
+                          size: 14,
+                          weight: 2,
+                          color: muted,
+                        ),
+                        PlanStepState.active => _ActiveDot(live: live),
+                        PlanStepState.pending => Container(
+                          width: 7,
+                          height: 7,
+                          margin: const EdgeInsets.only(left: 2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: muted),
+                          ),
+                        ),
+                      },
+                    ),
+                  ),
+                  Expanded(
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 200),
+                      style: AppType.sans(
+                        size: 13,
+                        weight: state == PlanStepState.active
+                            ? FontWeight.w500
+                            : FontWeight.w400,
+                        color: state == PlanStepState.done
+                            ? muted
+                            : colorScheme.onSurface.withValues(
+                                alpha: state == PlanStepState.active ? 1 : 0.75,
+                              ),
+                      ).copyWith(height: 1.4),
+                      child: Text(text),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        padding: const EdgeInsets.all(16),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.85,
-        ),
+/// The step being worked on: a gold dot that pulses while the agent works,
+/// and a half-filled ring once the turn has ended there.
+class _ActiveDot extends StatefulWidget {
+  final bool live;
+  const _ActiveDot({required this.live});
+
+  @override
+  State<_ActiveDot> createState() => _ActiveDotState();
+}
+
+class _ActiveDotState extends State<_ActiveDot>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_ActiveDot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    if (widget.live && !_c.isAnimating) {
+      _c.repeat(reverse: true);
+    } else if (!widget.live) {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const gold = Color(0xFFE2B04A);
+    if (!widget.live) {
+      return Container(
+        width: 9,
+        height: 9,
+        margin: const EdgeInsets.only(left: 1),
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainer.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.2),
+          shape: BoxShape.circle,
+          border: Border.all(color: gold, width: 1.4),
+          gradient: const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [gold, gold, Color(0x00E2B04A), Color(0x00E2B04A)],
+            stops: [0, 0.5, 0.5, 1],
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        value: progress,
-                        strokeWidth: 3,
-                        backgroundColor: colorScheme.onSurface.withValues(
-                          alpha: 0.1,
-                        ),
-                        color: isAllDone ? Colors.green : colorScheme.primary,
-                      ),
-                    ),
-                    if (isAllDone)
-                      Icon(Icons.check, size: 12, color: Colors.green),
-                  ],
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'Plan',
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (isAllDone ? Colors.green : colorScheme.primary)
-                        .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '$completed of $total Done',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isAllDone ? Colors.green : colorScheme.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ...parsedItems.asMap().entries.map((entry) {
-              final item = entry.value;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                          item.isDone
-                              ? Icons.check_circle_rounded
-                              : Icons.radio_button_unchecked_rounded,
-                          size: 16,
-                          color: item.isDone
-                              ? Colors.green
-                              : colorScheme.onSurface.withValues(alpha: 0.3),
-                        )
-                        .animate(target: item.isDone ? 1 : 0)
-                        .scale(
-                          duration: 200.ms,
-                          curve: Curves.easeOutBack,
-                          begin: const Offset(0.8, 0.8),
-                          end: const Offset(1, 1),
-                        ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child:
-                          Text(
-                                item.text,
-                                style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  height: 1.4,
-                                  color: item.isDone
-                                      ? colorScheme.onSurface.withValues(
-                                          alpha: 0.6,
-                                        )
-                                      : colorScheme.onSurface.withValues(
-                                          alpha: 0.9,
-                                        ),
-                                  decoration: item.isDone
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                  decorationColor: colorScheme.onSurface
-                                      .withValues(alpha: 0.3),
-                                ),
-                              )
-                              .animate(target: item.isDone ? 1 : 0)
-                              .tint(
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.5,
-                                ),
-                                duration: 300.ms,
-                              ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = Curves.easeInOut.transform(_c.value);
+        return Container(
+          width: 9,
+          height: 9,
+          margin: const EdgeInsets.only(left: 1),
+          decoration: BoxDecoration(
+            color: gold,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: gold.withValues(alpha: 0.25 + 0.35 * t),
+                blurRadius: 3 + 5 * t,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

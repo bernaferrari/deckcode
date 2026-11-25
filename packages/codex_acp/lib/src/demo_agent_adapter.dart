@@ -1,0 +1,494 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:uuid/uuid.dart';
+import 'acp_agent_client.dart';
+import 'acp_config.dart';
+
+/// Built-in simulated ACP agent so anyone can immediately experience
+/// playing card combos, Jokers, live tool calls, and streaming output
+/// with zero CLI or API key setup.
+class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
+  final _messageController = StreamController<Map<String, dynamic>>.broadcast();
+  final _random = Random();
+  String? _sessionId;
+  bool _cancelled = false;
+
+  List<AcpConfigOption> _configOptions = const [
+    AcpConfigOption(
+      id: 'model',
+      name: 'Model',
+      category: 'model',
+      currentValue: 'dealer-fast',
+      values: [
+        AcpConfigValue(
+          value: 'dealer-fast',
+          name: 'Dealer Fast',
+          description: 'Quick hands, light reasoning',
+        ),
+        AcpConfigValue(
+          value: 'dealer-deep',
+          name: 'Dealer Deep',
+          description: 'Slower, thinks every move through',
+        ),
+      ],
+    ),
+    AcpConfigOption(
+      id: 'thought_level',
+      name: 'Reasoning',
+      category: 'thought_level',
+      currentValue: 'medium',
+      values: [
+        AcpConfigValue(value: 'low', name: 'Low'),
+        AcpConfigValue(value: 'medium', name: 'Medium'),
+        AcpConfigValue(value: 'high', name: 'High'),
+      ],
+    ),
+  ];
+
+  @override
+  List<AcpConfigOption> get configOptions => _configOptions;
+
+  @override
+  Future<void> setConfigOption(String id, String value) async {
+    _configOptions = [
+      for (final o in _configOptions) o.id == id ? o.withValue(value) : o,
+    ];
+  }
+
+  @override
+  Stream<Map<String, dynamic>> get onUpdate => _messageController.stream;
+
+  @override
+  String? get sessionId => _sessionId;
+
+  @override
+  Future<Map<String, dynamic>> initialize() async {
+    _sessionId = const Uuid().v4();
+    return {
+      'protocolVersion': 1,
+      'agentCapabilities': {'streaming': true, 'plans': true, 'tools': true},
+      'agentInfo': {
+        'name': 'demo',
+        'title': 'Arcade Demo Agent',
+        'version': '2026.1',
+      },
+    };
+  }
+
+  @override
+  Future<String?> createSession({String? cwd}) async {
+    return _sessionId;
+  }
+
+  @override
+  Future<Map<String, dynamic>> prompt(
+    String text, {
+    List<Map<String, dynamic>>? images,
+  }) async {
+    _cancelled = false;
+    final scenario = _pickScenario(text);
+    final activeJokers = _extractJokers(text);
+
+    // 1. Think out loud before acting
+    for (final word in _thoughtFor(text, scenario, activeJokers).split(' ')) {
+      if (_cancelled) return {'stopReason': 'cancelled'};
+      _emitThoughtChunk('$word ');
+      await _pause(28 + _random.nextInt(30));
+    }
+    await _pause(250);
+
+    // 2. Emit the plan, then tick steps off as the tools run
+    final steps = [
+      for (final s in scenario.planSteps)
+        s.replaceFirst(RegExp(r'^- \[[ x]\] '), ''),
+    ];
+    var done = 0;
+    _emitPlan(steps, done);
+    await _pause(300);
+    if (_cancelled) return {'stopReason': 'cancelled'};
+
+    for (final tool in scenario.tools) {
+      if (_cancelled) return {'stopReason': 'cancelled'};
+      final callId = const Uuid().v4();
+      _emitToolCall(callId: callId, title: tool.title, status: 'running');
+      await _pause(700 + _random.nextInt(500));
+      if (_cancelled) return {'stopReason': 'cancelled'};
+      _emitToolCallUpdate(
+        callId: callId,
+        title: tool.title,
+        status: 'completed',
+        output: tool.output,
+      );
+      _emitPlan(steps, ++done);
+      await _pause(200);
+    }
+    _emitPlan(steps, steps.length);
+
+    // 3. Build markdown response reflecting active Jokers
+    final buffer = StringBuffer(scenario.responseMarkdown);
+    if (activeJokers.isNotEmpty) {
+      buffer.writeln();
+      buffer.writeln('---');
+      buffer.writeln(
+        '**House rules:** ${activeJokers.map((j) => '`$j`').join(' · ')}',
+      );
+    }
+
+    // 4. Stream chunks smoothly
+    final fullText = buffer.toString();
+    final words = fullText.split(' ');
+    for (int i = 0; i < words.length; i += 6) {
+      if (_cancelled) return {'stopReason': 'cancelled'};
+      final end = min(i + 6, words.length);
+      final chunk =
+          words.sublist(i, end).join(' ') + (end < words.length ? ' ' : '');
+      _emitTextChunk(chunk);
+      await _pause(14);
+    }
+
+    return {'stopReason': 'end_turn'};
+  }
+
+  List<String> _extractJokers(String prompt) {
+    final match = RegExp(
+      r'\[(?:JOKERS|HOUSE RULES):\s*([^\]]+)\]',
+    ).firstMatch(prompt);
+    if (match == null) return const [];
+    return match
+        .group(1)!
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  _DemoScenario _pickScenario(String prompt) {
+    final lower = prompt.toLowerCase();
+
+    if (lower.contains('test') || lower.contains('regression')) {
+      return const _DemoScenario(
+        planSteps: [
+          '- [x] Locate changed modules and untested branches',
+          '- [x] Write isolated unit & widget test cases',
+          '- [x] Execute test suite and verify assertions',
+        ],
+        tools: [
+          _DemoTool(
+            title: 'read_file · lib/card_mode/table_provider.dart',
+            output: 'Read 184 lines · identified 3 state transitions',
+          ),
+          _DemoTool(
+            title: 'run_command · flutter test test/card_combo_test.dart',
+            output: '00:01 +7: All tests passed!\nExit code: 0',
+          ),
+        ],
+        responseMarkdown: '''### Regression Tests Added
+
+Wrote **7 focused test cases** covering combo detection, Joker multiplier stacking, and sequential hand execution:
+
+```dart
+test('Context + Code + Verify yields Ship-Safe Straight x3.0', () {
+  final combo = ComboDetector.evaluate(
+    [gitDiffCard, patchBugCard, addTestsCard],
+    const [],
+  );
+  expect(combo.name, 'Ship-Safe Straight');
+  expect(combo.baseMultiplier, 3.0);
+});
+```
+
+All assertions pass cleanly (`Exit code: 0`, 0 skipped).''',
+      );
+    }
+
+    if (lower.contains('security') || lower.contains('vulnerab')) {
+      return const _DemoScenario(
+        planSteps: [
+          '- [x] Scan command execution & file I/O boundaries',
+          '- [x] Check path traversal and secret exposure guards',
+          '- [x] Report severity-ranked findings with patches',
+        ],
+        tools: [
+          _DemoTool(
+            title: 'grep_search · Process.run|File\\(',
+            output: 'Scanned 24 Dart files · 4 shell boundaries inspected',
+          ),
+          _DemoTool(
+            title: 'dart analyze --fatal-warnings',
+            output: 'Analyzing simple_cmd... No issues found!',
+          ),
+        ],
+        responseMarkdown: '''### Security Audit Complete
+
+- **High:** Avoid passing unescaped user paths directly into `sh -c` when invoking `git` subcommands — pass argument lists directly to `Process.run('git', [...])`.
+- **Medium:** Sensitive file filter in context injection currently matches `.env` and `.pem`; consider adding `*.keystore` and `service-account*.json`.
+- **Pass:** No hardcoded API tokens or credentials detected in workspace.''',
+      );
+    }
+
+    if (lower.contains('bug') ||
+        lower.contains('fix') ||
+        lower.contains('debug')) {
+      return const _DemoScenario(
+        planSteps: [
+          '- [x] Inspect recent git diff and state equality',
+          '- [x] Reproduce edge case in session streaming updates',
+          '- [x] Patch root cause and confirm analyzer clean',
+        ],
+        tools: [
+          _DemoTool(
+            title: 'run_command · git diff --stat',
+            output: ' 3 files changed, 64 insertions(+), 18 deletions(-)',
+          ),
+          _DemoTool(
+            title: 'edit_file · lib/terminal/models/session.dart',
+            output:
+                'Patched Equatable props to track live streaming updates (+2/-1)',
+          ),
+        ],
+        responseMarkdown: '''### Bug Isolated & Patched
+
+Found a subtle state-equality bug where in-place token streaming kept `history.length` unchanged, causing `select()` listeners to miss incremental updates.
+
+```diff
+- List<Object?> get props => [id, name, connectionState, history.length];
++ List<Object?> get props => [id, name, connectionState, history, statusMessage];
+```
+
+Verified with analyzer and streaming playback — updates now trigger immediately on every chunk.''',
+      );
+    }
+
+    if (lower.contains('review') ||
+        lower.contains('audit') ||
+        lower.contains('critique')) {
+      return const _DemoScenario(
+        planSteps: [
+          '- [x] Read uncommitted git diff across workspace',
+          '- [x] Evaluate architecture, error handling, and UX states',
+          '- [x] Synthesize actionable staff-level review notes',
+        ],
+        tools: [
+          _DemoTool(
+            title: 'run_command · git status --short',
+            output:
+                'M packages/simple_cmd/lib/card_mode/playing_card.dart\nM packages/simple_cmd/lib/card_mode/card_mode_screen.dart',
+          ),
+          _DemoTool(
+            title: 'dart analyze',
+            output: 'Analyzing simple_cmd... No issues found!',
+          ),
+        ],
+        responseMarkdown: '''### Code Review Summary
+
+**What looks strong**
+- Clean separation between card domain models (`PromptCard`, `JokerCard`, `HandCombo`) and 3D presentation widgets.
+- Sequential hand execution reuses the ACP transport cleanly without blocking the UI thread.
+
+**Suggested polish**
+1. Guard against rapid double-taps on **Play Hand** while a hand is already executing.
+2. Add keyboard shortcut `⌘↵` directly on the table so power users never leave the keyboard.''',
+      );
+    }
+
+    if (lower.contains('refactor') ||
+        lower.contains('optim') ||
+        lower.contains('perf')) {
+      return const _DemoScenario(
+        planSteps: [
+          '- [x] Profile widget rebuilds and painter allocations',
+          '- [x] Isolate hot CustomPainter layers with RepaintBoundary',
+          '- [x] Confirm frame times stay under 8ms at 120Hz',
+        ],
+        tools: [
+          _DemoTool(
+            title: 'read_file · lib/card_mode/playing_card.dart',
+            output: 'Analyzed animation controllers and paint complexity',
+          ),
+          _DemoTool(
+            title: 'edit_file · lib/card_mode/playing_card.dart',
+            output:
+                'Wrapped specular sheen painter in RepaintBoundary (+14/-9)',
+          ),
+        ],
+        responseMarkdown: '''### Performance Refactor Applied
+
+- Wrapped individual 3D card faces in `RepaintBoundary` so hover tilt on one card never repaints sibling cards in the fan.
+- Replaced per-frame `LinearGradient` allocations during idle state with conditional foil painting only when hovered, selected, or marked foil.
+- Estimated idle GPU cost reduced by **~65%** while keeping 120fps hover tilt silky smooth.''',
+      );
+    }
+
+    return const _DemoScenario(
+      planSteps: [
+        '- [x] Gather workspace context and active constraints',
+        '- [x] Synthesize focused implementation plan',
+        '- [x] Verify outputs against project conventions',
+      ],
+      tools: [
+        _DemoTool(
+          title: 'list_files · packages/simple_cmd/lib',
+          output: '42 Dart files indexed · Riverpod + AutoRoute + ACP detected',
+        ),
+        _DemoTool(
+          title: 'dart analyze',
+          output: 'Analyzing simple_cmd... No issues found!',
+        ),
+      ],
+      responseMarkdown: '''### Action Executed
+
+Completed your card against the current workspace context.
+
+- **Context inspected:** workspace structure, active session state, and recent changes.
+- **Result:** Clean pass with zero warnings. Ready for your next card or follow-up combo!''',
+    );
+  }
+
+  String _thoughtFor(
+    String prompt,
+    _DemoScenario scenario,
+    List<String> jokers,
+  ) {
+    final ask = prompt
+        .split('\n')
+        .map((l) => l.trim())
+        .firstWhere(
+          (l) => l.isNotEmpty && !l.startsWith('['),
+          orElse: () => 'the request',
+        );
+    final short = ask.length > 70 ? '${ask.substring(0, 70)}…' : ask;
+    final rules = jokers.isEmpty
+        ? ''
+        : ' The standing rules are ${jokers.join(' and ')}, so I should keep that in mind before editing anything.';
+    final first = scenario.tools.first.title.split(' · ').last;
+    return 'The ask is "$short". Before changing code I want to see what is '
+        'actually there, so I will start with $first.$rules I will '
+        'check my work with a quick verification pass at the end.';
+  }
+
+  void _emitThoughtChunk(String text) {
+    _messageController.add({
+      'method': 'session/update',
+      'params': {
+        'sessionId': _sessionId,
+        'update': {
+          'sessionUpdate': 'agent_thought_chunk',
+          'content': {'type': 'text', 'text': text},
+        },
+      },
+    });
+  }
+
+  void _emitPlan(List<String> steps, int done) {
+    _messageController.add({
+      'method': 'session/update',
+      'params': {
+        'sessionId': _sessionId,
+        'update': {
+          'sessionUpdate': 'plan',
+          'entries': [
+            for (final (i, s) in steps.indexed)
+              {
+                'content': s,
+                'status': i < done
+                    ? 'completed'
+                    : (i == done ? 'in_progress' : 'pending'),
+              },
+          ],
+        },
+      },
+    });
+  }
+
+  void _emitToolCall({
+    required String callId,
+    required String title,
+    required String status,
+  }) {
+    _messageController.add({
+      'method': 'session/update',
+      'params': {
+        'sessionId': _sessionId,
+        'update': {
+          'sessionUpdate': 'tool_call',
+          'toolCallId': callId,
+          'title': title,
+          'status': status,
+        },
+      },
+    });
+  }
+
+  void _emitToolCallUpdate({
+    required String callId,
+    required String title,
+    required String status,
+    required String output,
+  }) {
+    _messageController.add({
+      'method': 'session/update',
+      'params': {
+        'sessionId': _sessionId,
+        'update': {
+          'sessionUpdate': 'tool_call_update',
+          'toolCallId': callId,
+          'title': title,
+          'status': status,
+          'output': output,
+        },
+      },
+    });
+  }
+
+  void _emitTextChunk(String text) {
+    _messageController.add({
+      'method': 'session/update',
+      'params': {
+        'sessionId': _sessionId,
+        'update': {
+          'sessionUpdate': 'agent_message_chunk',
+          'content': {'type': 'text', 'text': text},
+        },
+      },
+    });
+  }
+
+  Future<void> _pause(int ms) => Future.delayed(Duration(milliseconds: ms));
+
+  @override
+  Future<void> cancel() async {
+    _cancelled = true;
+  }
+
+  @override
+  Future<void> close() async {
+    _cancelled = true;
+    await _messageController.close();
+  }
+
+  @override
+  Future<dynamic> sendRequest(String method, [dynamic params]) async => null;
+
+  @override
+  Future<void> sendNotification(String method, [dynamic params]) async {}
+}
+
+class _DemoScenario {
+  final List<String> planSteps;
+  final List<_DemoTool> tools;
+  final String responseMarkdown;
+
+  const _DemoScenario({
+    required this.planSteps,
+    required this.tools,
+    required this.responseMarkdown,
+  });
+}
+
+class _DemoTool {
+  final String title;
+  final String output;
+
+  const _DemoTool({required this.title, required this.output});
+}

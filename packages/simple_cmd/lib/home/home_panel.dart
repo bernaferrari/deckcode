@@ -1,16 +1,62 @@
-import 'dart:ui';
 import 'package:auto_route/auto_route.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:simple_cmd/terminal/terminal_provider.dart';
-import 'package:simple_cmd/app/router/app_router.dart';
-import 'package:simple_cmd/app/layout_provider.dart';
-import 'package:simple_cmd/app/settings_provider.dart';
-import 'package:simple_cmd/profiles/profile_provider.dart';
-
 import 'package:simple_cmd/app/keyboard_shortcuts_dialog.dart';
+import 'package:simple_cmd/app/layout_provider.dart';
+import 'package:simple_cmd/app/router/app_router.dart';
+import 'package:simple_cmd/card_mode/card_visuals.dart';
+import 'package:simple_cmd/profiles/profile_provider.dart';
+import 'package:simple_cmd/projects/projects_provider.dart';
+import 'package:simple_cmd/terminal/models/session.dart';
+import 'package:simple_cmd/terminal/terminal_provider.dart';
+import 'package:simple_cmd/theme/app_type.dart';
+import 'package:simple_cmd/settings/settings_screen.dart';
+import 'package:simple_cmd/theme/deck_icons.dart';
+import 'package:simple_cmd/home/project_icon.dart';
+
+/// Picks a folder and opens a fresh session in it.
+Future<void> addProjectAndStart(WidgetRef ref) async {
+  final path = await getDirectoryPath(confirmButtonText: 'Open');
+  if (path == null) return;
+  ref.read(projectsProvider.notifier).add(path);
+  await ref
+      .read(terminalProvider.notifier)
+      .createSession('New session', workingDirectory: path);
+}
+
+/// Projects with their sessions, most recently used first.
+List<(Project, List<Session>)> groupSessionsByProject(
+  List<Session> sessions,
+  List<Project> projects,
+) {
+  final groups = <Project, List<Session>>{
+    for (final p in projects) p: <Session>[],
+  };
+  final fallback = defaultProjectPath();
+  for (final s in sessions) {
+    groups
+        .putIfAbsent(Project(s.workingDirectory ?? fallback), () => [])
+        .add(s);
+  }
+  for (final list in groups.values) {
+    list.sort((a, b) => b.lastActive.compareTo(a.lastActive));
+  }
+  DateTime latest(List<Session> list) =>
+      list.isEmpty ? DateTime(0) : list.first.lastActive;
+  return groups.entries.map((e) => (e.key, e.value)).toList()
+    ..sort((a, b) => latest(b.$2).compareTo(latest(a.$2)));
+}
+
+String relativeTime(DateTime time, {DateTime? now}) {
+  final diff = (now ?? DateTime.now()).difference(time);
+  if (diff.inMinutes < 1) return 'now';
+  if (diff.inHours < 1) return '${diff.inMinutes}m';
+  if (diff.inDays < 1) return '${diff.inHours}h';
+  if (diff.inDays < 7) return '${diff.inDays}d';
+  return '${(diff.inDays / 7).floor()}w';
+}
 
 @RoutePage(name: 'HomeRoute')
 class HomePanel extends ConsumerWidget {
@@ -19,864 +65,547 @@ class HomePanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isExtended = !ref.watch(layoutProvider);
     final colorScheme = Theme.of(context).colorScheme;
-    final enabledAgents = ref.watch(settingsProvider).enabledAgents;
-    final sessions = ref.watch(terminalProvider).sessions;
-    final activeSessionId = ref.watch(terminalProvider).activeSessionId;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.fastOutSlowIn,
-      width: isExtended ? 300 : 80,
-      // No decoration here, we do it inside for glass
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            decoration: BoxDecoration(
-              color: colorScheme.surface.withValues(alpha: 0.6), // Glassy
-              border: Border(
-                right: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.1),
-                ),
-              ),
-            ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLowest,
+        border: Border(right: BorderSide(color: colorScheme.outlineVariant)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The width animates between the rail and the full sidebar; switch
+          // layouts only once there is room for the wide one.
+          final wide = constraints.maxWidth >= 200;
+          return ClipRect(
             child: OverflowBox(
               alignment: Alignment.topLeft,
-              minWidth: isExtended ? 300 : 80,
-              maxWidth: isExtended ? 300 : 80,
-              child: SizedBox(
-                width: isExtended ? 300 : 80,
-                child: SafeArea(
-                  child: Column(
-                    children: [
-                      _buildHeader(context, ref, isExtended, colorScheme),
-                      const SizedBox(height: 16),
-                      _buildNewSessionButton(
-                        context,
-                        ref,
-                        isExtended,
-                        colorScheme,
-                        enabledAgents,
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: _buildSessionsList(
-                          context,
-                          ref,
-                          isExtended,
-                          sessions,
-                          activeSessionId,
-                          colorScheme,
-                        ),
-                      ),
-
-                      _buildProfileSection(
-                        context,
-                        ref,
-                        isExtended,
-                        colorScheme,
-                      ),
-                      _buildUsageButton(context, ref, isExtended, colorScheme),
-                      _buildFooter(context, ref, isExtended, colorScheme),
-                    ],
-                  ),
-                ),
+              minWidth: wide ? constraints.maxWidth : 72,
+              maxWidth: wide ? constraints.maxWidth : 72,
+              child: SafeArea(
+                child: wide ? const _WideSidebar() : const _Rail(),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
+}
 
-  Widget _buildHeader(
-    BuildContext context,
-    WidgetRef ref,
-    bool isExtended,
-    ColorScheme colorScheme,
-  ) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        isExtended ? 24 : 0,
-        16,
-        isExtended ? 24 : 0,
-        0,
-      ),
-      child: Row(
-        mainAxisAlignment: isExtended
-            ? MainAxisAlignment.spaceBetween
-            : MainAxisAlignment.center,
-        children: [
-          if (isExtended)
-            Row(
-              children: [
-                Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 24,
-                  color: colorScheme.primary,
+class _WideSidebar extends ConsumerWidget {
+  const _WideSidebar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final terminal = ref.watch(terminalProvider);
+    final projects = ref.watch(projectsProvider);
+    final groups = groupSessionsByProject(terminal.sessions, projects);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 10, 0),
+          child: Row(
+            children: [
+              Text(
+                'Deckcode',
+                style: AppType.serif(
+                  size: 19,
+                  weight: FontWeight.w600,
+                  color: colorScheme.onSurface,
                 ),
-                const SizedBox(width: 12),
+              ),
+              const Spacer(),
+              _IconAction(
+                icon: DeckGlyph.sidebar,
+                tooltip: 'Collapse sidebar',
+                onTap: () => ref.read(layoutProvider.notifier).toggleSidebar(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: _SidebarRow(
+            onTap: () => ref
+                .read(terminalProvider.notifier)
+                .createSession('New session'),
+            child: Row(
+              children: [
+                DeckIcon(
+                  DeckGlyph.plus,
+                  size: 16,
+                  color: colorScheme.onSurface,
+                ),
+                const SizedBox(width: 10),
                 Text(
-                  'Simple CMD',
-                  style: GoogleFonts.outfit(
-                    // Using Outfit/Inter for modern look
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
+                  'New session',
+                  style: AppType.sans(
+                    size: 13,
+                    weight: FontWeight.w500,
                     color: colorScheme.onSurface,
                   ),
                 ),
+                const Spacer(),
+                _Hint('⌘N', color: colorScheme.onSurfaceVariant),
               ],
-            )
-          else
-            IconButton(
-              icon: Icon(
-                Icons.menu_rounded,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              onPressed: () =>
-                  ref.read(layoutProvider.notifier).toggleSidebar(),
-              tooltip: 'Expand',
             ),
-
-          if (isExtended)
-            IconButton(
-              icon: Icon(
-                Icons.menu_open_rounded,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              onPressed: () =>
-                  ref.read(layoutProvider.notifier).toggleSidebar(),
-              tooltip: 'Collapse',
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNewSessionButton(
-    BuildContext context,
-    WidgetRef ref,
-    bool isExtended,
-    ColorScheme colorScheme,
-    List<dynamic> agents,
-  ) {
-    // M3 Extended FAB style for Drawer
-    if (isExtended) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: SizedBox(
-          height: 56, // Standard M3 FAB height
-          child: Material(
-            color: colorScheme.primaryContainer, // standard FAB container
-            borderRadius: BorderRadius.circular(16), // M3 medium radius
-            elevation: 0,
-            child: InkWell(
-              onTap: () => _handleNewSession(ref, agents),
-              borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.edit_square,
-                      size: 24,
-                      color: colorScheme.onPrimaryContainer,
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      'New Chat',
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 10, 4),
+          child: Row(
+            children: [
+              Text(
+                'Projects',
+                style: AppType.sans(
+                  size: 12,
+                  weight: FontWeight.w500,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                 ),
               ),
-            ),
-          ),
-        ),
-      );
-    } else {
-      // Compact: Small FAB
-      return SizedBox(
-        width: 48,
-        height: 48,
-        child: Material(
-          color: colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
-          elevation: 2, // Slight elevation for compactness to pop
-          child: InkWell(
-            onTap: () => _handleNewSession(ref, agents),
-            borderRadius: BorderRadius.circular(12),
-            child: Center(
-              child: Icon(
-                Icons.edit_square,
-                size: 24,
-                color: colorScheme.onPrimaryContainer,
+              const Spacer(),
+              _IconAction(
+                icon: DeckGlyph.folderPlus,
+                tooltip: 'Add a project folder',
+                size: 15,
+                onTap: () => addProjectAndStart(ref),
               ),
-            ),
+            ],
           ),
         ),
-      );
-    }
-  }
-
-  void _handleNewSession(WidgetRef ref, List<dynamic> agents) {
-    // Create a new empty session.
-    // The OutputRenderer will detect empty history and show WelcomeScreen,
-    // allowing the user to select an agent.
-    ref
-        .read(terminalProvider.notifier)
-        .createSession(
-          'New Chat',
-          command: null, // No command = no connection = empty history
-        );
-  }
-
-  Widget _buildSessionsList(
-    BuildContext context,
-    WidgetRef ref,
-    bool isExtended,
-    List<dynamic> sessions,
-    String activeSessionId,
-    ColorScheme colorScheme,
-  ) {
-    if (sessions.isEmpty || !isExtended) return const SizedBox.shrink();
-
-    // 1. Sort by lastActive desc
-    final sorted = List<dynamic>.from(sessions)
-      ..sort((a, b) => b.lastActive.compareTo(a.lastActive));
-
-    // 2. Limit to 5
-    final limit = 5;
-    final recent = sorted.take(limit).toList();
-    final hasMore = sessions.length > limit;
-
-    // 3. Group
-    final grouped = <String, List<dynamic>>{};
-    final now = DateTime.now();
-
-    for (final s in recent) {
-      final diff = now.difference(s.lastActive);
-      String key;
-      if (diff.inMinutes < 60) {
-        key = 'Just now';
-      } else if (diff.inHours < 24 && s.lastActive.day == now.day) {
-        key = 'Today';
-      } else if (diff.inHours < 48 && s.lastActive.day == now.day - 1) {
-        key = 'Yesterday';
-      } else {
-        key = 'Older';
-      }
-      grouped.putIfAbsent(key, () => []).add(s);
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
             children: [
-              ...grouped.entries.map((entry) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (isExtended)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: Text(
-                          entry.key.toUpperCase(),
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                            color: colorScheme.onSurfaceVariant.withValues(
-                              alpha: 0.7,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ...entry.value.map((session) {
-                      final isActive = session.id == activeSessionId;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: _buildSessionItem(
-                          context,
-                          ref,
-                          session,
-                          isActive: isActive,
-                          isExtended: isExtended,
-                          colorScheme: colorScheme,
-                        ),
-                      );
-                    }),
-                  ],
-                );
-              }),
-              if (hasMore && isExtended)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12, left: 4, right: 4),
-                  child: TextButton(
-                    onPressed: () {
-                      // Navigate to full history
-                      context.router.push(const HistoryRoute());
-                    },
-                    style: TextButton.styleFrom(
-                      foregroundColor: colorScheme.secondary,
-                      alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          'View all history',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 14,
-                          color: colorScheme.secondary.withValues(alpha: 0.7),
-                        ),
-                      ],
-                    ),
-                  ),
+              for (final (project, sessions) in groups)
+                _ProjectGroup(
+                  key: ValueKey(project.path),
+                  project: project,
+                  sessions: sessions,
+                  activeSessionId: terminal.activeSessionId,
                 ),
             ],
           ),
         ),
+        Divider(height: 1, color: colorScheme.outlineVariant),
+        const _Footer(),
       ],
     );
   }
+}
 
-  Widget _buildSessionItem(
-    BuildContext context,
-    WidgetRef ref,
-    dynamic session, {
-    required bool isActive,
-    required bool isExtended,
-    required ColorScheme colorScheme,
-  }) {
-    // M3 Navigation Drawer Item style
+class _ProjectGroup extends ConsumerStatefulWidget {
+  final Project project;
+  final List<Session> sessions;
+  final String activeSessionId;
 
-    final activeColor = colorScheme.secondaryContainer;
-    final activeOnColor = colorScheme.onSecondaryContainer;
-    final inactiveOnColor = colorScheme.onSurfaceVariant;
+  const _ProjectGroup({
+    super.key,
+    required this.project,
+    required this.sessions,
+    required this.activeSessionId,
+  });
 
-    if (isExtended) {
-      return _HoverableItem(
-        onTap: () =>
-            ref.read(terminalProvider.notifier).switchSession(session.id),
-        isActive: isActive,
-        colorScheme: colorScheme,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: isActive ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  session.name,
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                    color: isActive ? activeOnColor : colorScheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+  @override
+  ConsumerState<_ProjectGroup> createState() => _ProjectGroupState();
+}
+
+class _ProjectGroupState extends ConsumerState<_ProjectGroup> {
+  static const _visible = 5;
+  bool _collapsed = false;
+  bool _showAll = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final branch = ref.watch(projectBranchProvider(widget.project.path)).value;
+    final sessions = widget.sessions;
+    final shown = _showAll ? sessions : sessions.take(_visible).toList();
+    final hasActive = sessions.any((s) => s.id == widget.activeSessionId);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MouseRegion(
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: Tooltip(
+              message: widget.project.shortPath,
+              waitDuration: const Duration(milliseconds: 700),
+              child: _SidebarRow(
+                height: 30,
+                onTap: () => setState(() => _collapsed = !_collapsed),
+                child: Row(
+                  children: [
+                    // The project's own icon; on hover it turns into the
+                    // fold chevron, as in Codex.
+                    SizedBox.square(
+                      dimension: 18,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 120),
+                        child: _hovered
+                            ? AnimatedRotation(
+                                key: const ValueKey('chevron'),
+                                turns: _collapsed ? 0 : 0.25,
+                                duration: const Duration(milliseconds: 160),
+                                curve: Curves.easeOutCubic,
+                                child: DeckIcon(
+                                  DeckGlyph.chevronRight,
+                                  size: 16,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              )
+                            : ProjectIcon(
+                                key: const ValueKey('icon'),
+                                project: widget.project,
+                                size: 18,
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            flex: 3,
+                            child: Text(
+                              widget.project.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.sans(
+                                size: 13,
+                                weight: FontWeight.w600,
+                                color: hasActive
+                                    ? colorScheme.onSurface
+                                    : colorScheme.onSurface.withValues(
+                                        alpha: 0.82,
+                                      ),
+                              ),
+                            ),
+                          ),
+                          if (branch != null) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                branch,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppType.mono(
+                                  size: 10.5,
+                                  color: colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.6),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedOpacity(
+                      opacity: _hovered ? 1 : 0,
+                      duration: const Duration(milliseconds: 120),
+                      child: _IconAction(
+                        icon: DeckGlyph.plus,
+                        tooltip: 'New session in ${widget.project.name}',
+                        size: 13,
+                        onTap: () => ref
+                            .read(terminalProvider.notifier)
+                            .createSession(
+                              'New session',
+                              workingDirectory: widget.project.path,
+                            ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (isActive || ref.read(terminalProvider).sessions.length > 1)
-                IconButton(
-                  onPressed: () {
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _collapsed
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (sessions.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(37, 4, 8, 6),
+                          child: Text(
+                            'No sessions yet',
+                            style: AppType.sans(
+                              size: 12,
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                          ),
+                        ),
+                      for (final s in shown)
+                        _SessionRow(
+                          key: ValueKey(s.id),
+                          session: s,
+                          isActive: s.id == widget.activeSessionId,
+                        ),
+                      if (sessions.length > _visible)
+                        _SidebarRow(
+                          height: 28,
+                          onTap: () => setState(() => _showAll = !_showAll),
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 27),
+                            child: Text(
+                              _showAll
+                                  ? 'Show less'
+                                  : '${sessions.length - _visible} more',
+                              style: AppType.sans(
+                                size: 12,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SessionRow extends ConsumerStatefulWidget {
+  final Session session;
+  final bool isActive;
+
+  const _SessionRow({super.key, required this.session, required this.isActive});
+
+  @override
+  ConsumerState<_SessionRow> createState() => _SessionRowState();
+}
+
+class _SessionRowState extends ConsumerState<_SessionRow> {
+  bool _hovered = false;
+  bool _editing = false;
+  late final _controller = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _startRename() {
+    _controller.text = widget.session.displayTitle;
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+    setState(() => _editing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
+  }
+
+  Future<void> _showMenu(Offset at) async {
+    final colorScheme = Theme.of(context).colorScheme;
+    final canClose = ref.read(terminalProvider).sessions.length > 1;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+      color: colorScheme.surfaceContainerHigh,
+      menuPadding: const EdgeInsets.symmetric(vertical: 4),
+      items: [
+        _menuItem('rename', 'Rename', colorScheme),
+        if (canClose) _menuItem('close', 'Close', colorScheme),
+      ],
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'rename':
+        _startRename();
+      case 'close':
+        ref.read(terminalProvider.notifier).deleteSession(widget.session.id);
+    }
+  }
+
+  PopupMenuItem<String> _menuItem(
+    String value,
+    String label,
+    ColorScheme colorScheme,
+  ) => PopupMenuItem(
+    value: value,
+    height: 32,
+    child: Text(
+      label,
+      style: AppType.sans(size: 13, color: colorScheme.onSurface),
+    ),
+  );
+
+  void _finishRename() {
+    ref
+        .read(terminalProvider.notifier)
+        .renameSession(widget.session.id, _controller.text);
+    setState(() => _editing = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final session = widget.session;
+    final isActive = widget.isActive;
+    final needsYou = session.pendingPermission != null;
+    final working = !needsYou && session.statusMessage != null;
+    final canClose = ref.watch(
+      terminalProvider.select((s) => s.sessions.length > 1),
+    );
+    final textColor = isActive
+        ? colorScheme.onSurface
+        : colorScheme.onSurface.withValues(alpha: 0.72);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onSecondaryTapUp: (details) => _showMenu(details.globalPosition),
+        child: _SidebarRow(
+          height: 32,
+          selected: isActive,
+          onTap: () =>
+              ref.read(terminalProvider.notifier).switchSession(session.id),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 27,
+                child: Center(
+                  child: needsYou
+                      ? const _StatusDot(color: CardVisuals.inkRed, pulse: true)
+                      : working
+                      ? _StatusDot(color: colorScheme.onSurface, pulse: true)
+                      : null,
+                ),
+              ),
+              Expanded(
+                child: _editing
+                    ? TextField(
+                        controller: _controller,
+                        focusNode: _focus,
+                        style: AppType.sans(
+                          size: 13,
+                          color: colorScheme.onSurface,
+                        ),
+                        cursorWidth: 1.5,
+                        decoration: const InputDecoration.collapsed(
+                          hintText: 'Session name',
+                        ),
+                        onSubmitted: (_) => _finishRename(),
+                        onTapOutside: (_) => _finishRename(),
+                      )
+                    : Text(
+                        session.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.sans(
+                          size: 13,
+                          weight: isActive ? FontWeight.w500 : FontWeight.w400,
+                          color: textColor,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 6),
+              if (_hovered && canClose && !_editing)
+                _IconAction(
+                  icon: DeckGlyph.close,
+                  tooltip: 'Close session',
+                  size: 12,
+                  onTap: () {
                     HapticFeedback.lightImpact();
                     ref
                         .read(terminalProvider.notifier)
                         .deleteSession(session.id);
                   },
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 18,
-                    color: isActive
-                        ? activeOnColor.withValues(alpha: 0.7)
-                        : inactiveOnColor,
+                )
+              else
+                Text(
+                  needsYou ? 'needs you' : relativeTime(session.lastActive),
+                  style: AppType.mono(
+                    size: 10.5,
+                    color: needsYou
+                        ? const Color(0xFFE8857D)
+                        : colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
                   ),
-                  visualDensity: VisualDensity.compact,
                 ),
+              const SizedBox(width: 4),
             ],
           ),
         ),
-      );
-    } else {
-      // Compact Rail Item
-      return Center(
-        child: Tooltip(
-          message: session.name,
-          child: _HoverableItem(
-            onTap: () =>
-                ref.read(terminalProvider.notifier).switchSession(session.id),
-            isActive: isActive,
-            colorScheme: colorScheme,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 56,
-              height: 32,
-              decoration: BoxDecoration(
-                color: isActive ? activeColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                isActive ? Icons.terminal_rounded : Icons.terminal_outlined,
-                size: 18,
-                color: isActive ? activeOnColor : colorScheme.onSurface,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
-  Widget _buildProfileSection(
-    BuildContext context,
-    WidgetRef ref,
-    bool isExtended,
-    ColorScheme colorScheme,
-  ) {
-    final profileState = ref.watch(profileProvider);
-    final activeProfile = profileState.activeProfile;
-
-    if (!isExtended) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: IconButton(
-          icon: Icon(
-            activeProfile != null
-                ? Icons.person_rounded
-                : Icons.person_outline_rounded,
-            color: activeProfile != null
-                ? colorScheme.primary
-                : colorScheme.onSurfaceVariant,
-          ),
-          onPressed: () => _showProfileMenu(context, ref, colorScheme),
-          tooltip: activeProfile?.name ?? 'Select Profile',
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showProfileMenu(context, ref, colorScheme),
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Icon(
-                  activeProfile != null
-                      ? Icons.person_rounded
-                      : Icons.person_outline_rounded,
-                  size: 24,
-                  color: activeProfile != null
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        activeProfile?.name ?? 'No Profile',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      if (activeProfile != null)
-                        Text(
-                          'Active',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            color: colorScheme.primary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.unfold_more_rounded,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
+}
 
-  void _showProfileMenu(
-    BuildContext context,
-    WidgetRef ref,
-    ColorScheme colorScheme,
-  ) {
-    final profileState = ref.read(profileProvider);
+class _Footer extends ConsumerWidget {
+  const _Footer();
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                'Agent Profile',
-                style: GoogleFonts.outfit(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              leading: Icon(
-                Icons.person_off_outlined,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              title: Text('No Profile', style: GoogleFonts.inter()),
-              selected: profileState.activeProfileId == null,
-              selectedTileColor: colorScheme.primaryContainer.withValues(
-                alpha: 0.3,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              onTap: () {
-                ref.read(profileProvider.notifier).setActive(null);
-                Navigator.pop(context);
-              },
-            ),
-            const Divider(),
-            ...profileState.profiles.map((profile) {
-              final isSelected = profile.id == profileState.activeProfileId;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: isSelected
-                      ? colorScheme.primaryContainer.withValues(alpha: 0.3)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    onTap: () {
-                      ref.read(profileProvider.notifier).setActive(profile.id);
-                      Navigator.pop(context);
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? colorScheme.primary.withValues(alpha: 0.15)
-                                  : colorScheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              _getProfileIcon(profile.iconName),
-                              size: 20,
-                              color: isSelected
-                                  ? colorScheme.primary
-                                  : colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      profile.name,
-                                      style: GoogleFonts.inter(
-                                        fontWeight: FontWeight.w600,
-                                        color: colorScheme.onSurface,
-                                      ),
-                                    ),
-                                    if (isSelected) ...[
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        Icons.check_circle_rounded,
-                                        size: 16,
-                                        color: colorScheme.primary,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerHighest
-                                        .withValues(alpha: 0.5),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: colorScheme.outlineVariant
-                                          .withValues(alpha: 0.3),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    profile.systemPrompt.length > 80
-                                        ? '"${profile.systemPrompt.substring(0, 80)}..."'
-                                        : '"${profile.systemPrompt}"',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      fontStyle: FontStyle.italic,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  IconData _getProfileIcon(String? iconName) {
-    switch (iconName) {
-      case 'architecture':
-        return Icons.architecture_rounded;
-      case 'rate_review':
-        return Icons.rate_review_rounded;
-      case 'flutter_dash':
-        return Icons.flutter_dash_rounded;
-      default:
-        return Icons.smart_toy_rounded;
-    }
-  }
-
-  Widget _buildUsageButton(
-    BuildContext context,
-    WidgetRef ref,
-    bool isExtended,
-    ColorScheme colorScheme,
-  ) {
-    if (!isExtended) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: IconButton(
-          icon: Icon(
-            Icons.bar_chart_rounded,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          onPressed: () {
-            ref.read(layoutProvider.notifier).setCompact(false);
-            context.router.push(const UsageRoute());
-          },
-          tooltip: 'Usage',
-        ),
-      );
-    }
-
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final profile = ref.watch(profileProvider).activeProfile;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => context.router.push(const UsageRoute()),
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.bar_chart_rounded,
-                  size: 24,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  'Usage',
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFooter(
-    BuildContext context,
-    WidgetRef ref,
-    bool isExtended,
-    ColorScheme colorScheme,
-  ) {
-    if (!isExtended) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: Icon(
-                Icons.keyboard_rounded,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              onPressed: () => KeyboardShortcutsDialog.show(context),
-              tooltip: 'Keyboard Shortcuts',
-            ),
-            const SizedBox(height: 8),
-            IconButton(
-              icon: Icon(
-                Icons.settings_outlined,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              onPressed: () {
-                ref.read(layoutProvider.notifier).setCompact(false);
-                context.router.push(const SettingsRoute());
-              },
-              tooltip: 'Settings',
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+      child: Row(
         children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => KeyboardShortcutsDialog.show(context),
-              borderRadius: BorderRadius.circular(28),
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.keyboard_rounded,
-                      size: 20,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Shortcuts',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
+          Expanded(
+            child: _SidebarRow(
+              height: 34,
+              onTap: () => showProfileSheet(context, ref),
+              child: Row(
+                children: [
+                  DeckIcon(
+                    DeckGlyph.person,
+                    size: 17,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      profile?.name ?? 'No profile',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.sans(
+                        size: 12.5,
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      '⌘?',
-                      style: GoogleFonts.firaCode(
-                        fontSize: 11,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => context.router.push(const SettingsRoute()),
-              borderRadius: BorderRadius.circular(28),
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.settings_outlined,
-                      size: 20,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Settings',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '⌘,',
-                      style: GoogleFonts.firaCode(
-                        fontSize: 11,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          _IconAction(
+            icon: DeckGlyph.usage,
+            tooltip: 'Usage',
+            onTap: () => context.router.push(const UsageRoute()),
+          ),
+          _IconAction(
+            icon: DeckGlyph.keyboard,
+            tooltip: 'Keyboard shortcuts (Cmd ?)',
+            onTap: () => KeyboardShortcutsDialog.show(context),
+          ),
+          _IconAction(
+            icon: DeckGlyph.sliders,
+            tooltip: 'Settings (Cmd ,)',
+            onTap: () => showSettingsDialog(context),
           ),
         ],
       ),
@@ -884,53 +613,303 @@ class HomePanel extends ConsumerWidget {
   }
 }
 
-class _HoverableItem extends StatefulWidget {
+/// The collapsed sidebar: one mark per recent session.
+class _Rail extends ConsumerWidget {
+  const _Rail();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final terminal = ref.watch(terminalProvider);
+    final recent = List.of(terminal.sessions)
+      ..sort((a, b) => b.lastActive.compareTo(a.lastActive));
+
+    return Column(
+      children: [
+        const SizedBox(height: 12),
+        _IconAction(
+          icon: DeckGlyph.sidebar,
+          tooltip: 'Expand sidebar',
+          onTap: () => ref.read(layoutProvider.notifier).toggleSidebar(),
+        ),
+        const SizedBox(height: 6),
+        _IconAction(
+          icon: DeckGlyph.plus,
+          tooltip: 'New session (Cmd N)',
+          onTap: () =>
+              ref.read(terminalProvider.notifier).createSession('New session'),
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            children: [
+              for (final s in recent.take(12))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: s.displayTitle,
+                    child: _SidebarRow(
+                      height: 36,
+                      selected: s.id == terminal.activeSessionId,
+                      onTap: () => ref
+                          .read(terminalProvider.notifier)
+                          .switchSession(s.id),
+                      child: Center(
+                        child: Text(
+                          s.displayTitle.characters.first.toUpperCase(),
+                          style: AppType.serif(
+                            size: 15,
+                            weight: FontWeight.w600,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        _IconAction(
+          icon: DeckGlyph.sliders,
+          tooltip: 'Settings',
+          onTap: () => showSettingsDialog(context),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
+/// A sidebar row with hover and selected fills.
+class _SidebarRow extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
-  final bool isActive;
-  final ColorScheme colorScheme;
+  final bool selected;
+  final double height;
 
-  const _HoverableItem({
+  const _SidebarRow({
     required this.child,
     required this.onTap,
-    required this.isActive,
-    required this.colorScheme,
+    this.selected = false,
+    this.height = 36,
   });
 
   @override
-  State<_HoverableItem> createState() => _HoverableItemState();
+  State<_SidebarRow> createState() => _SidebarRowState();
 }
 
-class _HoverableItemState extends State<_HoverableItem> {
-  bool _isHovered = false;
+class _SidebarRowState extends State<_SidebarRow> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final fill = widget.selected
+        ? onSurface.withValues(alpha: 0.085)
+        : _hovered
+        ? onSurface.withValues(alpha: 0.045)
+        : Colors.transparent;
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
       cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          widget.onTap();
-        },
-        child: AnimatedScale(
-          scale: _isHovered ? 1.02 : 1.0,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOutCubic,
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          height: widget.height,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+class _IconAction extends StatefulWidget {
+  final DeckGlyph icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final double size;
+
+  const _IconAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.size = 17,
+  });
+
+  @override
+  State<_IconAction> createState() => _IconActionState();
+}
+
+class _IconActionState extends State<_IconAction> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: widget.tooltip,
+      waitDuration: const Duration(milliseconds: 400),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: const Duration(milliseconds: 110),
+            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              color: (_isHovered && !widget.isActive)
-                  ? widget.colorScheme.onSurface.withValues(alpha: 0.05)
+              color: _hovered
+                  ? colorScheme.onSurface.withValues(alpha: 0.07)
                   : Colors.transparent,
+              borderRadius: BorderRadius.circular(5),
             ),
-            child: widget.child,
+            child: DeckIcon(
+              widget.icon,
+              size: widget.size,
+              color: _hovered
+                  ? colorScheme.onSurface
+                  : colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _Hint extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _Hint(this.text, {required this.color});
+
+  @override
+  Widget build(BuildContext context) =>
+      KeyCaps(text, size: 15, color: color.withValues(alpha: 0.7));
+}
+
+class _StatusDot extends StatefulWidget {
+  final Color color;
+  final bool pulse;
+  const _StatusDot({required this.color, this.pulse = false});
+
+  @override
+  State<_StatusDot> createState() => _StatusDotState();
+}
+
+class _StatusDotState extends State<_StatusDot>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.pulse) _controller.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween(
+        begin: 0.35,
+        end: 1.0,
+      ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut)),
+      child: Container(
+        width: 6,
+        height: 6,
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+void showProfileSheet(BuildContext context, WidgetRef ref) {
+  final colorScheme = Theme.of(context).colorScheme;
+  final profileState = ref.read(profileProvider);
+
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: colorScheme.surfaceContainerLow,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+    ),
+    builder: (context) => Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              'Agent profile',
+              style: AppType.serif(
+                size: 20,
+                weight: FontWeight.w600,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final (id, name, prompt) in [
+            (null, 'No profile', null),
+            for (final p in profileState.profiles)
+              (p.id, p.name, p.systemPrompt),
+          ])
+            _SidebarRow(
+              height: prompt == null ? 40 : 56,
+              selected: id == profileState.activeProfileId,
+              onTap: () {
+                ref.read(profileProvider.notifier).setActive(id);
+                Navigator.pop(context);
+              },
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: AppType.sans(
+                      size: 13.5,
+                      weight: FontWeight.w500,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  if (prompt != null)
+                    Text(
+                      prompt,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.sans(
+                        size: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }

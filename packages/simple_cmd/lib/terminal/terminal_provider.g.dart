@@ -10,11 +10,11 @@ part of 'terminal_provider.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(Terminal)
-const terminalProvider = TerminalProvider._();
+final terminalProvider = TerminalProvider._();
 
 final class TerminalProvider
     extends $NotifierProvider<Terminal, TerminalState> {
-  const TerminalProvider._()
+  TerminalProvider._()
     : super(
         from: null,
         argument: null,
@@ -41,14 +41,13 @@ final class TerminalProvider
   }
 }
 
-String _$terminalHash() => r'def4330ad5593aaa30ad287dba224feae89bd17c';
+String _$terminalHash() => r'4ca8bf87dd82175e2e943173880e19d392e3d7b3';
 
 abstract class _$Terminal extends $Notifier<TerminalState> {
   TerminalState build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<TerminalState, TerminalState>;
     final element =
         ref.element
@@ -58,6 +57,6 @@ abstract class _$Terminal extends $Notifier<TerminalState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

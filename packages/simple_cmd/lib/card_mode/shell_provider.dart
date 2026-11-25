@@ -1,0 +1,207 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:simple_cmd/terminal/terminal_provider.dart';
+
+class ShellEntry {
+  final int id;
+  final String command;
+  final String output;
+  final int? exitCode;
+  final DateTime startedAt;
+  final Duration? elapsed;
+
+  const ShellEntry({
+    required this.id,
+    required this.command,
+    required this.startedAt,
+    this.output = '',
+    this.exitCode,
+    this.elapsed,
+  });
+
+  bool get isRunning => exitCode == null;
+  bool get failed => exitCode != null && exitCode != 0;
+
+  ShellEntry copyWith({String? output, int? exitCode, Duration? elapsed}) {
+    return ShellEntry(
+      id: id,
+      command: command,
+      startedAt: startedAt,
+      output: output ?? this.output,
+      exitCode: exitCode ?? this.exitCode,
+      elapsed: elapsed ?? this.elapsed,
+    );
+  }
+}
+
+class ShellState {
+  final List<ShellEntry> entries;
+  final String cwd;
+  final bool isOpen;
+
+  const ShellState({
+    required this.cwd,
+    this.entries = const [],
+    this.isOpen = false,
+  });
+
+  bool get isRunning => entries.isNotEmpty && entries.last.isRunning;
+
+  ShellState copyWith({List<ShellEntry>? entries, String? cwd, bool? isOpen}) {
+    return ShellState(
+      entries: entries ?? this.entries,
+      cwd: cwd ?? this.cwd,
+      isOpen: isOpen ?? this.isOpen,
+    );
+  }
+}
+
+/// A plain shell attached to the card table. Commands run one at a time in a
+/// login shell, in the session's working directory.
+class ShellNotifier extends Notifier<ShellState> {
+  static const _maxOutputChars = 60000;
+  static final _ansi = RegExp(r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07)');
+
+  Process? _process;
+  int _nextId = 0;
+
+  @override
+  ShellState build() {
+    ref.onDispose(() => _process?.kill());
+    final terminal = ref.read(terminalProvider);
+    final session = terminal.sessions.firstWhere(
+      (s) => s.id == terminal.activeSessionId,
+    );
+    return ShellState(cwd: session.workingDirectory ?? Directory.current.path);
+  }
+
+  void toggle() => state = state.copyWith(isOpen: !state.isOpen);
+  void open() => state = state.copyWith(isOpen: true);
+  void close() => state = state.copyWith(isOpen: false);
+
+  void clear() {
+    if (state.isRunning) return;
+    state = state.copyWith(entries: const []);
+  }
+
+  void stop() => _process?.kill(ProcessSignal.sigint);
+
+  /// Runs [command] and resolves with the finished entry.
+  Future<ShellEntry?> run(String command) async {
+    final trimmed = command.trim();
+    if (trimmed.isEmpty || state.isRunning) return null;
+    if (trimmed == 'clear') {
+      clear();
+      return null;
+    }
+
+    final entry = ShellEntry(
+      id: _nextId++,
+      command: trimmed,
+      startedAt: DateTime.now(),
+    );
+    state = state.copyWith(entries: [...state.entries, entry], isOpen: true);
+
+    if (trimmed == 'cd' || trimmed.startsWith('cd ')) {
+      return _finish(entry.id, _changeDirectory(trimmed.substring(2).trim()));
+    }
+
+    final stopwatch = Stopwatch()..start();
+    try {
+      final process = await Process.start(
+        Platform.isWindows
+            ? 'cmd'
+            : (Platform.environment['SHELL'] ?? '/bin/zsh'),
+        Platform.isWindows ? ['/c', trimmed] : ['-lc', trimmed],
+        workingDirectory: state.cwd,
+        environment: const {'TERM': 'dumb', 'CLICOLOR': '0', 'NO_COLOR': '1'},
+      );
+      _process = process;
+
+      final done = Completer<void>();
+      var open = 2;
+      void onChunk(String chunk) => _append(entry.id, chunk);
+      void onDone() {
+        if (--open == 0) done.complete();
+      }
+
+      process.stdout
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .listen(onChunk, onDone: onDone);
+      process.stderr
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .listen(onChunk, onDone: onDone);
+
+      final code = await process.exitCode;
+      await done.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+      _process = null;
+      stopwatch.stop();
+      return _finish(entry.id, code, elapsed: stopwatch.elapsed);
+    } catch (e) {
+      _process = null;
+      _append(entry.id, '$e\n');
+      return _finish(entry.id, 127, elapsed: stopwatch.elapsed);
+    }
+  }
+
+  int _changeDirectory(String target) {
+    final home = Platform.environment['HOME'] ?? state.cwd;
+    var path = target.isEmpty || target == '~' ? home : target;
+    if (path.startsWith('~/')) path = '$home${path.substring(1)}';
+    if (!path.startsWith('/')) path = '${state.cwd}/$path';
+    final dir = Directory(path);
+    if (!dir.existsSync()) {
+      _append(_lastId, 'cd: no such directory: $target\n');
+      return 1;
+    }
+    state = state.copyWith(cwd: dir.resolveSymbolicLinksSync());
+    return 0;
+  }
+
+  int get _lastId => state.entries.last.id;
+
+  void _append(int id, String chunk) {
+    final clean = chunk.replaceAll(_ansi, '').replaceAll('\r\n', '\n');
+    _update(id, (e) {
+      var output = e.output + clean;
+      if (output.length > _maxOutputChars) {
+        output = output.substring(output.length - _maxOutputChars);
+      }
+      return e.copyWith(output: output);
+    });
+  }
+
+  ShellEntry? _finish(int id, int code, {Duration? elapsed}) {
+    _update(
+      id,
+      (e) => e.copyWith(exitCode: code, elapsed: elapsed ?? Duration.zero),
+    );
+    return state.entries.where((e) => e.id == id).firstOrNull;
+  }
+
+  void _update(int id, ShellEntry Function(ShellEntry) fn) {
+    state = state.copyWith(
+      entries: [
+        for (final e in state.entries)
+          if (e.id == id) fn(e) else e,
+      ],
+    );
+  }
+}
+
+final shellProvider = NotifierProvider<ShellNotifier, ShellState>(
+  ShellNotifier.new,
+);
+
+/// Formats a finished command as prompt context for an agent.
+String shellEntryAsContext(ShellEntry entry, {int maxChars = 6000}) {
+  var output = entry.output.trimRight();
+  if (output.length > maxChars) {
+    output = '…\n${output.substring(output.length - maxChars)}';
+  }
+  return 'Terminal output of `${entry.command}` '
+      '(exit ${entry.exitCode ?? '?'}):\n```\n$output\n```';
+}

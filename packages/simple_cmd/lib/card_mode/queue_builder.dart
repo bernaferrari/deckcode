@@ -20,7 +20,7 @@ class QueueBuilder extends ConsumerWidget {
       constraints: const BoxConstraints(maxWidth: 400),
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
         boxShadow: [
           BoxShadow(
@@ -40,7 +40,7 @@ class QueueBuilder extends ConsumerWidget {
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHigh,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(16),
+                top: Radius.circular(6),
               ),
             ),
             child: Row(

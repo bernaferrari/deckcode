@@ -214,7 +214,7 @@ class _SuggestionCardState extends State<_SuggestionCard>
               color: _isHovered
                   ? colorScheme.primaryContainer
                   : colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: isRepeat
                     ? colorScheme.primary.withValues(alpha: 0.5)
@@ -292,10 +292,10 @@ class _QueueButton extends StatelessWidget {
       color: count > 0
           ? colorScheme.primaryContainer
           : colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(6),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
@@ -367,7 +367,7 @@ class _RepeatOptionsSheetState extends State<RepeatOptionsSheet> {
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

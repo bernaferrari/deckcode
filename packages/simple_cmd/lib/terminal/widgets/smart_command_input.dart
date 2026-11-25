@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:simple_cmd/terminal/terminal_provider.dart';
 import 'package:file_selector/file_selector.dart';
 
@@ -387,7 +386,7 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
           targetAnchor: Alignment.topLeft,
           child: Material(
             elevation: 8,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(6),
             child: _buildSuggestionsList(),
           ),
         ),
@@ -409,7 +408,7 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
       constraints: const BoxConstraints(maxHeight: 300),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
@@ -424,7 +423,7 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHighest,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
+                top: Radius.circular(6),
               ),
             ),
             child: Row(
@@ -438,7 +437,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                 Expanded(
                   child: Text(
                     _workingDirectory.split('/').last,
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
+                      fontFamily: 'PlexSans',
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onSurface,
@@ -448,7 +448,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                 ),
                 Text(
                   '${_suggestions.length} items',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'PlexSans',
                     fontSize: 10,
                     color: colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
@@ -479,7 +480,7 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
               borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(12),
+                bottom: Radius.circular(6),
               ),
             ),
             child: Row(
@@ -511,7 +512,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
           ),
           child: Text(
             key,
-            style: GoogleFonts.ibmPlexMono(
+            style: TextStyle(
+              fontFamily: 'PlexMono',
               fontSize: 9,
               fontWeight: FontWeight.w600,
               color: colorScheme.onSurface.withValues(alpha: 0.7),
@@ -521,7 +523,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
         const SizedBox(width: 4),
         Text(
           hint,
-          style: GoogleFonts.inter(
+          style: TextStyle(
+            fontFamily: 'PlexSans',
             fontSize: 9,
             color: colorScheme.onSurface.withValues(alpha: 0.5),
           ),
@@ -554,7 +557,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
               children: [
                 Text(
                   entity.label,
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'PlexSans',
                     fontSize: 14,
                     color: colorScheme.onSurface,
                     fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
@@ -562,7 +566,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                 ),
                 Text(
                   entity.description,
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
+                    fontFamily: 'PlexSans',
                     fontSize: 11,
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -650,7 +655,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                     Expanded(
                       child: Text(
                         _workingDirectory,
-                        style: GoogleFonts.ibmPlexMono(
+                        style: TextStyle(
+                          fontFamily: 'PlexMono',
                           fontSize: 10,
                           color: colorScheme.onSurface.withValues(alpha: 0.5),
                         ),
@@ -702,40 +708,14 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
               child: GestureDetector(
                 onTap: () => _focusNode.requestFocus(),
                 child: Container(
-                  constraints: widget.isHero
-                      ? const BoxConstraints(maxWidth: 600)
-                      : null,
                   decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(
-                      widget.isHero ? 28 : 24,
-                    ),
+                    color: colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(
                       color: _focusNode.hasFocus
-                          ? colorScheme.primary.withValues(alpha: 0.5)
-                          : colorScheme.outlineVariant.withValues(alpha: 0.3),
-                      width: _focusNode.hasFocus ? 2 : 1,
+                          ? colorScheme.onSurfaceVariant
+                          : colorScheme.outlineVariant,
                     ),
-                    boxShadow: _focusNode.hasFocus
-                        ? [
-                            BoxShadow(
-                              color: colorScheme.primary.withValues(
-                                alpha: 0.15,
-                              ),
-                              blurRadius: widget.isHero ? 16 : 8,
-                              spreadRadius: widget.isHero ? 2 : 1,
-                            ),
-                          ]
-                        : widget.isHero
-                        ? [
-                            // Passive shadow for Hero
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ]
-                        : null,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -758,7 +738,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                               Expanded(
                                 child: Text(
                                   widget.workingDirectory!,
-                                  style: GoogleFonts.firaCode(
+                                  style: TextStyle(
+                                    fontFamily: 'PlexMono',
                                     fontSize: 11,
                                     color: colorScheme.onSurfaceVariant
                                         .withValues(alpha: 0.7),
@@ -852,7 +833,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                             child: TextField(
                               controller: _controller,
                               focusNode: _focusNode,
-                              style: GoogleFonts.inter(
+                              style: TextStyle(
+                                fontFamily: 'PlexSans',
                                 fontSize: widget.isHero ? 15 : 14,
                               ),
                               decoration: InputDecoration(
@@ -919,15 +901,6 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
       ),
     );
 
-    // Center it if Hero
-    if (widget.isHero) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: content,
-        ),
-      );
-    }
     return content;
   }
 

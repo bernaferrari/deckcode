@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:simple_cmd/terminal/terminal_provider.dart';
 
 /// Shows real session history from TerminalProvider
@@ -18,14 +17,15 @@ class HistoryScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(
           'History',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          style: TextStyle(fontFamily: 'PlexSans', fontWeight: FontWeight.w600),
         ),
       ),
       body: state.sessions.isEmpty
           ? Center(
               child: Text(
                 'No sessions yet.',
-                style: GoogleFonts.inter(
+                style: TextStyle(
+                  fontFamily: 'PlexSans',
                   color: colorScheme.onSurface.withValues(alpha: 0.5),
                 ),
               ),
@@ -49,7 +49,8 @@ class HistoryScreen extends ConsumerWidget {
                     ),
                     title: Text(
                       session.name,
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
+                        fontFamily: 'PlexSans',
                         fontWeight: isActive
                             ? FontWeight.w600
                             : FontWeight.w400,
@@ -58,7 +59,8 @@ class HistoryScreen extends ConsumerWidget {
                     ),
                     subtitle: Text(
                       '${session.history.length} commands',
-                      style: GoogleFonts.ibmPlexMono(
+                      style: TextStyle(
+                        fontFamily: 'PlexMono',
                         fontSize: 12,
                         color: isActive
                             ? colorScheme.onPrimaryContainer.withValues(
@@ -71,7 +73,10 @@ class HistoryScreen extends ConsumerWidget {
                         ? Chip(
                             label: Text(
                               'Active',
-                              style: GoogleFonts.inter(fontSize: 11),
+                              style: TextStyle(
+                                fontFamily: 'PlexSans',
+                                fontSize: 11,
+                              ),
                             ),
                             backgroundColor: colorScheme.primary,
                             labelStyle: TextStyle(color: colorScheme.onPrimary),

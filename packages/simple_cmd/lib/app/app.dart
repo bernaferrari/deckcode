@@ -4,26 +4,13 @@ import 'package:simple_cmd/app/settings_provider.dart';
 
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
+import 'package:simple_cmd/theme/app_type.dart';
+import 'package:simple_cmd/card_mode/card_visuals.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'package:simple_cmd/terminal/terminal_provider.dart';
 import 'package:simple_cmd/app/layout_provider.dart';
 import 'package:simple_cmd/app/keyboard_shortcuts.dart';
-
-// Theme seed colors
-const List<Color> themeColors = [
-  Colors.blue,
-  Colors.purple,
-  Colors.deepPurple,
-  Colors.indigo,
-  Colors.teal,
-  Colors.green,
-  Colors.orange,
-  Colors.pink,
-  Colors.red,
-  Colors.brown,
-];
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -139,20 +126,9 @@ class _AppScreenState extends ConsumerState<AppScreen> {
           AppShortcuts.compact: _handleCompact,
         },
         child: Scaffold(
-          backgroundColor: Colors.transparent,
+          backgroundColor: colorScheme.surface,
           body: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  colorScheme.surface,
-                  colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  colorScheme.primaryContainer.withValues(alpha: 0.2),
-                ],
-                stops: const [0.0, 0.7, 1.0],
-              ),
-            ),
+            color: colorScheme.surface,
             child: Row(
               children: [
                 // Sidebar Region
@@ -180,69 +156,119 @@ class AppView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    final seedColor =
-        themeColors[settings.selectedColorIndex.clamp(
-          0,
-          themeColors.length - 1,
-        )];
+    // The table cloth sets the whole room: the felt and every surface around
+    // it. The app is always dark, since that is what the table is made for.
+    final cloth = TableCloth
+        .all[settings.selectedColorIndex.clamp(0, TableCloth.all.length - 1)];
+    CardVisuals.cloth = cloth;
 
-    final textTheme = TextTheme(
-      labelSmall: GoogleFonts.ibmPlexMono(),
-      bodyMedium: GoogleFonts.ibmPlexMono(),
-      bodyLarge: GoogleFonts.inter(),
-      titleLarge: GoogleFonts.rubik(),
-      headlineSmall: GoogleFonts.rubikMonoOne(),
-    );
+    const textTheme = TextTheme(labelSmall: TextStyle(fontFamily: 'PlexMono'));
+    final theme = _buildTheme(Brightness.dark, cloth, textTheme);
 
     return MaterialApp(
+      title: 'Deckcode',
+      debugShowCheckedModeBanner: false,
       home: const AppScreen(),
-      themeMode: settings.themeMode,
-      theme: _buildTheme(Brightness.light, seedColor, textTheme),
-      darkTheme: _buildTheme(Brightness.dark, seedColor, textTheme),
+      themeMode: ThemeMode.dark,
+      theme: theme,
+      darkTheme: theme,
     );
   }
 
   ThemeData _buildTheme(
     Brightness brightness,
-    Color seedColor,
+    TableCloth cloth,
     TextTheme textTheme,
   ) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: seedColor,
-      brightness: brightness,
+    const chalk = Color(0xFFEEE7D5);
+    Color dark(double t) => Color.lerp(cloth.feltDeep, Colors.black, t)!;
+    // Surfaces step up from the cloth's darkest felt so the sidebar, chat
+    // and card table read as one room.
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: cloth.felt,
+          brightness: Brightness.dark,
+        ).copyWith(
+          surface: dark(0.42),
+          surfaceContainerLowest: dark(0.55),
+          surfaceContainerLow: dark(0.36),
+          surfaceContainer: dark(0.28),
+          surfaceContainerHigh: dark(0.18),
+          surfaceContainerHighest: dark(0.06),
+          onSurface: chalk,
+          onSurfaceVariant: Color.lerp(chalk, cloth.felt, 0.3),
+          outline: Color.lerp(cloth.felt, chalk, 0.22),
+          outlineVariant: Color.lerp(dark(0.2), chalk, 0.08),
+          primary: chalk,
+          onPrimary: const Color(0xFF1D1B18),
+          primaryContainer: cloth.feltLight,
+          onPrimaryContainer: chalk,
+          secondaryContainer: cloth.felt,
+          onSecondaryContainer: chalk,
+        );
+
+    const subThemes = FlexSubThemesData(
+      defaultRadius: 6,
+      buttonMinSize: Size(40, 40),
     );
 
-    if (brightness == Brightness.light) {
-      return FlexThemeData.light(
-        colors: FlexSchemeColor(
-          primary: colorScheme.primary,
-          secondary: colorScheme.secondary,
-          error: colorScheme.error,
+    final base = brightness == Brightness.light
+        ? FlexThemeData.light(
+            colors: FlexSchemeColor(
+              primary: colorScheme.primary,
+              secondary: colorScheme.secondary,
+              error: colorScheme.error,
+            ),
+            subThemesData: subThemes,
+            surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
+            visualDensity: VisualDensity.standard,
+            fontFamily: 'PlexSans',
+            textTheme: textTheme,
+          )
+        : FlexThemeData.dark(
+            colors: FlexSchemeColor(
+              primary: colorScheme.primary,
+              secondary: colorScheme.secondary,
+              error: colorScheme.error,
+            ),
+            subThemesData: subThemes,
+            surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
+            visualDensity: VisualDensity.standard,
+            fontFamily: 'PlexSans',
+            textTheme: textTheme,
+          );
+
+    return base.copyWith(
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: colorScheme.surface,
+      textTheme: base.textTheme.apply(fontFamilyFallback: AppType.fallback),
+      primaryTextTheme: base.primaryTextTheme.apply(
+        fontFamilyFallback: AppType.fallback,
+      ),
+      // One quiet tooltip everywhere: dark ink, chalk text, a soft shadow.
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 450),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        textStyle: const TextStyle(
+          fontFamily: 'PlexSans',
+          fontSize: 12,
+          height: 1.4,
+          color: Color(0xFFEEE7D5),
         ),
-        subThemesData: const FlexSubThemesData(
-          defaultRadius: 16,
-          buttonMinSize: Size(48, 48),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0B1712),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: const Color(0x1FEEE7D5)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
         ),
-        surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
-        visualDensity: VisualDensity.standard,
-        textTheme: textTheme,
-      ).copyWith(colorScheme: colorScheme);
-    } else {
-      return FlexThemeData.dark(
-        colors: FlexSchemeColor(
-          primary: colorScheme.primary,
-          secondary: colorScheme.secondary,
-          error: colorScheme.error,
-        ),
-        subThemesData: const FlexSubThemesData(
-          defaultRadius: 16,
-          buttonMinSize: Size(48, 48),
-        ),
-        surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
-        visualDensity: VisualDensity.standard,
-        textTheme: textTheme,
-      ).copyWith(colorScheme: colorScheme);
-    }
+      ),
+    );
   }
 }
 

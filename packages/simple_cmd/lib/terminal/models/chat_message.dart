@@ -8,15 +8,13 @@ enum ToolCallStatus {
 
   String toJson() => name;
 
-  static ToolCallStatus fromJson(dynamic json) {
-    if (json is String) {
-      return ToolCallStatus.values.firstWhere(
-        (e) => e.name == json,
-        orElse: () => ToolCallStatus.running,
-      );
-    }
-    return ToolCallStatus.running;
-  }
+  /// Also accepts ACP statuses: `pending`, `in_progress`, `completed`,
+  /// `failed`.
+  static ToolCallStatus fromJson(dynamic json) => switch (json) {
+    'completed' => ToolCallStatus.completed,
+    'failed' => ToolCallStatus.failed,
+    _ => ToolCallStatus.running,
+  };
 }
 
 sealed class ChatMessage {
@@ -40,6 +38,10 @@ sealed class ChatMessage {
         return SystemMessage.fromJson(json);
       case 'plan':
         return PlanMessage.fromJson(json);
+      case 'permission':
+        return PermissionMessage.fromJson(json);
+      case 'thought':
+        return ThoughtMessage.fromJson(json);
       default:
         throw FormatException('Unknown ChatMessage type: $type');
     }
@@ -176,6 +178,49 @@ class AgentMessage extends ChatMessage {
   }
 }
 
+/// The agent's reasoning, streamed as it thinks.
+class ThoughtMessage extends ChatMessage {
+  final String text;
+
+  /// When the last chunk arrived.
+  final DateTime updatedAt;
+
+  const ThoughtMessage({
+    required super.id,
+    required super.timestamp,
+    required this.text,
+    required this.updatedAt,
+  });
+
+  Duration get duration => updatedAt.difference(timestamp);
+
+  ThoughtMessage append(String chunk, DateTime at) => ThoughtMessage(
+    id: id,
+    timestamp: timestamp,
+    text: text + chunk,
+    updatedAt: at,
+  );
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'thought',
+    'id': id,
+    'timestamp': timestamp.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+    'text': text,
+  };
+
+  factory ThoughtMessage.fromJson(Map<String, dynamic> json) {
+    final timestamp = DateTime.parse(json['timestamp'] as String);
+    return ThoughtMessage(
+      id: json['id'] as String,
+      timestamp: timestamp,
+      text: json['text'] as String? ?? '',
+      updatedAt: DateTime.tryParse('${json['updatedAt']}') ?? timestamp,
+    );
+  }
+}
+
 class ToolCallMessage extends ChatMessage {
   final String toolName;
   final String callId;
@@ -213,16 +258,116 @@ class ToolCallMessage extends ChatMessage {
     );
   }
 
-  ToolCallMessage copyWith({ToolCallStatus? status, String? output}) {
+  ToolCallMessage copyWith({
+    String? toolName,
+    ToolCallStatus? status,
+    String? output,
+  }) {
     return ToolCallMessage(
       id: id,
       timestamp: timestamp,
-      toolName: toolName,
+      toolName: toolName ?? this.toolName,
       callId: callId,
       status: status ?? this.status,
       output: output ?? this.output,
     );
   }
+}
+
+/// One choice the agent offers when it asks for permission.
+class PermissionOption {
+  final String id;
+  final String name;
+
+  /// `allow_once`, `allow_always`, `reject_once` or `reject_always`.
+  final String kind;
+
+  const PermissionOption({
+    required this.id,
+    required this.name,
+    required this.kind,
+  });
+
+  bool get allows => kind.startsWith('allow');
+
+  /// Keyboard shortcut shown on the slip.
+  String? get shortcut => switch (kind) {
+    'allow_once' => 'Y',
+    'allow_always' => 'A',
+    'reject_once' => 'N',
+    _ => null,
+  };
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'kind': kind};
+
+  factory PermissionOption.fromJson(Map<String, dynamic> json) =>
+      PermissionOption(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        kind: json['kind'] as String? ?? '',
+      );
+}
+
+/// The agent is waiting for the user to approve a tool call.
+class PermissionMessage extends ChatMessage {
+  final String title;
+  final String? detail;
+  final List<PermissionOption> options;
+
+  /// The option the user picked; `null` with [isResolved] means dismissed.
+  final String? selectedOptionId;
+  final bool isResolved;
+
+  const PermissionMessage({
+    required super.id,
+    required super.timestamp,
+    required this.title,
+    required this.options,
+    this.detail,
+    this.selectedOptionId,
+    this.isResolved = false,
+  });
+
+  bool get isPending => !isResolved;
+
+  PermissionOption? get selected =>
+      options.where((o) => o.id == selectedOptionId).firstOrNull;
+
+  PermissionMessage resolve(String? optionId) => PermissionMessage(
+    id: id,
+    timestamp: timestamp,
+    title: title,
+    detail: detail,
+    options: options,
+    selectedOptionId: optionId,
+    isResolved: true,
+  );
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'permission',
+    'id': id,
+    'timestamp': timestamp.toIso8601String(),
+    'title': title,
+    'detail': detail,
+    'options': options.map((o) => o.toJson()).toList(),
+    'selectedOptionId': selectedOptionId,
+    'isResolved': isResolved,
+  };
+
+  factory PermissionMessage.fromJson(Map<String, dynamic> json) =>
+      PermissionMessage(
+        id: json['id'] as String,
+        timestamp: DateTime.parse(json['timestamp'] as String),
+        title: json['title'] as String? ?? 'Tool call',
+        detail: json['detail'] as String?,
+        options: [
+          for (final o in (json['options'] as List?) ?? const [])
+            PermissionOption.fromJson((o as Map).cast<String, dynamic>()),
+        ],
+        selectedOptionId: json['selectedOptionId'] as String?,
+        isResolved: json['isResolved'] as bool? ?? true,
+      );
 }
 
 class SystemMessage extends ChatMessage {

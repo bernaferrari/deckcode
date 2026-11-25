@@ -10,11 +10,11 @@ part of 'suggestion_provider.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(CardSuggestions)
-const cardSuggestionsProvider = CardSuggestionsProvider._();
+final cardSuggestionsProvider = CardSuggestionsProvider._();
 
 final class CardSuggestionsProvider
     extends $NotifierProvider<CardSuggestions, SuggestionState> {
-  const CardSuggestionsProvider._()
+  CardSuggestionsProvider._()
     : super(
         from: null,
         argument: null,
@@ -47,8 +47,7 @@ abstract class _$CardSuggestions extends $Notifier<SuggestionState> {
   SuggestionState build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<SuggestionState, SuggestionState>;
     final element =
         ref.element
@@ -58,6 +57,6 @@ abstract class _$CardSuggestions extends $Notifier<SuggestionState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

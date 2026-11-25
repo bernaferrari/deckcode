@@ -1,233 +1,396 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:simple_cmd/theme/app_type.dart';
 import 'card_deck.dart';
+import 'card_visuals.dart';
 
-/// A single playing card widget with Balatro-style aesthetics
+/// Execution state when a card has been played into the Play Zone
+enum CardExecutionStatus { idle, pending, running, completed, failed }
+
+/// A prompt card laid out like a printed playing card: corner indices,
+/// a centre pip, and the move's name set in the deck's serif.
 class PlayingCard extends StatefulWidget {
   final PromptCard card;
   final bool isSelected;
   final bool isHovered;
+  final int? selectionOrder;
+  final bool compact;
   final VoidCallback? onTap;
   final VoidCallback? onHover;
   final VoidCallback? onHoverExit;
   final double scale;
   final double rotation;
-  final Offset offset;
+
+  /// Just dealt and not looked at yet.
+  final bool fresh;
 
   const PlayingCard({
     super.key,
     required this.card,
     this.isSelected = false,
     this.isHovered = false,
+    this.fresh = false,
+    this.selectionOrder,
+    this.compact = false,
     this.onTap,
     this.onHover,
     this.onHoverExit,
     this.scale = 1.0,
     this.rotation = 0.0,
-    this.offset = Offset.zero,
   });
+
+  static const double standardWidth = 124.0;
+  static const double standardHeight = 174.0;
+  static const double compactWidth = 106.0;
+  static const double compactHeight = 148.0;
 
   @override
   State<PlayingCard> createState() => _PlayingCardState();
 }
 
-class _PlayingCardState extends State<PlayingCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _shimmerController;
+class _PlayingCardState extends State<PlayingCard> {
+  bool _hover = false;
+
+  /// Where the pointer is over the card, from -1 to 1 on each axis.
+  Offset _tilt = Offset.zero;
 
   @override
-  void initState() {
-    super.initState();
-    _shimmerController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat();
+  Widget build(BuildContext context) {
+    final hovered = widget.isHovered || _hover;
+    final lift = widget.isSelected ? 0.8 : (hovered ? 1.0 : 0.0);
+    final width = widget.compact
+        ? PlayingCard.compactWidth
+        : PlayingCard.standardWidth;
+    final height = widget.compact
+        ? PlayingCard.compactHeight
+        : PlayingCard.standardHeight;
+
+    return RepaintBoundary(
+      child: MouseRegion(
+        cursor: widget.onTap != null
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onEnter: (_) {
+          setState(() => _hover = true);
+          widget.onHover?.call();
+        },
+        onHover: (event) {
+          final w = widget.compact
+              ? PlayingCard.compactWidth
+              : PlayingCard.standardWidth;
+          final h = widget.compact
+              ? PlayingCard.compactHeight
+              : PlayingCard.standardHeight;
+          final next = Offset(
+            (event.localPosition.dx / w * 2 - 1).clamp(-1.0, 1.0),
+            (event.localPosition.dy / h * 2 - 1).clamp(-1.0, 1.0),
+          );
+          if ((next - _tilt).distance > 0.04) setState(() => _tilt = next);
+        },
+        onExit: (_) {
+          setState(() {
+            _hover = false;
+            _tilt = Offset.zero;
+          });
+          widget.onHoverExit?.call();
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedRotation(
+            turns: widget.rotation / 360,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: Transform.scale(
+              scale: widget.scale,
+              child: TweenAnimationBuilder<Offset>(
+                tween: Tween(
+                  end: hovered && !_reduceMotion(context) ? _tilt : Offset.zero,
+                ),
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                builder: (context, tilt, child) => Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateX(-tilt.dy * 0.14)
+                    ..rotateY(tilt.dx * 0.16),
+                  child: Stack(
+                    children: [
+                      child!,
+                      if (tilt != Offset.zero)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                CardVisuals.cardRadius,
+                              ),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: RadialGradient(
+                                    center: Alignment(tilt.dx, tilt.dy),
+                                    radius: 0.9,
+                                    colors: [
+                                      Colors.white.withValues(
+                                        alpha: 0.22 * tilt.distance.clamp(0, 1),
+                                      ),
+                                      Colors.white.withValues(alpha: 0),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                child: SizedBox(
+                  width: width,
+                  height: height,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (widget.fresh)
+                        const Positioned.fill(child: _FreshGlow(halo: true)),
+                      Positioned.fill(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          curve: Curves.easeOutCubic,
+                          decoration: BoxDecoration(
+                            color: CardVisuals.stock,
+                            borderRadius: BorderRadius.circular(
+                              CardVisuals.cardRadius,
+                            ),
+                            border: Border.all(
+                              color: CardVisuals.stockEdge,
+                              width: 0.8,
+                            ),
+                            boxShadow: CardVisuals.cardShadow(lift: lift),
+                          ),
+                          child: CardFace(
+                            card: widget.card,
+                            compact: widget.compact,
+                          ),
+                        ),
+                      ),
+                      if (widget.card.source == CardSource.skill)
+                        const Positioned.fill(child: _FoilSheen()),
+                      if (widget.fresh)
+                        const Positioned.fill(child: _FreshGlow(halo: false)),
+                      if (widget.selectionOrder != null)
+                        Positioned(
+                          top: -10,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: _OrderMark(number: widget.selectionOrder!),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
+
+  static bool _reduceMotion(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+}
+
+/// The printed face of a card, sized by its parent.
+class CardFace extends StatelessWidget {
+  final PromptCard card;
+  final bool compact;
+
+  /// Drops the subtitle and role so the face reads at thumbnail sizes.
+  final bool minimal;
+
+  const CardFace({
+    super.key,
+    required this.card,
+    this.compact = false,
+    this.minimal = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = CardVisuals.ink(card.suit);
+    final indexSize = minimal ? 13.0 : (compact ? 16.0 : 18.0);
+    final pipSize = minimal ? 9.0 : (compact ? 10.0 : 11.0);
+
+    final index = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          card.rank.symbol,
+          style: AppType.serif(
+            size: indexSize,
+            weight: FontWeight.w700,
+            color: ink,
+            height: 1.0,
+          ),
+        ),
+        const SizedBox(height: 2),
+        SuitPip(suit: card.suit, size: pipSize, color: ink),
+      ],
+    );
+
+    return Stack(
+      children: [
+        Positioned(top: 7, left: 7, child: index),
+        Positioned(
+          bottom: 7,
+          right: 7,
+          child: Transform.rotate(angle: math.pi, child: index),
+        ),
+        if (!minimal)
+          Positioned(
+            top: 9,
+            right: 9,
+            child: switch (sourceTag(card.source)) {
+              (final label, final color) => Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Text(
+                  label,
+                  style: AppType.sans(
+                    size: 7,
+                    weight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: color,
+                  ),
+                ),
+              ),
+              null => Text(
+                CardVisuals.suitRole(card.suit).toUpperCase(),
+                style: AppType.sans(
+                  size: 7.5,
+                  weight: FontWeight.w600,
+                  letterSpacing: 1.1,
+                  color: CardVisuals.inkMutedOnStock,
+                ),
+              ),
+            },
+          ),
+        Positioned.fill(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              minimal ? 6 : 12,
+              minimal ? 20 : 30,
+              minimal ? 6 : 12,
+              minimal ? 20 : 30,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (!minimal) ...[
+                  SuitPip(suit: card.suit, size: compact ? 20 : 24, color: ink),
+                  SizedBox(height: compact ? 8 : 10),
+                ],
+                Text(
+                  card.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.serif(
+                    size: minimal ? 10.5 : (compact ? 13.5 : 15),
+                    weight: FontWeight.w500,
+                    color: CardVisuals.inkBlack,
+                    height: 1.15,
+                  ),
+                ),
+                if (!minimal && card.subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    card.subtitle,
+                    textAlign: TextAlign.center,
+                    maxLines: compact ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.sans(
+                      size: compact ? 9.5 : 10,
+                      color: CardVisuals.inkMutedOnStock,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The printed tag for a card that did not come from the starter deck.
+(String, Color)? sourceTag(CardSource source) => switch (source) {
+  CardSource.repo => ('YOUR REPO', const Color(0xFF2E6B4F)),
+  CardSource.loot => ('FOLLOW-UP', const Color(0xFFA16207)),
+  CardSource.skill => ('SKILL', const Color(0xFF6D28D9)),
+  CardSource.forged => ('FORGED', CardVisuals.inkMutedOnStock),
+  CardSource.deck => null,
+};
+
+/// A slow band of light across a skill card, like a foil print.
+class _FoilSheen extends StatefulWidget {
+  const _FoilSheen();
+
+  @override
+  State<_FoilSheen> createState() => _FoilSheenState();
+}
+
+class _FoilSheenState extends State<_FoilSheen>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3600),
+  )..repeat();
 
   @override
   void dispose() {
-    _shimmerController.dispose();
+    _c.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final suit = widget.card.suit;
-    final isRed = suit.isRed;
-    final suitColor = isRed ? const Color(0xFFE53935) : const Color(0xFF1E1E2E);
-
-    return MouseRegion(
-      onEnter: (_) => widget.onHover?.call(),
-      onExit: (_) => widget.onHoverExit?.call(),
-      child: GestureDetector(
-        onTap: widget.onTap,
+    return IgnorePointer(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(CardVisuals.cardRadius),
         child: AnimatedBuilder(
-          animation: _shimmerController,
-          builder: (context, child) {
-            return Transform.translate(
-              offset: widget.offset,
-              child: Transform.rotate(
-                angle: widget.rotation * (math.pi / 180),
-                child: Transform.scale(
-                  scale: widget.scale,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 120,
-                    height: 170,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBF0), // Cream paper color
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: widget.isSelected
-                            ? const Color(0xFFFFD700)
-                            : widget.isHovered
-                            ? suitColor.withAlpha(180)
-                            : const Color(0xFFD4C5A9),
-                        width: widget.isSelected ? 3 : 2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: widget.isHovered
-                              ? suitColor.withAlpha(60)
-                              : Colors.black.withAlpha(40),
-                          blurRadius: widget.isHovered ? 20 : 10,
-                          offset: Offset(0, widget.isHovered ? 10 : 5),
-                        ),
-                        if (widget.isSelected)
-                          BoxShadow(
-                            color: const Color(0xFFFFD700).withAlpha(100),
-                            blurRadius: 20,
-                            spreadRadius: 2,
-                          ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Stack(
-                        children: [
-                          // Subtle texture overlay
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: _CardTexturePainter(
-                                _shimmerController.value,
-                                widget.isHovered,
-                              ),
-                            ),
-                          ),
-                          // Card content
-                          Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Top left rank + suit
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      widget.card.rank.symbol,
-                                      style: GoogleFonts.righteous(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: suitColor,
-                                        height: 1,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      suit.symbol,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        color: suitColor,
-                                        height: 1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const Spacer(),
-                                // Center emoji
-                                Center(
-                                  child: Text(
-                                    widget.card.emoji,
-                                    style: const TextStyle(fontSize: 32),
-                                  ),
-                                ),
-                                const Spacer(),
-                                // Card title
-                                Center(
-                                  child: Text(
-                                    widget.card.title,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF2D2D2D),
-                                    ),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                // Suit category badge
-                                Center(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: suitColor.withAlpha(20),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      suit.name,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 8,
-                                        fontWeight: FontWeight.w500,
-                                        color: suitColor,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Bottom right rank (inverted)
-                          Positioned(
-                            right: 8,
-                            bottom: 8,
-                            child: Transform.rotate(
-                              angle: math.pi,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    widget.card.rank.symbol,
-                                    style: GoogleFonts.righteous(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: suitColor.withAlpha(100),
-                                      height: 1,
-                                    ),
-                                  ),
-                                  Text(
-                                    suit.symbol,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: suitColor.withAlpha(100),
-                                      height: 1,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+          animation: _c,
+          builder: (context, _) {
+            final t = Curves.easeInOut.transform(_c.value) * 3 - 1;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment(-1 + t, -1),
+                  end: Alignment(t, 1),
+                  colors: [
+                    Colors.transparent,
+                    const Color(0xFFB794F4).withValues(alpha: 0.18),
+                    Colors.white.withValues(alpha: 0.32),
+                    const Color(0xFF81E6D9).withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.25, 0.42, 0.5, 0.58, 0.75],
                 ),
+                border: Border.all(
+                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.5),
+                  width: 1.2,
+                ),
+                borderRadius: BorderRadius.circular(CardVisuals.cardRadius),
               ),
             );
           },
@@ -237,51 +400,224 @@ class _PlayingCardState extends State<PlayingCard>
   }
 }
 
-/// Custom painter for subtle card texture and shimmer
-class _CardTexturePainter extends CustomPainter {
-  final double shimmerValue;
-  final bool isHovered;
-
-  _CardTexturePainter(this.shimmerValue, this.isHovered);
+/// A warm ring that breathes on a card the dealer just put in your hand.
+class _FreshGlow extends StatefulWidget {
+  /// The halo is drawn behind the card; the ring on top of it.
+  final bool halo;
+  const _FreshGlow({required this.halo});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    // Subtle diagonal lines for paper texture
-    final paint = Paint()
-      ..color = const Color(0xFFE8E0D0).withAlpha(30)
-      ..strokeWidth = 0.5;
+  State<_FreshGlow> createState() => _FreshGlowState();
+}
 
-    for (double i = -size.height; i < size.width + size.height; i += 8) {
-      canvas.drawLine(
-        Offset(i, 0),
-        Offset(i + size.height, size.height),
-        paint,
-      );
-    }
+class _FreshGlowState extends State<_FreshGlow>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat(reverse: true);
 
-    // Shimmer effect when hovered
-    if (isHovered) {
-      final shimmerPaint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment(-1 + shimmerValue * 3, -1),
-          end: Alignment(-0.5 + shimmerValue * 3, 1),
-          colors: [
-            Colors.white.withAlpha(0),
-            Colors.white.withAlpha(40),
-            Colors.white.withAlpha(0),
-          ],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-        shimmerPaint,
-      );
-    }
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
   }
 
   @override
-  bool shouldRepaint(covariant _CardTexturePainter oldDelegate) {
-    return oldDelegate.shimmerValue != shimmerValue ||
-        oldDelegate.isHovered != isHovered;
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final t = Curves.easeInOut.transform(_c.value);
+          return Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(CardVisuals.cardRadius),
+              border: widget.halo
+                  ? null
+                  : Border.all(
+                      color: CardVisuals.gold.withValues(alpha: 0.55 + t * 0.4),
+                      width: 1.6,
+                    ),
+              boxShadow: widget.halo
+                  ? [
+                      BoxShadow(
+                        color: CardVisuals.gold.withValues(
+                          alpha: 0.25 + t * 0.3,
+                        ),
+                        blurRadius: 10 + t * 10,
+                        spreadRadius: 1 + t * 2,
+                      ),
+                    ]
+                  : null,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _OrderMark extends StatelessWidget {
+  final int number;
+
+  const _OrderMark({required this.number});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(number),
+      tween: Tween(begin: 0.4, end: 1.0),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutBack,
+      builder: (context, s, child) => Transform.scale(scale: s, child: child),
+      child: _mark(),
+    );
+  }
+
+  Widget _mark() {
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: CardVisuals.inkRed,
+        shape: BoxShape.circle,
+        border: Border.all(color: CardVisuals.stock, width: 1.5),
+      ),
+      child: Text(
+        '$number',
+        style: AppType.serif(
+          size: 12,
+          weight: FontWeight.w700,
+          color: CardVisuals.stock,
+          height: 1.0,
+        ),
+      ),
+    );
+  }
+}
+
+/// A small static card used in the play slots on the felt.
+class MiniCard extends StatelessWidget {
+  final PromptCard card;
+  final double width;
+
+  const MiniCard({super.key, required this.card, this.width = 84});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: width * 1.4,
+      decoration: BoxDecoration(
+        color: CardVisuals.stock,
+        borderRadius: BorderRadius.circular(CardVisuals.cardRadius - 1),
+        border: Border.all(color: CardVisuals.stockEdge, width: 0.8),
+        boxShadow: CardVisuals.cardShadow(),
+      ),
+      child: CardFace(card: card, minimal: true),
+    );
+  }
+}
+
+/// One played step in the run header: a card index and its status.
+class PlayedStepTile extends StatelessWidget {
+  final PromptCard card;
+  final CardExecutionStatus status;
+  final String? resultBadge;
+
+  const PlayedStepTile({
+    super.key,
+    required this.card,
+    required this.status,
+    this.resultBadge,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = CardVisuals.ink(card.suit);
+    final pending = status == CardExecutionStatus.pending;
+
+    final statusText = switch (status) {
+      CardExecutionStatus.running => 'running',
+      CardExecutionStatus.completed => resultBadge ?? 'done',
+      CardExecutionStatus.failed => 'failed',
+      _ => 'queued',
+    };
+    final statusColor = switch (status) {
+      CardExecutionStatus.failed => const Color(0xFFE8857D),
+      CardExecutionStatus.running => CardVisuals.chalk,
+      _ => CardVisuals.chalkMuted,
+    };
+
+    return Opacity(
+      opacity: pending ? 0.5 : 1.0,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 24,
+            height: 34,
+            padding: const EdgeInsets.only(top: 3),
+            decoration: BoxDecoration(
+              color: CardVisuals.stock,
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  card.rank.symbol,
+                  style: AppType.serif(
+                    size: 11,
+                    weight: FontWeight.w700,
+                    color: ink,
+                    height: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                SuitPip(suit: card.suit, size: 8, color: ink),
+              ],
+            ),
+          ),
+          const SizedBox(width: 9),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                card.title,
+                style: AppType.serif(
+                  size: 13.5,
+                  weight: FontWeight.w500,
+                  color: CardVisuals.chalk,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (status == CardExecutionStatus.running) ...[
+                    SizedBox(
+                      width: 8,
+                      height: 8,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.4,
+                        color: CardVisuals.chalk,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+                  Text(
+                    statusText,
+                    style: AppType.mono(size: 10.5, color: statusColor),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }

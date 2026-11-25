@@ -1,12 +1,14 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:simple_cmd/terminal/terminal_provider.dart';
-import 'package:simple_cmd/terminal/widgets/smart_command_input.dart';
-import 'package:simple_cmd/terminal/widgets/output_renderer.dart';
-import 'package:simple_cmd/card_mode/suggestion_tray.dart';
-import 'package:simple_cmd/card_mode/suggestion_provider.dart';
+import 'package:simple_cmd/card_mode/card_mode_provider.dart';
+import 'package:simple_cmd/card_mode/card_mode_screen.dart';
 import 'package:simple_cmd/card_mode/queue_builder.dart';
+import 'package:simple_cmd/card_mode/suggestion_provider.dart';
+import 'package:simple_cmd/card_mode/suggestion_tray.dart';
+import 'package:simple_cmd/terminal/terminal_provider.dart';
+import 'package:simple_cmd/terminal/widgets/output_renderer.dart';
+import 'package:simple_cmd/terminal/widgets/smart_command_input.dart';
 
 @RoutePage(name: 'TerminalRoute')
 class TerminalPanel extends ConsumerWidget {
@@ -15,6 +17,13 @@ class TerminalPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isCardMode = ref.watch(cardModeProvider);
+    if (isCardMode) {
+      return CardModeScreen(
+        onExitCardMode: () => ref.read(cardModeProvider.notifier).disable(),
+      );
+    }
+
     final theme = Theme.of(context);
     final activeSession = ref.watch(
       terminalProvider.select((s) {
@@ -30,6 +39,45 @@ class TerminalPanel extends ConsumerWidget {
       color: theme.colorScheme.surface,
       child: Column(
         children: [
+          // Quick return bar back to the Deckcode Card Table
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.2,
+                  ),
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  activeSession.name,
+                  style: TextStyle(
+                    fontFamily: 'PlexSans',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => ref.read(cardModeProvider.notifier).enable(),
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.onSurfaceVariant,
+                    textStyle: const TextStyle(
+                      fontFamily: 'PlexSans',
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  child: const Text('Card table'),
+                ),
+              ],
+            ),
+          ),
+
           // Output Renderer (handles WelcomeScreen if history is empty)
           const Expanded(child: OutputRenderer()),
 
@@ -37,7 +85,6 @@ class TerminalPanel extends ConsumerWidget {
           if (history.isNotEmpty && hasSuggestions)
             SuggestionTray(
               onCardSelected: (card) async {
-                // Clear suggestions and execute the card
                 ref.read(cardSuggestionsProvider.notifier).clear();
                 await ref
                     .read(terminalProvider.notifier)
@@ -55,8 +102,6 @@ class TerminalPanel extends ConsumerWidget {
               },
             ),
 
-          // Only show bottom input if we are NOT in the Welcome Screen state (history is empty)
-          // Because Welcome Screen has its own input.
           if (history.isNotEmpty)
             SmartCommandInput(workingDirectory: workingDirectory),
         ],

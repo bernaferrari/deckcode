@@ -17,7 +17,7 @@ class SettingsState {
     this.agents = const [],
     this.isLoading = true,
     this.selectedColorIndex = 0,
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.dark,
   });
 
   List<AgentConfig> get enabledAgents =>
@@ -57,7 +57,7 @@ class Settings extends _$Settings {
     final prefs = await SharedPreferences.getInstance();
     final colorIdx = prefs.getInt('settings_color_index') ?? 0;
     final themeIdx =
-        prefs.getInt('settings_theme_mode') ?? 0; // 0=system, 1=light, 2=dark
+        prefs.getInt('settings_theme_mode') ?? 2; // 0=system, 1=light, 2=dark
 
     state = state.copyWith(
       agents: agents,
@@ -82,17 +82,55 @@ class Settings extends _$Settings {
     required String name,
     required String command,
     List<String> args = const [],
+    Map<String, String> env = const {},
+    String description = '',
+    String? registryId,
   }) async {
     final newAgent = AgentConfig(
       id: const Uuid().v4(),
       name: name,
       command: command,
       args: args,
+      env: env,
       isKnown: false,
       isEnabled: true,
+      description: description,
+      registryId: registryId,
     );
     state = state.copyWith(agents: [...state.agents, newAgent]);
     await _service.addAgent(newAgent);
+  }
+
+  /// Adds an agent from the ACP Registry, downloading it first if needed.
+  Future<void> addFromRegistry(
+    AcpRegistryAgent entry, {
+    void Function(String status)? onStatus,
+  }) async {
+    final launch =
+        await entry.resolveLaunch() ?? await entry.install(onStatus: onStatus);
+    final existing = state.agents
+        .where((a) => a.registryId == entry.id)
+        .firstOrNull;
+    if (existing != null) {
+      if (!existing.isEnabled) await toggleAgent(existing.id, true);
+      return;
+    }
+    await addCustomAgent(
+      name: entry.name,
+      command: launch.command,
+      args: launch.args,
+      env: launch.env,
+      description: entry.description,
+      registryId: entry.id,
+    );
+  }
+
+  Future<void> updateAgent(AgentConfig agent) async {
+    final index = state.agents.indexWhere((a) => a.id == agent.id);
+    if (index < 0) return;
+    final agents = [...state.agents]..[index] = agent;
+    state = state.copyWith(agents: agents);
+    await _service.updateAgent(agent);
   }
 
   Future<void> removeAgent(String id) async {
@@ -106,7 +144,7 @@ class Settings extends _$Settings {
     final updatedAgents = <AgentConfig>[];
     for (final agent in state.agents) {
       if (agent.isKnown) {
-        final available = await _service.checkAgentAvailable(agent.command);
+        final available = await _service.isInstalled(agent);
         // Only update if it was disabled and now available
         if (!agent.isEnabled && available) {
           updatedAgents.add(agent.copyWith(isEnabled: true));

@@ -45,7 +45,7 @@ class _TypingIndicatorState extends State<TypingIndicator>
         color: Theme.of(
           context,
         ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -205,7 +205,7 @@ class _GlowingTextFieldState extends State<GlowingTextField>
       builder: (context, child) {
         return Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(8),
             boxShadow: _isFocused
                 ? [
                     BoxShadow(
@@ -241,11 +241,11 @@ class _GlowingTextFieldState extends State<GlowingTextField>
             filled: true,
             fillColor: colorScheme.surfaceContainerHighest,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(
                 color: glowColor.withValues(alpha: 0.5),
                 width: 2,
@@ -336,7 +336,7 @@ class _TiltCardState extends State<TiltCard> {
           ..rotateY(_rotateY * 3.14159 / 180),
         transformAlignment: Alignment.center,
         decoration: BoxDecoration(
-          borderRadius: widget.borderRadius ?? BorderRadius.circular(16),
+          borderRadius: widget.borderRadius ?? BorderRadius.circular(6),
           boxShadow: _isHovered
               ? [
                   BoxShadow(
@@ -348,7 +348,7 @@ class _TiltCardState extends State<TiltCard> {
               : widget.shadows,
         ),
         child: ClipRRect(
-          borderRadius: widget.borderRadius ?? BorderRadius.circular(16),
+          borderRadius: widget.borderRadius ?? BorderRadius.circular(6),
           child: Stack(
             children: [
               widget.child,
