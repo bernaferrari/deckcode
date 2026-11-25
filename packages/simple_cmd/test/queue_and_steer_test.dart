@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:simple_cmd/terminal/models/chat_message.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_cmd/card_mode/card_deck.dart';
 import 'package:simple_cmd/card_mode/dealer.dart';
@@ -40,6 +41,7 @@ class _FakeTerminal extends Terminal {
     String input, {
     List<String> imagePaths = const [],
     String? displayText,
+    PlayedHand? hand,
   }) {
     prompts.add(input);
     turn = Completer<bool>();

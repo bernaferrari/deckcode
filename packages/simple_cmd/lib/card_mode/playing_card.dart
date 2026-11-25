@@ -24,12 +24,16 @@ class PlayingCard extends StatefulWidget {
   /// Just dealt and not looked at yet.
   final bool fresh;
 
+  /// Search words to mark in the title (the deck's search).
+  final List<String> highlight;
+
   const PlayingCard({
     super.key,
     required this.card,
     this.isSelected = false,
     this.isHovered = false,
     this.fresh = false,
+    this.highlight = const [],
     this.selectionOrder,
     this.compact = false,
     this.onTap,
@@ -171,6 +175,7 @@ class _PlayingCardState extends State<PlayingCard> {
                           child: CardFace(
                             card: widget.card,
                             compact: widget.compact,
+                            highlight: widget.highlight,
                           ),
                         ),
                       ),
@@ -210,12 +215,54 @@ class CardFace extends StatelessWidget {
   /// Drops the subtitle and role so the face reads at thumbnail sizes.
   final bool minimal;
 
+  /// Search words to mark in the title.
+  final List<String> highlight;
+
   const CardFace({
     super.key,
     required this.card,
     this.compact = false,
     this.minimal = false,
+    this.highlight = const [],
   });
+
+  /// [text] with every occurrence of [words] marked, like a search hit.
+  static TextSpan marked(String text, List<String> words, TextStyle style) {
+    final hits = List<bool>.filled(text.length, false);
+    final lower = text.toLowerCase();
+    for (final w in words) {
+      if (w.isEmpty) continue;
+      var i = lower.indexOf(w);
+      while (i != -1) {
+        for (var k = i; k < i + w.length; k++) {
+          hits[k] = true;
+        }
+        i = lower.indexOf(w, i + w.length);
+      }
+    }
+    if (!hits.contains(true)) return TextSpan(text: text, style: style);
+    final spans = <TextSpan>[];
+    var start = 0;
+    for (var i = 1; i <= text.length; i++) {
+      if (i == text.length || hits[i] != hits[start]) {
+        spans.add(
+          TextSpan(
+            text: text.substring(start, i),
+            style: hits[start]
+                ? TextStyle(
+                    backgroundColor: CardVisuals.gold.withValues(alpha: 0.45),
+                    decoration: TextDecoration.underline,
+                    decorationColor: const Color(0xFF8A6A1E),
+                    decorationThickness: 2,
+                  )
+                : null,
+          ),
+        );
+        start = i;
+      }
+    }
+    return TextSpan(style: style, children: spans);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -298,17 +345,20 @@ class CardFace extends StatelessWidget {
                   SuitPip(suit: card.suit, size: compact ? 20 : 24, color: ink),
                   SizedBox(height: compact ? 8 : 10),
                 ],
-                Text(
-                  card.title,
+                Text.rich(
+                  marked(
+                    card.title,
+                    highlight,
+                    AppType.serif(
+                      size: minimal ? 10.5 : (compact ? 13.5 : 15),
+                      weight: FontWeight.w500,
+                      color: CardVisuals.inkBlack,
+                      height: 1.15,
+                    ),
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppType.serif(
-                    size: minimal ? 10.5 : (compact ? 13.5 : 15),
-                    weight: FontWeight.w500,
-                    color: CardVisuals.inkBlack,
-                    height: 1.15,
-                  ),
                 ),
                 if (!minimal && card.subtitle.isNotEmpty) ...[
                   const SizedBox(height: 4),

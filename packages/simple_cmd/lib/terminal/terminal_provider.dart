@@ -582,6 +582,7 @@ class Terminal extends _$Terminal {
     String input, {
     List<String> imagePaths = const [],
     String? displayText,
+    PlayedHand? hand,
   }) async {
     final currentId = state.activeSessionId;
     final adapter = _adapters[currentId];
@@ -991,6 +992,7 @@ class Terminal extends _$Terminal {
             timestamp: DateTime.now(),
             text: displayText ?? input,
             imagePaths: imagePaths,
+            hand: hand,
           ),
         ],
       ),

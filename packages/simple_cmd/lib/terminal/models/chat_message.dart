@@ -82,15 +82,42 @@ class PlanMessage extends ChatMessage {
   }
 }
 
+/// The hand a prompt was played as, kept on the prompt so its turn can be
+/// scored from it.
+class PlayedHand {
+  final String name;
+  final int chips;
+  final double mult;
+
+  const PlayedHand({
+    required this.name,
+    required this.chips,
+    required this.mult,
+  });
+
+  Map<String, dynamic> toJson() => {'name': name, 'chips': chips, 'mult': mult};
+
+  static PlayedHand? fromJson(Object? json) {
+    if (json is! Map) return null;
+    return PlayedHand(
+      name: json['name']?.toString() ?? '',
+      chips: (json['chips'] as num?)?.toInt() ?? 0,
+      mult: (json['mult'] as num?)?.toDouble() ?? 1,
+    );
+  }
+}
+
 class UserMessage extends ChatMessage {
   final String text;
   final List<String> imagePaths;
+  final PlayedHand? hand;
 
   const UserMessage({
     required super.id,
     required super.timestamp,
     required this.text,
     this.imagePaths = const [],
+    this.hand,
   });
 
   @override
@@ -100,6 +127,7 @@ class UserMessage extends ChatMessage {
     'timestamp': timestamp.toIso8601String(),
     'text': text,
     'imagePaths': imagePaths,
+    if (hand != null) 'hand': hand!.toJson(),
   };
 
   factory UserMessage.fromJson(Map<String, dynamic> json) {
@@ -109,6 +137,7 @@ class UserMessage extends ChatMessage {
       text: json['text'] as String,
       imagePaths:
           (json['imagePaths'] as List<dynamic>?)?.cast<String>() ?? const [],
+      hand: PlayedHand.fromJson(json['hand']),
     );
   }
 
@@ -118,6 +147,7 @@ class UserMessage extends ChatMessage {
       timestamp: timestamp,
       text: text ?? this.text,
       imagePaths: imagePaths ?? this.imagePaths,
+      hand: hand,
     );
   }
 }

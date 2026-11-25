@@ -132,17 +132,10 @@ class _ThoughtBlockState extends State<ThoughtBlock> {
     Widget body;
     if (live) {
       // Only the newest lines, fading out at the top as they scroll away.
-      body = ShaderMask(
-        // Older lines soften at the top; never fully vanish mid-sentence.
-        shaderCallback: (rect) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x33000000), Colors.black],
-          stops: [0, 0.45],
-        ).createShader(rect),
-        blendMode: BlendMode.dstIn,
+      // The newest lines only, plainly: older ones scroll out of the top.
+      body = ClipRect(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 76),
+          constraints: const BoxConstraints(maxHeight: 60),
           child: SingleChildScrollView(
             reverse: true,
             physics: const NeverScrollableScrollPhysics(),

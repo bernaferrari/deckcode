@@ -353,8 +353,15 @@ Completed your card against the current workspace context.
     final ask = prompt
         .split('\n')
         .map((l) => l.trim())
+        // Skip the house-rules block ("[HOUSE RULES: …]", its intro line
+        // and its "- Rule: …" items) to find what was actually asked.
         .firstWhere(
-          (l) => l.isNotEmpty && !l.startsWith('['),
+          (l) =>
+              l.isNotEmpty &&
+              !l.startsWith('[') &&
+              !l.startsWith('- ') &&
+              l != 'Follow these throughout:' &&
+              l != 'Active constraints:',
           orElse: () => 'the request',
         );
     final short = ask.length > 70 ? '${ask.substring(0, 70)}…' : ask;

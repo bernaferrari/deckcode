@@ -26,6 +26,7 @@ import 'joker_card.dart';
 import 'permission_slip.dart';
 import 'playing_card.dart';
 import 'repo_chip.dart';
+import 'score_tally.dart';
 import 'shell_panel.dart';
 import 'shell_provider.dart';
 import 'composer.dart';
@@ -67,6 +68,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   PromptCard? get _hoveredCard => _hoveredCardNotifier.value;
   final _hoveredCardNotifier = ValueNotifier<PromptCard?>(null);
   final _handRaised = ValueNotifier<bool>(false);
+
+  /// Finished turns whose "Worked for …" line is opened.
+  final _openFolds = <String>{};
 
   /// The offer already tucked away into House rules, and the timer that
   /// tucks the current one.
@@ -138,6 +142,23 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     if (ctx == null) return false;
     return ctx.widget is EditableText ||
         ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  /// Sends [prompt] to the agent as if typed, for actions like "Commit".
+  void _ask(String prompt) {
+    final previous = _wildcardController.text;
+    _wildcardController.text = prompt;
+    _submitComposer(steer: false).whenComplete(() {
+      if (previous.isNotEmpty && _wildcardController.text.isEmpty) {
+        _wildcardController.text = previous;
+      }
+    });
+  }
+
+  /// Opens the terminal panel and runs [command] in it.
+  void _runInShell(String command) {
+    if (!ref.read(shellProvider).isOpen) _toggleShell();
+    ref.read(shellProvider.notifier).run(command);
   }
 
   void _toggleShell() {
@@ -595,6 +616,19 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   ),
                   const SizedBox(width: 14),
                   _buildDeckPicker(table),
+                  const SizedBox(width: 14),
+                  _RunScore(
+                    total: HandScore.sessionTotal(
+                      ref.watch(
+                        terminalProvider.select(
+                          (s) => s.sessions
+                              .firstWhere((x) => x.id == s.activeSessionId)
+                              .history,
+                        ),
+                      ),
+                      activeRules: table.activeJokers.length,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -622,6 +656,16 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               const SizedBox(width: 14),
               RepoChip(
                 repo: repo,
+                onCommit: () => _ask(
+                  'Commit the current changes. Group them into sensible '
+                  'commits if they cover more than one thing, and write clear '
+                  'commit messages. Do not push.',
+                ),
+                onReview: () => _ask(
+                  'Review the uncommitted changes: point out bugs, risky edits '
+                  'and anything left unfinished, most important first.',
+                ),
+                onShowStatus: () => _runInShell('git status --short --branch'),
                 loadBranches: () =>
                     ref.read(cardTableProvider.notifier).listBranches(),
                 onSwitch: (branch) =>
@@ -1118,14 +1162,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 left: 0,
                 right: 0,
                 bottom: -CardHand.tuck,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: _readingWidth - 40,
-                    ),
-                    child: hand,
-                  ),
-                ),
+                // Full width: the fan keeps to the dock, the piles go
+                // either side of it.
+                child: hand,
               ),
             ],
           );
@@ -1210,11 +1249,17 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       ),
     );
     final items = foldToolRuns(history);
+    final entries = _foldFinishedTurns(
+      items,
+      isWorking: isWorking,
+      activeRules: table.activeJokers.length,
+    );
     final turn = TurnState.from(
       history: history,
       isWorking: isWorking,
       statusMessage: statusMessage,
       stopped: table.playedSteps.any((s) => s.resultBadge == 'STOPPED'),
+      activeRules: table.activeJokers.length,
     );
 
     if (history.isEmpty) {
@@ -1244,19 +1289,63 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               24,
               isWorking ? CardHand.sunkReserve : CardHand.restReserve,
             ),
-            itemCount: items.length + 1,
+            itemCount: entries.length + 1,
             itemBuilder: (context, index) {
-              final Widget child = index == items.length
-                  ? (_showsItsOwnProgress(items.lastOrNull, isWorking)
-                        ? const SizedBox.shrink()
-                        : TurnStatusLine(turn: turn))
-                  : _buildTranscriptItem(
-                      items[index],
+              final Widget child;
+              if (index == entries.length) {
+                // Only a live turn has a status line; a finished one ends
+                // with its score instead.
+                child =
+                    turn.phase == TurnPhase.done ||
+                        _showsItsOwnProgress(items.lastOrNull, isWorking)
+                    ? const SizedBox.shrink()
+                    : TurnStatusLine(turn: turn);
+              } else {
+                child = switch (entries[index]) {
+                  final _WorkFold fold => _WorkFoldView(
+                    key: ValueKey('fold_${fold.id}'),
+                    fold: fold,
+                    open: _openFolds.contains(fold.id),
+                    onToggle: () => setState(() {
+                      _openFolds.contains(fold.id)
+                          ? _openFolds.remove(fold.id)
+                          : _openFolds.add(fold.id);
+                    }),
+                    build: (item) => _buildTranscriptItem(
+                      item,
                       workingDirectory,
-                      isLast: index == items.length - 1,
-                      isWorking: isWorking,
-                      replyText: _replyEndingAt(items, index, isWorking),
-                    );
+                      isLast: false,
+                      isWorking: false,
+                    ),
+                  ),
+                  final _TurnEnd end => Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: HandTally(
+                        key: ValueKey('tally_${end.id}'),
+                        chips: end.score.chips,
+                        mult: end.score.mult,
+                        chipItems: end.score.chipItems,
+                        multItems: end.score.multItems,
+                      ),
+                    ),
+                  ),
+                  final _Answer answer => _buildTranscriptItem(
+                    answer.message,
+                    workingDirectory,
+                    isLast: index == entries.length - 1,
+                    isWorking: isWorking,
+                    replyText: answer.replyText,
+                  ),
+                  final item => _buildTranscriptItem(
+                    item,
+                    workingDirectory,
+                    isLast: index == entries.length - 1,
+                    isWorking: isWorking,
+                  ),
+                };
+              }
               return Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: _readingWidth),
@@ -1270,37 +1359,86 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
   }
 
+  /// Like Codex: each finished turn shows its prompt, one "Worked for …"
+  /// line holding everything the agent did on the way, its answer, and what
+  /// it scored. The turn in progress stays fully open.
+  List<Object> _foldFinishedTurns(
+    List<Object> items, {
+    required bool isWorking,
+    required int activeRules,
+  }) {
+    final out = <Object>[];
+    final starts = [
+      for (final (i, item) in items.indexed)
+        if (item is UserMessage) i,
+    ];
+    if (starts.isEmpty) return items;
+    out.addAll(items.sublist(0, starts.first));
+    for (final (t, start) in starts.indexed) {
+      final end = t + 1 < starts.length ? starts[t + 1] : items.length;
+      final user = items[start] as UserMessage;
+      final body = items.sublist(start + 1, end);
+      final last = t == starts.length - 1;
+      final waiting = body.any((m) => m is PermissionMessage && m.isPending);
+      if ((last && isWorking) || waiting) {
+        out
+          ..add(user)
+          ..addAll(body);
+        continue;
+      }
+      var cut = body.length;
+      while (cut > 0 && body[cut - 1] is AgentMessage) {
+        cut--;
+      }
+      final work = body.sublist(0, cut);
+      final answer = body.sublist(cut).cast<AgentMessage>();
+      final flat = <ChatMessage>[
+        for (final item in body)
+          if (item is ToolRun) ...item.calls else if (item is ChatMessage) item,
+      ];
+      out.add(user);
+      if (work.isNotEmpty) {
+        final finished = flat.isEmpty ? user.timestamp : flat.last.timestamp;
+        out.add(
+          _WorkFold(
+            id: user.id,
+            items: work,
+            took: finished.difference(user.timestamp),
+            tools: flat.whereType<ToolCallMessage>().length,
+          ),
+        );
+      }
+      final replyText = answer
+          .map((m) => m.text.trim())
+          .where((t) => t.isNotEmpty)
+          .join('\n\n');
+      for (final (i, m) in answer.indexed) {
+        out.add(
+          _Answer(m, replyText: i == answer.length - 1 ? replyText : null),
+        );
+      }
+      if (body.isNotEmpty) {
+        out.add(
+          _TurnEnd(
+            id: user.id,
+            score: HandScore.ofTurn(
+              flat,
+              activeRules: activeRules,
+              hand: user.hand,
+            ),
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
   /// A live thought or a running tool already says what is happening.
   bool _showsItsOwnProgress(Object? last, bool isWorking) =>
       isWorking &&
       (last is ThoughtMessage ||
           (last is ToolRun &&
               last.calls.last.status == ToolCallStatus.running));
-
-  /// The whole reply's text when [index] is the reply's last message and the
-  /// reply is finished; null otherwise.
-  String? _replyEndingAt(List<Object> items, int index, bool isWorking) {
-    if (items[index] is! AgentMessage) return null;
-    var end = items.length;
-    for (var i = index + 1; i < items.length; i++) {
-      final item = items[i];
-      if (item is UserMessage) {
-        end = i;
-        break;
-      }
-      if (item is AgentMessage) return null;
-    }
-    if (end == items.length && isWorking) return null;
-    var start = index;
-    while (start > 0 && items[start - 1] is! UserMessage) {
-      start--;
-    }
-    return [
-      for (final item in items.sublist(start, index + 1))
-        if (item is AgentMessage && item.text.trim().isNotEmpty)
-          item.text.trim(),
-    ].join('\n\n');
-  }
 
   Widget _buildTranscriptItem(
     Object item,
@@ -1383,7 +1521,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         isUser: false,
         timestamp: item.timestamp,
         workingDirectory: workingDirectory,
-        thinkingDuration: item.thinkingDuration,
+        // The turn's "Worked for" line already says how long it took.
+        thinkingDuration: null,
         showActions: replyText != null,
         copyText: replyText,
       );
@@ -1435,9 +1574,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     controller: _wildcardController,
                     focusNode: _wildcardFocus,
                     cards: cards,
-                    comboName: hasRun && cards.length > 1
-                        ? table.currentCombo.name
-                        : null,
+                    combo: cards.isEmpty ? null : table.currentCombo,
                     queue: table.queue,
                     queuePaused: table.queuePaused,
                     busy: table.isExecuting,
@@ -1467,6 +1604,149 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 }
 
 // -----------------------------------------------------------------------------
+
+/// Everything a finished turn did before answering, folded into one line.
+class _WorkFold {
+  final String id;
+  final List<Object> items;
+  final Duration took;
+  final int tools;
+  const _WorkFold({
+    required this.id,
+    required this.items,
+    required this.took,
+    required this.tools,
+  });
+}
+
+/// A finished turn's answer message, with the whole answer's text on its
+/// last message for the copy button.
+class _Answer {
+  final AgentMessage message;
+  final String? replyText;
+  const _Answer(this.message, {this.replyText});
+}
+
+/// What a finished turn scored.
+class _TurnEnd {
+  final String id;
+  final HandScore score;
+  const _TurnEnd({required this.id, required this.score});
+}
+
+class _WorkFoldView extends StatefulWidget {
+  final _WorkFold fold;
+  final bool open;
+  final VoidCallback onToggle;
+  final Widget Function(Object item) build;
+
+  const _WorkFoldView({
+    super.key,
+    required this.fold,
+    required this.open,
+    required this.onToggle,
+    required this.build,
+  });
+
+  @override
+  State<_WorkFoldView> createState() => _WorkFoldViewState();
+}
+
+class _WorkFoldViewState extends State<_WorkFoldView> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = widget.fold;
+    final secs = fold.took.inSeconds;
+    final label = secs < 1
+        ? 'Worked briefly'
+        : 'Worked for ${formatSeconds(fold.took)}';
+    final color = CardVisuals.chalk.withValues(alpha: _hovered ? 0.85 : 0.5);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onToggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label, style: AppType.sans(size: 13, color: color)),
+                    if (fold.tools > 0)
+                      Text(
+                        '  ·  ${fold.tools == 1 ? '1 tool' : '${fold.tools} tools'}',
+                        style: AppType.sans(
+                          size: 13,
+                          color: CardVisuals.chalk.withValues(alpha: 0.32),
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: widget.open ? 0.25 : 0,
+                      duration: const Duration(milliseconds: 160),
+                      child: DeckIcon(
+                        DeckGlyph.chevronRight,
+                        size: 13,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topLeft,
+            child: widget.open
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final item in fold.items) widget.build(item),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The session's score so far: every finished hand, added up.
+class _RunScore extends StatelessWidget {
+  final int total;
+  const _RunScore({required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    if (total == 0) return const SizedBox.shrink();
+    return Tooltip(
+      message:
+          'Chips won this session. Each hand wins what the agent got done, '
+          'times how well it was played.',
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: total.toDouble()),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => ChipBadge(value: v.round(), size: 12.5),
+      ),
+    );
+  }
+}
 
 /// Fades the transcript out where the hand rests over it, and further while
 /// the hand is raised, so text never shows between the cards. The fade is a

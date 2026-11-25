@@ -159,7 +159,7 @@ void main() {
         notifier.toggleCardSelection('diamonds_tests');
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.textContaining('Ship-Safe Straight'), findsOneWidget);
+        expect(find.textContaining('Ship-Safe Straight'), findsWidgets);
         expect(find.text('Add Tests'), findsWidgets);
       },
     );

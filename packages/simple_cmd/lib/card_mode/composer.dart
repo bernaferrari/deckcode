@@ -18,7 +18,10 @@ class Composer extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final List<PromptCard> cards;
-  final String? comboName;
+
+  /// The hand the picked cards make, previewed as chips × mult before it is
+  /// played; the same numbers the turn's score starts from.
+  final HandCombo? combo;
   final List<QueuedPlay> queue;
   final bool queuePaused;
   final bool busy;
@@ -55,7 +58,7 @@ class Composer extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.cards,
-    required this.comboName,
+    this.combo,
     required this.queue,
     required this.queuePaused,
     required this.busy,
@@ -155,19 +158,30 @@ class Composer extends StatelessWidget {
                             padding: const EdgeInsets.only(bottom: 4),
                             child: SizedBox(
                               height: 28,
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: _ChipRow(
-                                  cards: cards,
-                                  inHand: inHand,
-                                  fromHand: cardsFromHand,
-                                  onRemove: onRemoveCard,
-                                  // While a card is in the air, the end of
-                                  // the row shows where it will go.
-                                  trailing: armed || dragActive
-                                      ? _DropSlot(over: armed)
-                                      : null,
-                                ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: _ChipRow(
+                                        cards: cards,
+                                        inHand: inHand,
+                                        fromHand: cardsFromHand,
+                                        onRemove: onRemoveCard,
+                                        // While a card is in the air, the end of
+                                        // the row shows where it will go.
+                                        trailing: armed || dragActive
+                                            ? _DropSlot(over: armed)
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                  if (combo case final c?
+                                      when cards.isNotEmpty) ...[
+                                    const SizedBox(width: 10),
+                                    _HandPreview(combo: c),
+                                  ],
+                                ],
                               ),
                             ),
                           ),
@@ -877,6 +891,51 @@ class _DashedRRect extends CustomPainter {
 
 /// The picked cards as chips. With no table showing, a picked card flies in
 /// from the hand and a removed one flies back.
+/// What the picked cards make: the hand's name and its chips × mult.
+class _HandPreview extends StatelessWidget {
+  final HandCombo combo;
+  const _HandPreview({required this.combo});
+
+  @override
+  Widget build(BuildContext context) {
+    final num = AppType.mono(
+      size: 12,
+      weight: FontWeight.w600,
+      color: CardVisuals.inkBlack,
+    );
+    final sign = AppType.mono(size: 12, color: CardVisuals.inkMutedOnStock);
+    return Tooltip(
+      message:
+          '${combo.description}\nScores ${combo.chips} × '
+          '${combo.totalMultiplier.toStringAsFixed(1)}, plus what the agent '
+          'gets done.',
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        child: Row(
+          key: ValueKey(
+            '${combo.name}_${combo.chips}_${combo.totalMultiplier}',
+          ),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              combo.name,
+              style: AppType.serif(
+                size: 13,
+                weight: FontWeight.w600,
+                color: CardVisuals.inkBlack,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text('${combo.chips}', style: num),
+            Text(' × ', style: sign),
+            Text(combo.totalMultiplier.toStringAsFixed(1), style: num),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The spot a dragged card will land: a dashed chip that says so.
 class _DropSlot extends StatelessWidget {
   /// The card is over a spot that takes it right now.
@@ -904,7 +963,7 @@ class _DropSlot extends StatelessWidget {
           const DeckIcon(DeckGlyph.plus, size: 13, weight: 2.2, color: ink),
           const SizedBox(width: 6),
           Text(
-            over ? 'Let go to add it' : 'Drop here or on the table',
+            over ? 'Let go to play it' : 'Drop here to play this card',
             style: AppType.sans(
               size: 12.5,
               weight: FontWeight.w600,

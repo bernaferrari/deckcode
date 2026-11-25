@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simple_cmd/theme/syntax.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'dart:io';
@@ -572,7 +573,8 @@ class _CodeBlockState extends State<CodeBlock> {
                     ),
                   ),
                 ],
-                const SizedBox(width: 16),
+                // Actions sit on the right, as in Codex.
+                const Spacer(),
                 if (widget.filename != null &&
                     widget.workingDirectory != null) ...[
                   InkWell(
@@ -669,7 +671,9 @@ class _CodeBlockState extends State<CodeBlock> {
   Widget _buildContent() {
     final isDiff = widget.language == 'diff' || widget.language == 'patch';
     if (!isDiff) {
-      return SelectableText(widget.code.trim(), style: _codeStyle);
+      return SelectableText.rich(
+        Syntax.highlight(widget.code.trim(), _codeStyle),
+      );
     }
 
     // Parse diff lines

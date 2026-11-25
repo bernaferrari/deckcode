@@ -8,6 +8,7 @@ import 'package:simple_cmd/card_mode/playing_card.dart';
 import 'package:simple_cmd/card_mode/repo_radar.dart';
 import 'package:simple_cmd/card_mode/shell_provider.dart';
 import 'package:simple_cmd/card_mode/table_progress.dart';
+import 'package:simple_cmd/terminal/models/chat_message.dart' show PlayedHand;
 import 'package:simple_cmd/terminal/terminal_provider.dart';
 
 /// Represents a card currently placed on the Play Mat
@@ -684,7 +685,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }) {
     if (count <= 0) return const [];
     _reshuffleIfShort(count);
-    final inHand = {...hand.map((c) => c.id), ...exclude, ...state.discardPile};
+    final inHand = {
+      ...hand.map((c) => c.id),
+      ...exclude,
+      ...state.discardPile,
+      ..._burned,
+    };
     final out = <PromptCard>[];
 
     final hasSkill = hand.any((c) => c.source == CardSource.skill);
@@ -757,6 +763,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }
 
   /// Puts thrown-away deck cards on the discard pile.
+  /// Cards burned this session: never drawn again, never shuffled back.
+  final _burned = <String>{};
+
   void _toDiscardPile(Iterable<PromptCard> cards) {
     final deckIds = {for (final c in fullDeck) c.id};
     final ids = cards.map((c) => c.id).where(deckIds.contains);
@@ -770,9 +779,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
   /// cards are left to draw.
   void _reshuffleIfShort(int needed) {
     if (needed <= 0 || state.deckLeft >= needed) return;
-    if (state.discardPile.isEmpty) return;
+    // Burned cards stay out; only the rest goes back in.
+    if (state.discardPile.every(_burned.contains)) return;
     state = state.copyWith(
-      discardPile: const [],
+      discardPile: [..._burned],
       reshuffles: state.reshuffles + 1,
     );
   }
@@ -817,6 +827,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
       _dismissed.add(_dismissKey(card));
       _loot = _loot.where((c) => c.id != cardId).toList();
     }
+    // Burned: out for the session (it sits in the discard pile, which never
+    // gives burned cards back).
+    _burned.add(card.id);
     _toDiscardPile([card]);
     final hand = [...state.hand]..removeAt(index);
     final drawn = _draw(1, hand);
@@ -1438,6 +1451,14 @@ class CardTableNotifier extends Notifier<CardTableState> {
             ? '$_steerPreamble$compiledPrompt'
             : compiledPrompt,
         displayText: display,
+        // The hand rides on its first prompt, so that turn is scored from it.
+        hand: i == 0
+            ? PlayedHand(
+                name: combo.name,
+                chips: combo.chips,
+                mult: combo.totalMultiplier,
+              )
+            : null,
       );
       stopwatch.stop();
       if (!current()) return false;

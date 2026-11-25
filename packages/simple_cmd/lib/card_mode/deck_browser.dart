@@ -267,6 +267,11 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                         },
                       )
                     : _Grid(
+                        query: _search.text
+                            .toLowerCase()
+                            .split(RegExp(r'\s+'))
+                            .where((w) => w.isNotEmpty)
+                            .toList(),
                         cards: results,
                         grouped: query.isEmpty && _filter == _Filter.all,
                         inHand: widget.inHand,
@@ -295,8 +300,10 @@ class _Grid extends StatelessWidget {
   final Set<String> discarded;
   final ValueChanged<PromptCard> onPull;
   final ValueChanged<PromptCard?> onHover;
+  final List<String> query;
 
   const _Grid({
+    this.query = const [],
     required this.cards,
     required this.grouped,
     required this.inHand,
@@ -326,6 +333,7 @@ class _Grid extends StatelessWidget {
           discarded: discarded.contains(c.id),
           onTap: () => onPull(c),
           onHover: (h) => onHover(h ? c : null),
+          query: query,
         ),
     ],
   );
@@ -415,6 +423,9 @@ class _DeckCard extends StatefulWidget {
   final VoidCallback onTap;
   final ValueChanged<bool> onHover;
 
+  /// The search words, marked in the card's title.
+  final List<String> query;
+
   const _DeckCard({
     super.key,
     required this.card,
@@ -423,6 +434,7 @@ class _DeckCard extends StatefulWidget {
     required this.discarded,
     required this.onTap,
     required this.onHover,
+    this.query = const [],
   });
 
   @override
@@ -483,6 +495,7 @@ class _DeckCardState extends State<_DeckCard> {
                       card: widget.card,
                       compact: true,
                       isHovered: _hovered,
+                      highlight: widget.query,
                     ),
                   ),
                 ),

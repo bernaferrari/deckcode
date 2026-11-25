@@ -150,7 +150,10 @@ class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
 
   /// How much of a resting card shows in [CardHand.peek] mode.
   static const peekHeight = 78.0;
-  static const pileScale = 0.56;
+
+  /// Piles are drawn smaller than hand cards; a little larger on the dock,
+  /// where they are the only way to see the deck.
+  double get pileScale => widget.peek ? 0.74 : 0.56;
   static const pileInset = 18.0;
   static const pileBottom = 34.0;
 
@@ -176,11 +179,7 @@ class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
 
   void _onLeaveStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
-    final toPile = _leaving.where((l) => !l.played);
-    setState(() {
-      if (toPile.isNotEmpty) _pileTop = toPile.last.card;
-      _leaving = const [];
-    });
+    setState(() => _leaving = const []);
   }
 
   @override
@@ -342,13 +341,17 @@ class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
             final maxWidth = constraints.maxWidth.isFinite
                 ? constraints.maxWidth
                 : 960.0;
-            final piles = !widget.peek && maxWidth > 760;
+            // On the dock, the piles sit on the felt either side of it, and
+            // the fan stays within the dock's width so every card tucks under.
+            final piles = maxWidth > (widget.peek ? 1000 : 760);
             final pileW = cardWidth * pileScale;
             final pileH = cardHeight * pileScale;
             final reserve = piles ? pileW + pileInset + 26 : 0.0;
+            final fanRoom = widget.peek
+                ? math.min(maxWidth - reserve * 2, 720.0)
+                : maxWidth - reserve * 2;
             final idealSpread =
-                (maxWidth - reserve * 2 - cardWidth - 48) /
-                math.max(1, cardCount - 1);
+                (fanRoom - cardWidth - 48) / math.max(1, cardCount - 1);
             final stepX = idealSpread.clamp(
               58.0,
               widget.isCompactDock ? 116.0 : 132.0,
@@ -409,10 +412,7 @@ class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
                               .where((c) => c.id == drag.cardId)
                               .firstOrNull;
                           if (card == null) return;
-                          setState(() {
-                            _droppedOnPile.add(card.id);
-                            _pileTop = card;
-                          });
+                          setState(() => _droppedOnPile.add(card.id));
                           widget.onDiscard?.call(card);
                         },
                       ),
@@ -562,9 +562,10 @@ class _CardHandState extends State<CardHand> with TickerProviderStateMixin {
         (g.discard.dx - center.dx) * e,
         -((g.discard.dy - center.dy) * e + arc),
       );
-      scale = lerpDouble(l.scale, pileScale, e)!;
+      // Into the burn slot: it shrinks into the hole and is gone.
+      scale = lerpDouble(l.scale, pileScale * 0.35, e)!;
       angle = lerpDouble(l.angle, 8 + i * 3.0, e)!;
-      opacity = 1;
+      opacity = 1 - Curves.easeIn.transform(((e - 0.55) / 0.45).clamp(0, 1));
     } else {
       offset = Offset(0, 70 * e);
       scale = 1;
@@ -817,12 +818,29 @@ class _HoverCaption extends StatelessWidget {
   final int index;
   const _HoverCaption({required this.card, required this.index});
 
+  /// On a solid pill, so it reads as the card's label rather than as text
+  /// mixed into the transcript behind it.
   @override
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: CardPromptLine(card: card, index: index),
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: Color.lerp(CardVisuals.feltDeep, Colors.black, 0.45),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: CardVisuals.chalk.withValues(alpha: 0.1)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: CardPromptLine(card: card, index: index),
+        ),
       ),
     );
   }
@@ -1024,8 +1042,8 @@ class _DiscardPile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message:
-          'Drag a card here to swap it for a new one. When the deck runs '
-          'out, this pile is shuffled back in.',
+          'Drag a card here to burn it: it leaves the game for this '
+          'session, and you draw a new one.',
       waitDuration: const Duration(milliseconds: 500),
       child: DragTarget<CardDrag>(
         onWillAcceptWithDetails: (d) => canAccept(d.data),
@@ -1087,26 +1105,24 @@ class _DiscardPile extends StatelessWidget {
                               ),
                             )
                           else
-                            Text(
-                              'Discard',
-                              style: AppType.serif(
-                                size: 12,
-                                italic: true,
-                                color: CardVisuals.chalk.withValues(
-                                  alpha: armed ? 0.6 : 0.3,
-                                ),
-                              ),
-                            ),
+                            _BurnMark(lit: armed, hot: over),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Discard',
+                    over
+                        ? 'Let go to burn it'
+                        : (armed ? 'Drop to burn' : 'Burn'),
                     style: AppType.sans(
                       size: 11.5,
-                      color: over ? CardVisuals.chalk : CardVisuals.chalkFaint,
+                      weight: armed ? FontWeight.w600 : FontWeight.w400,
+                      color: over
+                          ? CardVisuals.chalk
+                          : (armed
+                                ? CardVisuals.chalkMuted
+                                : CardVisuals.chalkFaint),
                     ),
                   ),
                 ],
@@ -2464,4 +2480,83 @@ class _PlayedFlightState extends State<_PlayedFlight>
       ),
     );
   }
+}
+
+/// The burn slot when empty: a dark hole ringed with ash, and a flame that
+/// glows while a card is being dragged and flares when one is over it.
+class _BurnMark extends StatelessWidget {
+  final bool lit;
+  final bool hot;
+  const _BurnMark({required this.lit, required this.hot});
+
+  @override
+  Widget build(BuildContext context) {
+    final glow = hot ? 1.0 : (lit ? 0.55 : 0.0);
+    const ember = Color(0xFFE0703A);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.black.withValues(alpha: 0.35),
+        border: Border.all(
+          color: Color.lerp(
+            CardVisuals.chalk.withValues(alpha: 0.12),
+            ember,
+            glow,
+          )!,
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: ember.withValues(alpha: 0.45 * glow),
+            blurRadius: 18 * glow,
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: CustomPaint(
+        size: const Size(18, 22),
+        painter: _FlamePainter(
+          Color.lerp(CardVisuals.chalk.withValues(alpha: 0.35), ember, glow)!,
+        ),
+      ),
+    );
+  }
+}
+
+class _FlamePainter extends CustomPainter {
+  final Color color;
+  const _FlamePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final outer = Path()
+      ..moveTo(w * 0.5, 0)
+      ..cubicTo(w * 0.62, h * 0.28, w, h * 0.42, w, h * 0.68)
+      ..cubicTo(w, h * 0.88, w * 0.78, h, w * 0.5, h)
+      ..cubicTo(w * 0.22, h, 0, h * 0.88, 0, h * 0.68)
+      ..cubicTo(0, h * 0.5, w * 0.2, h * 0.42, w * 0.3, h * 0.26)
+      ..cubicTo(w * 0.34, h * 0.4, w * 0.4, h * 0.46, w * 0.44, h * 0.48)
+      ..cubicTo(w * 0.42, h * 0.3, w * 0.46, h * 0.14, w * 0.5, 0)
+      ..close();
+    canvas.drawPath(outer, Paint()..color = color);
+    final inner = Path()
+      ..moveTo(w * 0.5, h * 0.55)
+      ..cubicTo(w * 0.62, h * 0.66, w * 0.7, h * 0.74, w * 0.7, h * 0.82)
+      ..cubicTo(w * 0.7, h * 0.92, w * 0.6, h * 0.97, w * 0.5, h * 0.97)
+      ..cubicTo(w * 0.4, h * 0.97, w * 0.3, h * 0.92, w * 0.3, h * 0.82)
+      ..cubicTo(w * 0.3, h * 0.72, w * 0.42, h * 0.66, w * 0.5, h * 0.55)
+      ..close();
+    canvas.drawPath(
+      inner,
+      Paint()..color = Colors.black.withValues(alpha: 0.35),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FlamePainter old) => old.color != color;
 }

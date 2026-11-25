@@ -118,3 +118,168 @@ class RollingNumber extends StatelessWidget {
     );
   }
 }
+
+/// A finished turn's score, Balatro style: blue chips times red mult, then
+/// the total lands. Counts up once, when the turn ends; hover for what
+/// earned it.
+class HandTally extends StatefulWidget {
+  final int chips;
+  final double mult;
+  final List<(String, int)> chipItems;
+  final List<(String, double)> multItems;
+
+  const HandTally({
+    super.key,
+    required this.chips,
+    required this.mult,
+    this.chipItems = const [],
+    this.multItems = const [],
+  });
+
+  @override
+  State<HandTally> createState() => _HandTallyState();
+}
+
+class _HandTallyState extends State<HandTally>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
+  )..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  static double _seg(
+    double t,
+    double a,
+    double b, [
+    Curve c = Curves.easeOut,
+  ]) => c.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
+
+  String get _why => [
+    for (final (label, n) in widget.chipItems)
+      '${n >= 0 ? '+' : '−'}${n.abs()}  $label',
+    for (final (label, m) in widget.multItems)
+      '+${m.toStringAsFixed(1)}×  $label',
+  ].join('\n');
+
+  @override
+  Widget build(BuildContext context) {
+    final operand = AppType.mono(
+      size: 12.5,
+      weight: FontWeight.w500,
+      color: CardVisuals.chalkMuted,
+    );
+    final sign = AppType.mono(size: 12.5, color: CardVisuals.chalkFaint);
+    return Tooltip(
+      message: _why,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final t = _c.value;
+          final chips = (widget.chips * _seg(t, 0, 0.4)).round();
+          final mult = 1 + (widget.mult - 1) * _seg(t, 0.3, 0.6);
+          final land = _seg(t, 0.62, 1, Curves.easeOutBack);
+          final total = (widget.chips * widget.mult).round();
+          // Reads as a sum: what the work earned, times how well the hand
+          // was played, equals the chips won.
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$chips', style: operand),
+              Text('  ×  ', style: sign),
+              Text(mult.toStringAsFixed(1), style: operand),
+              Text('  =  ', style: sign),
+              Opacity(
+                opacity: land.clamp(0.0, 1.0),
+                child: Transform.scale(
+                  scale: 0.7 + 0.3 * land,
+                  alignment: Alignment.centerLeft,
+                  child: ChipBadge(value: total),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Chips won, on a small gold poker chip: the table's currency.
+class ChipBadge extends StatelessWidget {
+  final int value;
+  final double size;
+  const ChipBadge({super.key, required this.value, this.size = 13});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(3, 2, size * 0.7, 2),
+      decoration: BoxDecoration(
+        color: CardVisuals.gold.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: CardVisuals.gold.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CustomPaint(
+            size: Size.square(size + 3),
+            painter: const _GoldChipPainter(),
+          ),
+          SizedBox(width: size * 0.45),
+          Text(
+            '$value',
+            style: AppType.mono(
+              size: size,
+              weight: FontWeight.w700,
+              color: CardVisuals.gold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tiny poker chip: gold disc, notched rim, inner ring.
+class _GoldChipPainter extends CustomPainter {
+  const _GoldChipPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    canvas.drawCircle(c, r, Paint()..color = CardVisuals.gold);
+    final notch = Paint()
+      ..color = Colors.white.withValues(alpha: 0.85)
+      ..strokeWidth = r * 0.34
+      ..style = PaintingStyle.stroke;
+    for (var i = 0; i < 6; i++) {
+      final a = i * 3.14159 / 3;
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r * 0.83),
+        a - 0.18,
+        0.36,
+        false,
+        notch,
+      );
+    }
+    canvas.drawCircle(
+      c,
+      r * 0.5,
+      Paint()
+        ..color = const Color(0xFF8A6A1E)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.12,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GoldChipPainter old) => false;
+}

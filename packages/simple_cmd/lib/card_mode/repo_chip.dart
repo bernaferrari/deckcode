@@ -17,11 +17,20 @@ class RepoChip extends StatefulWidget {
   /// Returns why the switch failed, or null when it worked.
   final Future<String?> Function(String branch) onSwitch;
 
+  /// Actions on the change: ask the agent to commit or review it, or show
+  /// git's own view in the terminal.
+  final VoidCallback? onCommit;
+  final VoidCallback? onReview;
+  final VoidCallback? onShowStatus;
+
   const RepoChip({
     super.key,
     required this.repo,
     required this.loadBranches,
     required this.onSwitch,
+    this.onCommit,
+    this.onReview,
+    this.onShowStatus,
   });
 
   @override
@@ -148,6 +157,43 @@ class _RepoChipState extends State<RepoChip> {
                 ),
               ),
             ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                if (repo.hasChanges && widget.onCommit != null) ...[
+                  _Action(
+                    glyph: DeckGlyph.check,
+                    label: 'Commit',
+                    primary: true,
+                    onTap: () {
+                      _controller.close();
+                      widget.onCommit!();
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (repo.hasChanges && widget.onReview != null) ...[
+                  _Action(
+                    glyph: DeckGlyph.search,
+                    label: 'Review',
+                    onTap: () {
+                      _controller.close();
+                      widget.onReview!();
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (widget.onShowStatus != null)
+                  _Action(
+                    glyph: DeckGlyph.terminal,
+                    label: 'Terminal',
+                    onTap: () {
+                      _controller.close();
+                      widget.onShowStatus!();
+                    },
+                  ),
+              ],
+            ),
             const SizedBox(height: 16),
             Divider(
               height: 1,
@@ -393,6 +439,73 @@ class _BranchRowState extends State<_BranchRow> {
                   weight: 2,
                   color: _added,
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small button in the changes card. The primary one is the gold
+/// call to action; the rest are quiet.
+class _Action extends StatefulWidget {
+  final DeckGlyph glyph;
+  final String label;
+  final bool primary;
+  final VoidCallback onTap;
+
+  const _Action({
+    required this.glyph,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  @override
+  State<_Action> createState() => _ActionState();
+}
+
+class _ActionState extends State<_Action> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = widget.primary;
+    final fg = primary ? CardVisuals.inkBlack : CardVisuals.chalk;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          decoration: BoxDecoration(
+            color: primary
+                ? Color.lerp(
+                    CardVisuals.gold,
+                    Colors.white,
+                    _hovered ? 0.12 : 0,
+                  )
+                : CardVisuals.chalk.withValues(alpha: _hovered ? 0.12 : 0.06),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DeckIcon(widget.glyph, size: 14, weight: 2, color: fg),
+              const SizedBox(width: 6),
+              Text(
+                widget.label,
+                style: AppType.sans(
+                  size: 12.5,
+                  weight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
             ],
           ),
         ),

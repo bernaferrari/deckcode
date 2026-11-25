@@ -8,6 +8,7 @@ import 'package:simple_cmd/terminal/widgets/thought_block.dart';
 import 'package:simple_cmd/theme/app_type.dart';
 
 import 'card_visuals.dart';
+import 'score_tally.dart';
 import 'turn_state.dart';
 
 /// Consecutive tool calls, shown as one line.
@@ -380,18 +381,26 @@ class _TurnStatusLineState extends State<TurnStatusLine> {
         'Waiting for your answer above  ·  Y allow, N decline',
         style: AppType.sans(size: 12.5, color: CardVisuals.alarm),
       ),
-      // A turn that took a moment needs no receipt; a long or stopped one
-      // says how long it ran and how much it did.
-      TurnPhase.done
-          when !turn.stopped && (turn.took ?? Duration.zero).inSeconds < 3 =>
-        const SizedBox.shrink(),
-      TurnPhase.done => Text(
-        [
-          '${turn.stopped ? 'Stopped after' : 'Worked for'} '
+      // A finished turn shows what it scored, then, quietly, how long it
+      // took when that is worth saying.
+      TurnPhase.done => Row(
+        children: [
+          if (!turn.stopped)
+            HandTally(
+              chips: turn.score.chips,
+              mult: turn.score.mult,
+              chipItems: turn.score.chipItems,
+              multItems: turn.score.multItems,
+            ),
+          if (turn.stopped || (turn.took ?? Duration.zero).inSeconds >= 3) ...[
+            if (!turn.stopped) const SizedBox(width: 14),
+            Text(
+              '${turn.stopped ? 'Stopped after' : 'Worked for'} '
               '${formatSeconds(turn.took ?? Duration.zero)}',
-          if (turn.detail.isNotEmpty) turn.detail,
-        ].join('  ·  '),
-        style: faint,
+              style: faint,
+            ),
+          ],
+        ],
       ),
     };
 
