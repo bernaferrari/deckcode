@@ -586,6 +586,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                             duration: const Duration(milliseconds: 200),
                             curve: Curves.easeOutCubic,
                             child: _DragSlots(
+                              table: table,
                               slots: table.slotCards,
                               onPlace: (id, index) {
                                 HapticFeedback.lightImpact();
@@ -1670,11 +1671,13 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 /// The four places a lifted card can be played, numbered in play order,
 /// and a place to discard it, over the whole table blurred back.
 class _DragSlots extends StatelessWidget {
+  final CardTableState table;
   final List<PromptCard?> slots;
   final void Function(String cardId, int index) onPlace;
   final ValueChanged<String> onDiscard;
 
   const _DragSlots({
+    required this.table,
     required this.slots,
     required this.onPlace,
     required this.onDiscard,
@@ -1690,8 +1693,33 @@ class _DragSlots extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const _ProgressiveBlur(),
+          // The card in hand, read out at the bottom: what it is, what it
+          // tells the agent, and the hand it would make.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 28,
+            child: Center(
+              child: ValueListenableBuilder<String?>(
+                valueListenable: CardAnchors.lifted,
+                builder: (context, id, _) {
+                  final card = table.hand.where((c) => c.id == id).firstOrNull;
+                  return AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 160),
+                    child: card == null
+                        ? const SizedBox.shrink()
+                        : _LiftedCardInfo(
+                            key: ValueKey(card.id),
+                            card: card,
+                            table: table,
+                          ),
+                  );
+                },
+              ),
+            ),
+          ),
           Align(
-            alignment: const Alignment(0, 0.15),
+            alignment: Alignment.center,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1737,6 +1765,120 @@ class _DragSlots extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The lifted card, spelled out: its role and title, the prompt it gives
+/// the agent, and the hand it makes with the cards already picked.
+class _LiftedCardInfo extends StatelessWidget {
+  final PromptCard card;
+  final CardTableState table;
+
+  const _LiftedCardInfo({super.key, required this.card, required this.table});
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = table.selectedCards.where((c) => c.id != card.id).toList();
+    final combo = ComboDetector.evaluate([...picked, card], table.activeJokers);
+    final ink = CardVisuals.ink(card.suit);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 620),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        decoration: BoxDecoration(
+          color: CardVisuals.stock,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.4),
+              blurRadius: 30,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  card.rank.symbol,
+                  style: AppType.serif(
+                    size: 16,
+                    weight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                SuitPip(suit: card.suit, size: 11, color: ink),
+                const SizedBox(width: 10),
+                Text(
+                  card.title,
+                  style: AppType.serif(
+                    size: 17,
+                    weight: FontWeight.w600,
+                    color: CardVisuals.inkBlack,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  CardVisuals.suitRole(card.suit).toUpperCase(),
+                  style: AppType.sans(
+                    size: 10,
+                    weight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                    color: CardVisuals.inkMutedOnStock,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              card.prompt.trim(),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.sans(
+                size: 13,
+                color: CardVisuals.inkBlack.withValues(alpha: 0.8),
+              ).copyWith(height: 1.45),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Text(
+                  picked.isEmpty
+                      ? 'On its own: '
+                      : 'With your ${picked.length} picked '
+                            '${picked.length == 1 ? 'card' : 'cards'}: ',
+                  style: AppType.sans(
+                    size: 12,
+                    color: CardVisuals.inkMutedOnStock,
+                  ),
+                ),
+                Text(
+                  combo.name,
+                  style: AppType.serif(
+                    size: 13.5,
+                    weight: FontWeight.w600,
+                    color: CardVisuals.inkBlack,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${combo.chips} × ${combo.totalMultiplier.toStringAsFixed(1)}',
+                  style: AppType.mono(
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: CardVisuals.inkBlack,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
