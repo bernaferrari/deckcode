@@ -1775,7 +1775,10 @@ class _TableDraggableState extends State<TableDraggable> {
         },
       ),
     );
-    if (fromSlot) CardAnchors._flights[id] = (entry, null);
+    // Registered for every card, so the flight always cleans up after
+    // itself (unregistered, a card dragged from the hand stayed floating).
+    CardAnchors.catchFlight(id);
+    CardAnchors._flights[id] = (entry, null);
     overlay.insert(entry);
   }
 

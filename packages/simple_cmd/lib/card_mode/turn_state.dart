@@ -185,6 +185,32 @@ class HandScore {
     return HandScore(chipItems, multItems);
   }
 
+  /// Every turn in [history], in order, with its prompt.
+  static List<(UserMessage, HandScore)> perTurn(
+    List<ChatMessage> history, {
+    int activeRules = 0,
+  }) {
+    final out = <(UserMessage, HandScore)>[];
+    var start = -1;
+    for (var i = 0; i <= history.length; i++) {
+      if (i == history.length || history[i] is UserMessage) {
+        if (start != -1 && i - start > 1) {
+          final user = history[start] as UserMessage;
+          out.add((
+            user,
+            ofTurn(
+              history.sublist(start + 1, i),
+              activeRules: activeRules,
+              hand: user.hand,
+            ),
+          ));
+        }
+        start = i;
+      }
+    }
+    return out;
+  }
+
   /// Every turn in [history], added up.
   static int sessionTotal(List<ChatMessage> history, {int activeRules = 0}) {
     var total = 0;

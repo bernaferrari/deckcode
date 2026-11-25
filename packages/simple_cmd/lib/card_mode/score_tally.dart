@@ -128,12 +128,17 @@ class HandTally extends StatefulWidget {
   final List<(String, int)> chipItems;
   final List<(String, double)> multItems;
 
+  /// Count up, rather than showing the result straight away: only for the
+  /// hand that just finished.
+  final bool animate;
+
   const HandTally({
     super.key,
     required this.chips,
     required this.mult,
     this.chipItems = const [],
     this.multItems = const [],
+    this.animate = false,
   });
 
   @override
@@ -142,10 +147,23 @@ class HandTally extends StatefulWidget {
 
 class _HandTallyState extends State<HandTally>
     with SingleTickerProviderStateMixin {
+  /// Tallies already counted up, so scrolling back never replays one.
+  static final _played = <Key?>{};
+
   late final _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1300),
-  )..forward();
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate && _played.add(widget.key)) {
+      _c.forward();
+    } else {
+      _c.value = 1;
+    }
+  }
 
   @override
   void dispose() {

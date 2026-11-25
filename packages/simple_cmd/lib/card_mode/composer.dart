@@ -105,172 +105,190 @@ class Composer extends StatelessWidget {
                   onResume: onResumeQueue,
                 ),
         ),
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(
-            color: CardVisuals.stock,
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: armed
-                  ? CardVisuals.gold
-                  : CardVisuals.gold.withValues(alpha: dragActive ? 0.45 : 0),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: armed
-                    ? CardVisuals.gold.withValues(alpha: 0.35)
-                    : Colors.black.withValues(alpha: 0.28),
-                blurRadius: armed ? 24 : 18,
-                offset: const Offset(0, 6),
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.18),
-                blurRadius: 2,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
-          child: ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) {
-              final hasContent =
-                  controller.text.trim().isNotEmpty || cards.isNotEmpty;
-              final mode = busy && !hasContent
-                  ? ChipMode.stop
-                  : hasContent
-                  ? (busy ? ChipMode.queue : ChipMode.send)
-                  : ChipMode.idle;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The space for a row of cards is always there: empty, the
-                  // input is simply roomier; picking a card fills it without
-                  // the composer (or the dock above it) moving.
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 66),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Cards ride in a row above the text, which only takes
-                        // room when there are cards, or one is being dragged in.
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
-                          alignment: Alignment.topLeft,
-                          child: cards.isEmpty && !armed && !dragActive
-                              ? const SizedBox(width: double.infinity)
-                              : Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: SizedBox(
-                                    height: 28,
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: SingleChildScrollView(
-                                            scrollDirection: Axis.horizontal,
-                                            child: _ChipRow(
-                                              cards: cards,
-                                              inHand: inHand,
-                                              fromHand: cardsFromHand,
-                                              onRemove: onRemoveCard,
-                                              // While a card is in the air, the end of
-                                              // the row shows where it will go.
-                                              trailing: armed || dragActive
-                                                  ? _DropSlot(over: armed)
-                                                  : null,
-                                            ),
-                                          ),
-                                        ),
-                                        if (combo case final c?
-                                            when cards.isNotEmpty) ...[
-                                          const SizedBox(width: 10),
-                                          _HandPreview(combo: c),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
+        Stack(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
+                color: CardVisuals.stock,
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(
+                  color: armed
+                      ? CardVisuals.gold
+                      : CardVisuals.gold.withValues(
+                          alpha: dragActive ? 0.45 : 0,
                         ),
-                        TextField(
-                          controller: controller,
-                          focusNode: focusNode,
-                          minLines: 1,
-                          maxLines: 6,
-                          cursorColor: CardVisuals.inkBlack,
-                          cursorWidth: 1.5,
-                          style: AppType.sans(
-                            size: 14,
-                            color: CardVisuals.inkBlack,
-                          ).copyWith(height: 1.45),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 6,
-                            ),
-                            hintText: _hint,
-                            hintStyle: AppType.sans(
-                              size: 14,
-                              color: CardVisuals.inkMutedOnStock.withValues(
-                                alpha: 0.75,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: armed
+                        ? CardVisuals.gold.withValues(alpha: 0.35)
+                        : Colors.black.withValues(alpha: 0.28),
+                    blurRadius: armed ? 24 : 18,
+                    offset: const Offset(0, 6),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      // "+" pulls any card from the deck, as Codex's "+"
-                      // attaches things: first in the toolbar.
-                      if (onAddCard case final add?) ...[
-                        _AddChip(compact: true, onTap: add),
-                        const SizedBox(width: 6),
-                      ],
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(children: settings),
-                        ),
-                      ),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 160),
-                        child: busy && hasContent
-                            ? Padding(
-                                key: const ValueKey('steer'),
-                                padding: const EdgeInsets.only(right: 8),
-                                child: _InkLink(
-                                  label: 'Steer now',
-                                  keys: '⌘⏎',
-                                  tooltip:
-                                      'Interrupt $agentLabel and send this instead',
-                                  onTap: () => onSubmit(steer: true),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      PokerChipButton(
-                        mode: mode,
-                        spinning: busy,
-                        onTap: mode == ChipMode.stop
-                            ? onStop
-                            : () => onSubmit(steer: false),
-                      ),
-                    ],
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 2,
+                    offset: const Offset(0, 1),
                   ),
                 ],
-              );
-            },
-          ),
+              ),
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (context, _) {
+                  final hasContent =
+                      controller.text.trim().isNotEmpty || cards.isNotEmpty;
+                  final mode = busy && !hasContent
+                      ? ChipMode.stop
+                      : hasContent
+                      ? (busy ? ChipMode.queue : ChipMode.send)
+                      : ChipMode.idle;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // The space for a row of cards is always there: empty, the
+                      // input is simply roomier; picking a card fills it without
+                      // the composer (or the dock above it) moving.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 66),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Cards ride in a row above the text, which only takes
+                            // room when there are cards, or one is being dragged in.
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              alignment: Alignment.topLeft,
+                              child: cards.isEmpty && !armed && !dragActive
+                                  ? const SizedBox(width: double.infinity)
+                                  : Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: SizedBox(
+                                        height: 28,
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: SingleChildScrollView(
+                                                scrollDirection:
+                                                    Axis.horizontal,
+                                                child: _ChipRow(
+                                                  cards: cards,
+                                                  inHand: inHand,
+                                                  fromHand: cardsFromHand,
+                                                  onRemove: onRemoveCard,
+                                                  // While a card is in the air, the end of
+                                                  // the row shows where it will go.
+                                                  trailing: armed || dragActive
+                                                      ? _DropSlot(over: armed)
+                                                      : null,
+                                                ),
+                                              ),
+                                            ),
+                                            if (combo case final c?
+                                                when cards.isNotEmpty) ...[
+                                              const SizedBox(width: 10),
+                                              _HandPreview(combo: c),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                            TextField(
+                              controller: controller,
+                              focusNode: focusNode,
+                              minLines: 1,
+                              maxLines: 6,
+                              cursorColor: CardVisuals.inkBlack,
+                              cursorWidth: 1.5,
+                              style: AppType.sans(
+                                size: 14,
+                                color: CardVisuals.inkBlack,
+                              ).copyWith(height: 1.45),
+                              decoration: InputDecoration(
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                filled: false,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
+                                hintText: _hint,
+                                hintStyle: AppType.sans(
+                                  size: 14,
+                                  color: CardVisuals.inkMutedOnStock.withValues(
+                                    alpha: 0.75,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          // "+" pulls any card from the deck, as Codex's "+"
+                          // attaches things: first in the toolbar.
+                          if (onAddCard case final add?) ...[
+                            _AddChip(compact: true, onTap: add),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(children: settings),
+                            ),
+                          ),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 160),
+                            child: busy && hasContent
+                                ? Padding(
+                                    key: const ValueKey('steer'),
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: _InkLink(
+                                      label: 'Steer now',
+                                      keys: '⌘⏎',
+                                      tooltip:
+                                          'Interrupt $agentLabel and send this instead',
+                                      onTap: () => onSubmit(steer: true),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          PokerChipButton(
+                            mode: mode,
+                            spinning: busy,
+                            onTap: mode == ChipMode.stop
+                                ? onStop
+                                : () => onSubmit(steer: false),
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            // While a card is lifted, the whole composer becomes the place
+            // to drop it: impossible to miss, and nothing else is covered.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: dragActive || armed ? 1 : 0,
+                  duration: const Duration(milliseconds: 160),
+                  child: _DropZone(over: armed),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -877,21 +895,29 @@ class _AddChipState extends State<_AddChip> {
 
 class _DashedRRect extends CustomPainter {
   final Color color;
-  const _DashedRRect({required this.color});
+  final double radius;
+  final double inset;
+  final double width;
+  const _DashedRRect({
+    required this.color,
+    this.radius = 5,
+    this.inset = 0.5,
+    this.width = 1,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path()
       ..addRRect(
         RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(0.5),
-          const Radius.circular(5),
+          (Offset.zero & size).deflate(inset),
+          Radius.circular(radius),
         ),
       );
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = width;
     for (final metric in path.computeMetrics()) {
       for (var d = 0.0; d < metric.length; d += 6) {
         canvas.drawPath(metric.extractPath(d, d + 3), paint);
@@ -900,7 +926,8 @@ class _DashedRRect extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DashedRRect old) => old.color != color;
+  bool shouldRepaint(_DashedRRect old) =>
+      old.color != color || old.width != width;
 }
 
 /// The picked cards as chips. With no table showing, a picked card flies in
@@ -944,6 +971,59 @@ class _HandPreview extends StatelessWidget {
             Text(' × ', style: sign),
             Text(combo.totalMultiplier.toStringAsFixed(1), style: num),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The composer as a drop target: a dashed gold frame over it that says
+/// what letting go does.
+class _DropZone extends StatelessWidget {
+  final bool over;
+  const _DropZone({required this.over});
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF8A6A1E);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      decoration: BoxDecoration(
+        color: Color.lerp(
+          CardVisuals.stock,
+          CardVisuals.gold,
+          over ? 0.28 : 0.12,
+        )!.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(Composer.radius),
+      ),
+      child: CustomPaint(
+        painter: _DashedRRect(
+          color: CardVisuals.gold.withValues(alpha: over ? 1 : 0.7),
+          radius: Composer.radius - 3,
+          inset: 5,
+          width: over ? 2 : 1.5,
+        ),
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DeckIcon(
+                over ? DeckGlyph.check : DeckGlyph.plus,
+                size: 16,
+                weight: 2.2,
+                color: ink,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                over ? 'Let go to play it' : 'Drop here to play it',
+                style: AppType.sans(
+                  size: 14,
+                  weight: FontWeight.w600,
+                  color: ink,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

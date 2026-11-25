@@ -26,6 +26,7 @@ import 'joker_card.dart';
 import 'permission_slip.dart';
 import 'playing_card.dart';
 import 'repo_chip.dart';
+import 'score_panel.dart';
 import 'score_tally.dart';
 import 'shell_panel.dart';
 import 'shell_provider.dart';
@@ -68,6 +69,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   PromptCard? get _hoveredCard => _hoveredCardNotifier.value;
   final _hoveredCardNotifier = ValueNotifier<PromptCard?>(null);
   final _handRaised = ValueNotifier<bool>(false);
+
+  /// The prompt of the turn last seen running; its score counts up when it
+  /// finishes, and no other does.
+  String? _liveTurnId;
 
   /// Finished turns whose "Worked for …" line is opened.
   final _openFolds = <String>{};
@@ -617,8 +622,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   const SizedBox(width: 14),
                   _buildDeckPicker(table),
                   const SizedBox(width: 14),
-                  _RunScore(
-                    total: HandScore.sessionTotal(
+                  ScoreButton(
+                    hands: HandScore.perTurn(
                       ref.watch(
                         terminalProvider.select(
                           (s) => s.sessions
@@ -1248,6 +1253,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         error: CardVisuals.alarm,
       ),
     );
+    if (isWorking) {
+      _liveTurnId = history.whereType<UserMessage>().lastOrNull?.id;
+    }
     final items = foldToolRuns(history);
     final entries = _foldFinishedTurns(
       items,
@@ -1318,17 +1326,24 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                       isWorking: false,
                     ),
                   ),
+                  // One footer per finished turn: what it scored, and the
+                  // answer's copy button on the same line.
                   final _TurnEnd end => Padding(
                     padding: const EdgeInsets.only(top: 6, bottom: 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: HandTally(
-                        key: ValueKey('tally_${end.id}'),
-                        chips: end.score.chips,
-                        mult: end.score.mult,
-                        chipItems: end.score.chipItems,
-                        multItems: end.score.multItems,
-                      ),
+                    child: Row(
+                      children: [
+                        if (end.score.total >= _TurnEnd.bigHand)
+                          HandTally(
+                            key: ValueKey('tally_${end.id}'),
+                            chips: end.score.chips,
+                            mult: end.score.mult,
+                            chipItems: end.score.chipItems,
+                            multItems: end.score.multItems,
+                            animate: end.id == _liveTurnId,
+                          )
+                        else if (end.chipsOnly && end.score.total > 0)
+                          ChipBadge(value: end.score.total, size: 11.5),
+                      ],
                     ),
                   ),
                   final _Answer answer => _buildTranscriptItem(
@@ -1396,6 +1411,11 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         for (final item in body)
           if (item is ToolRun) ...item.calls else if (item is ChatMessage) item,
       ];
+      final score = HandScore.ofTurn(
+        flat,
+        activeRules: activeRules,
+        hand: user.hand,
+      );
       out.add(user);
       if (work.isNotEmpty) {
         final finished = flat.isEmpty ? user.timestamp : flat.last.timestamp;
@@ -1405,6 +1425,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             items: work,
             took: finished.difference(user.timestamp),
             tools: flat.whereType<ToolCallMessage>().length,
+            score: score,
           ),
         );
       }
@@ -1417,15 +1438,16 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
           _Answer(m, replyText: i == answer.length - 1 ? replyText : null),
         );
       }
-      if (body.isNotEmpty) {
+      // A footer only when it has something to say: a big hand's sum, the
+      // copy button, or (with no work line to carry it) a small hand's chips.
+      final big = score.total >= _TurnEnd.bigHand;
+      if (body.isNotEmpty && (big || (work.isEmpty && score.total > 0))) {
         out.add(
           _TurnEnd(
             id: user.id,
-            score: HandScore.ofTurn(
-              flat,
-              activeRules: activeRules,
-              hand: user.hand,
-            ),
+            replyText: replyText,
+            score: score,
+            chipsOnly: !big && work.isEmpty,
           ),
         );
       }
@@ -1611,27 +1633,46 @@ class _WorkFold {
   final List<Object> items;
   final Duration took;
   final int tools;
+  final HandScore score;
   const _WorkFold({
     required this.id,
     required this.items,
     required this.took,
     required this.tools,
+    this.score = HandScore.none,
   });
 }
 
-/// A finished turn's answer message, with the whole answer's text on its
-/// last message for the copy button.
+/// A finished turn's answer message; its copy button sits on the turn's
+/// score line.
 class _Answer {
   final AgentMessage message;
+
+  /// The whole answer's text, on its last message, for the hover copy.
   final String? replyText;
   const _Answer(this.message, {this.replyText});
 }
 
 /// What a finished turn scored.
 class _TurnEnd {
+  /// From this many chips a hand shows its whole sum; smaller ones just
+  /// note their chips on the "Worked for" line.
+  static const bigHand = 200;
+
   final String id;
   final HandScore score;
-  const _TurnEnd({required this.id, required this.score});
+
+  /// A small hand with no work line: show only its chips here.
+  final bool chipsOnly;
+
+  /// The turn's answer, for the copy button on the same line as the score.
+  final String replyText;
+  const _TurnEnd({
+    required this.id,
+    required this.score,
+    this.replyText = '',
+    this.chipsOnly = false,
+  });
 }
 
 class _WorkFoldView extends StatefulWidget {
@@ -1681,6 +1722,20 @@ class _WorkFoldViewState extends State<_WorkFoldView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(label, style: AppType.sans(size: 13, color: color)),
+                    if (fold.score.total > 0 &&
+                        fold.score.total < _TurnEnd.bigHand) ...[
+                      Text(
+                        '  ·  ',
+                        style: AppType.sans(
+                          size: 13,
+                          color: CardVisuals.chalk.withValues(alpha: 0.32),
+                        ),
+                      ),
+                      Opacity(
+                        opacity: 0.8,
+                        child: ChipBadge(value: fold.score.total, size: 11),
+                      ),
+                    ],
                     if (fold.tools > 0)
                       Text(
                         '  ·  ${fold.tools == 1 ? '1 tool' : '${fold.tools} tools'}',
@@ -1715,34 +1770,26 @@ class _WorkFoldViewState extends State<_WorkFoldView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final item in fold.items) widget.build(item),
+                        // Opened, the line shows how its chips were won.
+                        if (fold.score.total > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: HandTally(
+                                chips: fold.score.chips,
+                                mult: fold.score.mult,
+                                chipItems: fold.score.chipItems,
+                                multItems: fold.score.multItems,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   )
                 : const SizedBox(width: double.infinity),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The session's score so far: every finished hand, added up.
-class _RunScore extends StatelessWidget {
-  final int total;
-  const _RunScore({required this.total});
-
-  @override
-  Widget build(BuildContext context) {
-    if (total == 0) return const SizedBox.shrink();
-    return Tooltip(
-      message:
-          'Chips won this session. Each hand wins what the agent got done, '
-          'times how well it was played.',
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: total.toDouble()),
-        duration: const Duration(milliseconds: 900),
-        curve: Curves.easeOutCubic,
-        builder: (context, v, _) => ChipBadge(value: v.round(), size: 12.5),
       ),
     );
   }

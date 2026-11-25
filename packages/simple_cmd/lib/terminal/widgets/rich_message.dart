@@ -170,9 +170,22 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
                 ),
               ),
 
-            _buildBubble(colorScheme),
+            // Actions float at the answer's bottom-right on hover, taking
+            // no room of their own, so a hidden copy button leaves no gap.
             if (!widget.isUser && widget.showActions)
-              _buildActions(colorScheme),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  _buildBubble(colorScheme),
+                  Positioned(
+                    right: 0,
+                    bottom: -4,
+                    child: _buildActions(colorScheme),
+                  ),
+                ],
+              )
+            else
+              _buildBubble(colorScheme),
           ],
         ),
       ),
@@ -320,7 +333,7 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
       opacity: _isHovered || _copied ? 1.0 : 0.0,
       duration: const Duration(milliseconds: 150),
       child: Padding(
-        padding: const EdgeInsets.only(top: 2),
+        padding: EdgeInsets.zero,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
