@@ -6,13 +6,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:deckcode/theme/app_type.dart';
-import 'package:deckcode/theme/deck_icons.dart';
 import 'card_deck.dart';
 import 'card_visuals.dart';
 import 'playing_card.dart';
 
 /// The fanned hand at the bottom of the table, with the deck it draws from
-/// on the left and the discard pile on the right.
+/// on the left.
 class CardHand extends StatefulWidget {
   final List<PromptCard> cards;
   final List<String> selectedCardIds;
@@ -37,6 +36,7 @@ class CardHand extends StatefulWidget {
   /// Cards left in the draw pile, and how many times the discard pile has
   /// gone back into it.
   final int deckLeft;
+
   final int reshuffles;
   final VoidCallback? onOpenDeck;
 
@@ -86,7 +86,7 @@ class CardHand extends StatefulWidget {
   State<CardHand> createState() => _CardHandState();
 }
 
-/// A card on its way out of the hand: into the discard pile, or up onto the
+/// A card on its way out of the hand: tossed off the table, or up onto the
 /// table when it was played.
 class _Leaving {
   final PromptCard card;
@@ -147,17 +147,8 @@ class _CardHandState extends State<CardHand>
   Map<String, int> _arriving = {};
   List<_Leaving> _leaving = const [];
   final _lastPlace = <String, ({double left, double bottom, double angle})>{};
-  final _droppedOnPile = <String>{};
-  PromptCard? _pileTop;
   Timer? _dealDelay;
   Timer? _hoverClear;
-  Timer? _burnDelay;
-
-  /// Bumped each time a card lands in the discard pile, so it can flare.
-  int _burns = 0;
-
-  /// The card that was dropped straight onto the pile, sinking into it.
-  PromptCard? _swallowed;
   final _stageKey = GlobalKey();
   double? _stageWidth;
 
@@ -168,6 +159,7 @@ class _CardHandState extends State<CardHand>
   /// where they are the only way to see the deck.
   double get pileScale => widget.peek ? 0.92 : 0.56;
   static const pileInset = 18.0;
+
   static const pileBottom = 34.0;
 
   bool get _lowered => widget.peek && widget.sunk && !_reaching;
@@ -215,7 +207,6 @@ class _CardHandState extends State<CardHand>
   void didUpdateWidget(CardHand oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.reshuffles != oldWidget.reshuffles) {
-      _pileTop = null;
       _shuffleController.forward(from: 0);
     }
     final oldIds = {for (final c in oldWidget.cards) c.id};
@@ -229,7 +220,6 @@ class _CardHandState extends State<CardHand>
     for (final c in removed) {
       final discarded = CardAnchors._discarding.remove(c.id);
       final fromSlot = CardAnchors._discardFrom.remove(c.id);
-      if (_droppedOnPile.remove(c.id)) continue;
       final at = _lastPlace[c.id];
       if (at == null) continue;
       if (widget.selectedCardIds.contains(c.id)) continue;
@@ -255,18 +245,6 @@ class _CardHandState extends State<CardHand>
       _leaveController
         ..duration = duration
         ..forward(from: 0);
-      // A thrown card reaches the burn slot about halfway through its flight.
-      if (leaving.any((l) => !l.played)) {
-        _burnDelay?.cancel();
-        _burnDelay = Timer(duration * 0.5, () {
-          if (mounted) {
-            setState(() {
-              _swallowed = null;
-              _burns++;
-            });
-          }
-        });
-      }
     }
     _deal([
       for (final c in added)
@@ -298,7 +276,6 @@ class _CardHandState extends State<CardHand>
     WidgetsBinding.instance.removeObserver(this);
     _dealDelay?.cancel();
     _hoverClear?.cancel();
-    _burnDelay?.cancel();
     _dealController.dispose();
     _idle.dispose();
     _leaveController.dispose();
@@ -413,10 +390,8 @@ class _CardHandState extends State<CardHand>
               cardCount: cardCount,
               piles: piles,
               deck: Offset(pileInset + pileW / 2, pileBottom + pileH / 2),
-              discard: Offset(
-                maxWidth - pileInset - pileW / 2,
-                pileBottom + pileH / 2,
-              ),
+              // Where tossed cards went: off the bottom, past the hand.
+              discard: Offset(maxWidth / 2 + 120, -pileH),
             );
 
             // Only the height animates; the width follows the layout exactly,
@@ -451,31 +426,6 @@ class _CardHandState extends State<CardHand>
                         ],
                       ),
                     ),
-                    Positioned(
-                      right: pileInset,
-                      bottom: pileBottom,
-                      child: _DiscardPile(
-                        width: pileW,
-                        height: pileH,
-                        top: _pileTop,
-                        burns: _burns,
-                        swallowed: _swallowed,
-                        canAccept: (drag) =>
-                            !widget.isDisabled && widget.onDiscard != null,
-                        onAccept: (drag) {
-                          final card = widget.cards
-                              .where((c) => c.id == drag.cardId)
-                              .firstOrNull;
-                          if (card == null) return;
-                          setState(() {
-                            _droppedOnPile.add(card.id);
-                            _swallowed = card;
-                            _burns++;
-                          });
-                          widget.onDiscard?.call(card);
-                        },
-                      ),
-                    ),
                   ],
                   if (piles)
                     AnimatedBuilder(
@@ -504,17 +454,26 @@ class _CardHandState extends State<CardHand>
             );
           },
         ),
-        if (!widget.peek) ...[const SizedBox(height: 4), _links()],
+        // Clear of the composer below, so the capsule reads whole.
+        if (!widget.peek) ...[_links(), const SizedBox(height: 10)],
       ],
     );
 
-    if (!widget.peek) return hand;
+    if (!widget.peek) {
+      return MouseRegion(
+        onExit: (_) {
+          if (_linkCardId != null) setState(() => _linkCardId = null);
+        },
+        child: hand,
+      );
+    }
     // The hand rests tucked behind the dock below it, so only the tops of
     // the cards show; hovering raises it.
     return MouseRegion(
       onEnter: (_) => _setReaching(true),
       onExit: (_) {
         _setReaching(false);
+        _linkCardId = null;
         if (_hoveredIndex != null) setState(() => _hoveredIndex = null);
       },
       child: hand,
@@ -532,10 +491,37 @@ class _CardHandState extends State<CardHand>
     return Center(child: _SoftBackdrop(child: _linkRow()));
   }
 
+  /// The card the Discard link acts on: the one under the pointer, kept
+  /// while the pointer travels from it to the link, and let go once it
+  /// leaves the hand.
+  String? _linkCardId;
+
+  PromptCard? get _linkCard {
+    final i = _hoveredIndex;
+    if (i != null && i < widget.cards.length) {
+      _linkCardId = widget.cards[i].id;
+    }
+    return widget.cards.where((c) => c.id == _linkCardId).firstOrNull;
+  }
+
   Widget _linkRow() {
+    final card = widget.onDiscard == null ? null : _linkCard;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (card != null) ...[
+          TableLink(
+            label: 'Discard ${card.title}',
+            shortcut: 'D',
+            onTap: widget.isDisabled
+                ? null
+                : () {
+                    _linkCardId = null;
+                    widget.onDiscard!(card);
+                  },
+          ),
+          const _Dot(),
+        ],
         TableLink(
           label: 'Redraw',
           shortcut: 'R',
@@ -559,7 +545,7 @@ class _CardHandState extends State<CardHand>
     );
   }
 
-  /// The discard pile going back into the deck: a few backs arcing over.
+  /// Discarded cards going back into the deck: a few backs arcing over.
   Widget _buildShuffle(_Geometry g) {
     final v = _shuffleController.value;
     if (v == 0 || v == 1) return const SizedBox.shrink();
@@ -606,10 +592,6 @@ class _CardHandState extends State<CardHand>
     final start = n <= 1 ? 0.0 : i / n * 0.4;
     final raw = ((_leaveController.value - start) / 0.6).clamp(0.0, 1.0);
     final e = Curves.easeInOutCubic.transform(raw);
-    final center = Offset(
-      l.left + g.cardWidth / 2,
-      l.bottom + g.cardHeight / 2,
-    );
 
     Offset offset;
     double scale;
@@ -620,21 +602,13 @@ class _CardHandState extends State<CardHand>
       scale = 1 - 0.12 * e;
       angle = l.angle * (1 - e);
       opacity = 1 - e;
-    } else if (g.piles) {
-      final arc = math.sin(e * math.pi) * 40;
-      offset = Offset(
-        (g.discard.dx - center.dx) * e,
-        -((g.discard.dy - center.dy) * e + arc),
-      );
-      // Into the burn slot: it shrinks into the hole and is gone.
-      scale = lerpDouble(l.scale, pileScale * 0.35, e)!;
-      angle = lerpDouble(l.angle, 8 + i * 3.0, e)!;
-      opacity = 1 - Curves.easeIn.transform(((e - 0.55) / 0.45).clamp(0, 1));
     } else {
-      offset = Offset(0, 70 * e);
-      scale = 1;
-      angle = l.angle;
-      opacity = 1 - e;
+      // Tossed away: a small hop, then it drops off the table with a turn.
+      final hop = math.sin(e * math.pi) * 26;
+      offset = Offset(46 * e, -hop + 230 * e * e);
+      scale = l.scale;
+      angle = l.angle + 28 * e * e;
+      opacity = 1 - Curves.easeIn.transform(((e - 0.5) / 0.5).clamp(0, 1));
     }
 
     return Positioned(
@@ -666,7 +640,6 @@ class _CardHandState extends State<CardHand>
     final isHovered = _hoveredIndex == index;
     final selectionIdx = widget.selectedCardIds.indexOf(card.id);
     final isSelected = selectionIdx != -1;
-    final canSwap = isHovered && !_lowered && widget.onDiscard != null;
 
     final centerDelta = index - (cardCount - 1) / 2;
     final left = g.centerX + centerDelta * g.stepX - g.cardWidth / 2;
@@ -708,28 +681,6 @@ class _CardHandState extends State<CardHand>
                       HapticFeedback.selectionClick();
                       widget.onCardTapped(card);
                     },
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 7,
-            child: Center(
-              child: AnimatedOpacity(
-                opacity: canSwap ? 1 : 0,
-                duration: const Duration(milliseconds: 120),
-                child: IgnorePointer(
-                  ignoring: !canSwap,
-                  child: _SwapButton(
-                    onTap: () => widget.onDiscard?.call(card),
-                    onHover: () {
-                      if (_hoveredIndex != index) {
-                        setState(() => _hoveredIndex = index);
-                      }
-                    },
-                  ),
-                ),
-              ),
             ),
           ),
         ],
@@ -1086,384 +1037,6 @@ class _DeckPileState extends State<_DeckPile> {
   }
 }
 
-/// Where thrown-away cards land. Drop a card here to swap it out.
-///
-/// It wakes up while a card is being dragged (the outline starts to march
-/// and the ember breathes), leans in when the card is over it, and flares
-/// each time a card goes in.
-class _DiscardPile extends StatefulWidget {
-  final double width;
-  final double height;
-  final PromptCard? top;
-
-  /// Goes up by one per discarded card; each bump plays the burn.
-  final int burns;
-
-  /// A card dropped right on the pile, drawn sinking into the slot.
-  final PromptCard? swallowed;
-  final bool Function(CardDrag drag) canAccept;
-  final ValueChanged<CardDrag> onAccept;
-
-  const _DiscardPile({
-    required this.width,
-    required this.height,
-    required this.top,
-    required this.burns,
-    required this.swallowed,
-    required this.canAccept,
-    required this.onAccept,
-  });
-
-  @override
-  State<_DiscardPile> createState() => _DiscardPileState();
-}
-
-class _DiscardPileState extends State<_DiscardPile>
-    with TickerProviderStateMixin {
-  // Marching outline and breathing ember while a drag is on.
-  late final AnimationController _idle = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
-  // One flare per discarded card.
-  late final AnimationController _burn = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 620),
-  );
-  // Fades and lifts the pile in the first time it shows.
-  late final AnimationController _enter = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 420),
-  )..forward();
-  bool _hovered = false;
-
-  @override
-  void initState() {
-    super.initState();
-    CardAnchors.dragging.addListener(_syncIdle);
-    _syncIdle();
-  }
-
-  void _syncIdle() {
-    if (CardAnchors.dragging.value) {
-      if (!_idle.isAnimating) _idle.repeat();
-    } else {
-      _idle.stop();
-    }
-  }
-
-  @override
-  void didUpdateWidget(_DiscardPile old) {
-    super.didUpdateWidget(old);
-    if (widget.burns != old.burns) _burn.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    CardAnchors.dragging.removeListener(_syncIdle);
-    _idle.dispose();
-    _burn.dispose();
-    _enter.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final width = widget.width;
-    final height = widget.height;
-    return Tooltip(
-      message:
-          'Drag a card here to discard it. You draw a new one in its '
-          'place.',
-      waitDuration: const Duration(milliseconds: 500),
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: DragTarget<CardDrag>(
-          onWillAcceptWithDetails: (d) => widget.canAccept(d.data),
-          onAcceptWithDetails: (d) {
-            HapticFeedback.mediumImpact();
-            widget.onAccept(d.data);
-          },
-          builder: (context, candidates, rejected) {
-            final over = candidates.isNotEmpty;
-            final warn = rejected.isNotEmpty;
-            return ValueListenableBuilder<bool>(
-              valueListenable: CardAnchors.dragging,
-              builder: (context, armed, _) {
-                // How awake the pile is: resting, hovered, armed, card over.
-                final target = over
-                    ? 1.0
-                    : armed
-                    ? 0.55
-                    : _hovered
-                    ? 0.28
-                    : 0.0;
-                return TweenAnimationBuilder<double>(
-                  tween: Tween(end: target),
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, heat, _) => AnimatedBuilder(
-                    animation: Listenable.merge([_idle, _burn, _enter]),
-                    builder: (context, _) => _paint(
-                      width: width,
-                      height: height,
-                      heat: heat,
-                      over: over,
-                      armed: armed,
-                      warn: warn,
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _paint({
-    required double width,
-    required double height,
-    required double heat,
-    required bool over,
-    required bool armed,
-    required bool warn,
-  }) {
-    final b = _burn.value;
-    final burning = _burn.isAnimating;
-    final idle = _idle.value;
-    final breathe = armed && !over
-        ? 0.12 * (0.5 + 0.5 * math.sin(idle * math.pi * 2))
-        : 0.0;
-    // The flare runs hot, then cools back to wherever the pile was.
-    final flare = burning ? math.pow(1 - b, 1.6).toDouble() : 0.0;
-    final glow = math.max(heat + breathe, flare).clamp(0.0, 1.0);
-
-    // The slot dips as a card goes in, then springs back.
-    final dip = burning
-        ? (b < 0.22
-              ? -0.16 * Curves.easeOut.transform(b / 0.22)
-              : -0.16 * (1 - Curves.elasticOut.transform((b - 0.22) / 0.78)))
-        : 0.0;
-    final slotScale = 1 + 0.06 * heat + (over ? 0.04 : 0) + dip;
-
-    final enter = Curves.easeOutCubic.transform(_enter.value);
-    final swallowed = widget.swallowed;
-
-    return Opacity(
-      opacity: enter,
-      child: Transform.translate(
-        offset: Offset(0, 14 * (1 - enter)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Transform.scale(
-              scale: 1 + 0.06 * (over ? 1 : 0) * heat,
-              child: SizedBox(
-                width: width + 6,
-                height: height + 6,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [
-                    CustomPaint(
-                      size: Size(width, height),
-                      painter: _PileOutlinePainter(
-                        strength: heat,
-                        warn: warn,
-                        phase: armed ? idle * 8 : 0,
-                      ),
-                    ),
-                    if (widget.top case final card?)
-                      Transform.rotate(
-                        angle: 0.12,
-                        child: IgnorePointer(
-                          child: SizedBox(
-                            width: width,
-                            height: height,
-                            child: FittedBox(child: PlayingCard(card: card)),
-                          ),
-                        ),
-                      )
-                    else ...[
-                      if (burning)
-                        IgnorePointer(
-                          child: CustomPaint(
-                            size: Size(width, height),
-                            painter: _BurnFlarePainter(progress: b),
-                          ),
-                        ),
-                      Transform.scale(
-                        scale: slotScale,
-                        child: _BurnMark(glow: glow, open: heat),
-                      ),
-                      // A card dropped right here sinks into the slot.
-                      if (burning && swallowed != null && b < 0.55)
-                        IgnorePointer(
-                          child: Opacity(
-                            opacity: (1 - b / 0.55).clamp(0.0, 1.0),
-                            child: Transform.rotate(
-                              angle: 0.1 + 0.9 * b,
-                              child: Transform.scale(
-                                scale: lerpDouble(
-                                  0.92,
-                                  0.12,
-                                  Curves.easeInCubic.transform(b / 0.55),
-                                )!,
-                                child: SizedBox(
-                                  width: width,
-                                  height: height,
-                                  child: FittedBox(
-                                    child: PlayingCard(card: swallowed),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 160),
-              transitionBuilder: (child, a) => FadeTransition(
-                opacity: a,
-                child: SlideTransition(
-                  position: Tween(
-                    begin: const Offset(0, 0.35),
-                    end: Offset.zero,
-                  ).animate(a),
-                  child: child,
-                ),
-              ),
-              child: Text(
-                over
-                    ? 'Let go to discard'
-                    : (armed ? 'Drop to discard' : 'Discard'),
-                key: ValueKey('${over}_$armed'),
-                style: AppType.sans(
-                  size: 11.5,
-                  weight: armed ? FontWeight.w600 : FontWeight.w400,
-                  color: Color.lerp(
-                    CardVisuals.chalkFaint,
-                    CardVisuals.chalk,
-                    heat,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The burst as a card goes in: a ring of ember spreading out and a few
-/// sparks thrown clear of the slot.
-class _BurnFlarePainter extends CustomPainter {
-  final double progress;
-  const _BurnFlarePainter({required this.progress});
-
-  static const _ember = Color(0xFFE8857D);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final out = Curves.easeOutCubic.transform(progress);
-    final fade = 1 - progress;
-
-    canvas.drawCircle(
-      c,
-      26 + 34 * out,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2 * fade + 0.4
-        ..color = _ember.withValues(alpha: 0.7 * fade),
-    );
-    canvas.drawCircle(
-      c,
-      24 + 14 * out,
-      Paint()
-        ..color = _ember.withValues(alpha: 0.16 * fade)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-
-    const sparks = 9;
-    for (var i = 0; i < sparks; i++) {
-      final a = -math.pi / 2 + (i - sparks / 2) * 0.62 + (i.isEven ? 0.1 : 0);
-      final reach = 28 + (38 + (i % 3) * 8) * out;
-      final p = c + Offset(math.cos(a), math.sin(a)) * reach;
-      // Sparks fall a little as they fly.
-      final drop = Offset(0, 14 * progress * progress);
-      canvas.drawCircle(
-        p + drop,
-        (1.8 - (i % 2) * 0.5) * fade + 0.2,
-        Paint()
-          ..color = Color.lerp(
-            _ember,
-            CardVisuals.gold,
-            i / sparks,
-          )!.withValues(alpha: math.min(1, fade * 1.4)),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BurnFlarePainter old) => old.progress != progress;
-}
-
-class _PileOutlinePainter extends CustomPainter {
-  final double strength;
-  final bool warn;
-
-  /// Offsets the dashes so they march around the edge.
-  final double phase;
-  const _PileOutlinePainter({
-    this.strength = 0,
-    this.warn = false,
-    this.phase = 0,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(0.5),
-      const Radius.circular(CardVisuals.cardRadius - 2),
-    );
-    final color = warn ? CardVisuals.inkRed : CardVisuals.chalk;
-    if (strength > 0) {
-      canvas.drawRRect(
-        rrect,
-        Paint()..color = color.withValues(alpha: 0.06 * strength),
-      );
-    }
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1 + strength * 0.5
-      ..color = color.withValues(alpha: 0.22 + 0.45 * strength);
-    for (final metric in (Path()..addRRect(rrect)).computeMetrics()) {
-      double d = phase % 8 - 8;
-      while (d < metric.length) {
-        canvas.drawPath(
-          metric.extractPath(math.max(0, d), math.min(metric.length, d + 4)),
-          paint,
-        );
-        d += 8;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PileOutlinePainter old) =>
-      old.strength != strength || old.warn != warn || old.phase != phase;
-}
-
 class _PileLabel extends StatelessWidget {
   final String label;
   final String shortcut;
@@ -1612,6 +1185,14 @@ abstract final class CardAnchors {
 
   static final _drops = <String, Rect>{};
   static final _landed = <String>{};
+  static final _launches = <String, Rect>{};
+
+  /// A card picked somewhere off the table (the deck), from [rect] on
+  /// screen: wherever it lands next flies in from there.
+  static void launchFrom(String id, Rect rect) => _launches[id] = rect;
+
+  /// Where a card picked off the table started, once.
+  static Rect? takeLaunch(String id) => _launches.remove(id);
 
   static bool isDiscarding(String id) => _discarding.contains(id);
 
@@ -1799,7 +1380,11 @@ class _FlyInFromHandState extends State<FlyInFromHand>
       HapticFeedback.mediumImpact();
     }
     final caught = CardAnchors.catchFlight(widget.cardId);
-    _from = _dropped ? null : (caught ?? CardAnchors.rectOf(widget.cardId));
+    // Picked from the deck, it comes from there; otherwise from the hand.
+    final launched = CardAnchors.takeLaunch(widget.cardId);
+    _from = _dropped
+        ? null
+        : (launched ?? caught ?? CardAnchors.rectOf(widget.cardId));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final to = CardAnchors.rectOfContext(context);
@@ -1957,6 +1542,10 @@ class TableDraggable extends StatefulWidget {
   /// Leaves a faint outline of the card where it was picked up.
   final bool ghost;
 
+  /// Called as the card is picked up. May take this widget away (the deck
+  /// closes as a card is dragged out of it); the drag carries on regardless.
+  final VoidCallback? onDragStarted;
+
   const TableDraggable({
     super.key,
     required this.data,
@@ -1966,6 +1555,7 @@ class TableDraggable extends StatefulWidget {
     this.onDroppedOutside,
     this.landing,
     this.ghost = true,
+    this.onDragStarted,
   });
 
   @override
@@ -1993,6 +1583,11 @@ class _TableDraggableState extends State<TableDraggable> {
     );
     _settle?.cancel();
     _settle = Timer(const Duration(milliseconds: 90), () => _lean.value = 0);
+  }
+
+  static void _endOrphanDrag(String id) {
+    CardAnchors.dragging.value = false;
+    if (CardAnchors.lifted.value == id) CardAnchors.lifted.value = null;
   }
 
   void _flyHome(Offset dropTopLeft) {
@@ -2066,8 +1661,14 @@ class _TableDraggableState extends State<TableDraggable> {
         CardAnchors.dragging.value = true;
         CardAnchors.lifted.value = widget.data.cardId;
         CardAnchors._drops.remove(widget.data.cardId);
+        widget.onDragStarted?.call();
       },
       onDragUpdate: _onMove,
+      // If this widget went away mid-drag, onDragEnd never comes: tidy up
+      // here instead.
+      onDragCompleted: () {
+        if (!mounted) _endOrphanDrag(widget.data.cardId);
+      },
       onDragEnd: (details) {
         _lean.value = 0;
         CardAnchors.dragging.value = false;
@@ -2083,7 +1684,12 @@ class _TableDraggableState extends State<TableDraggable> {
           }
         }
       },
-      onDraggableCanceled: (_, offset) => _flyHome(offset),
+      onDraggableCanceled: (_, offset) {
+        // Picked up somewhere that has since gone (the deck): the card is
+        // already in the hand, so there is nowhere to fly back to.
+        if (!mounted) return _endOrphanDrag(widget.data.cardId);
+        _flyHome(offset);
+      },
       feedback: Material(
         type: MaterialType.transparency,
         child: ValueListenableBuilder<double>(
@@ -2539,63 +2145,31 @@ class _DustRing extends CustomPainter {
   bool shouldRepaint(_DustRing old) => old.progress != progress;
 }
 
-class _SwapButton extends StatefulWidget {
-  final VoidCallback onTap;
-  final VoidCallback onHover;
-
-  const _SwapButton({required this.onTap, required this.onHover});
-
-  @override
-  State<_SwapButton> createState() => _SwapButtonState();
-}
-
-class _SwapButtonState extends State<_SwapButton> {
-  bool _hovered = false;
+/// Lifts a row of text off whatever scrolls behind it: a blur that is
+/// strongest under the text and fades to nothing at the edges, with a soft
+/// The hand's actions sit in a small frosted capsule: blurred felt behind
+/// a hairline edge, sized to its contents so nothing spills past it.
+class _SoftBackdrop extends StatelessWidget {
+  final Widget child;
+  const _SoftBackdrop({required this.child});
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Swap for a new card. Spends a discard. (D)',
-      waitDuration: const Duration(milliseconds: 500),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) {
-          setState(() => _hovered = true);
-          widget.onHover();
-        },
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            widget.onTap();
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
-            decoration: BoxDecoration(
-              color: _hovered ? CardVisuals.inkBlack : CardVisuals.stock,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: CardVisuals.stockEdge),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: CardVisuals.feltDeep.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: CardVisuals.chalk.withValues(alpha: 0.08),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.autorenew_rounded,
-                  size: 11,
-                  color: _hovered ? CardVisuals.stock : CardVisuals.inkBlack,
-                ),
-                const SizedBox(width: 3),
-                Text(
-                  'Swap',
-                  style: AppType.sans(
-                    size: 10,
-                    weight: FontWeight.w600,
-                    color: _hovered ? CardVisuals.stock : CardVisuals.inkBlack,
-                  ),
-                ),
-              ],
-            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+            child: child,
           ),
         ),
       ),
@@ -2603,92 +2177,12 @@ class _SwapButtonState extends State<_SwapButton> {
   }
 }
 
-/// Lifts a row of text off whatever scrolls behind it: a blur that is
-/// strongest under the text and fades to nothing at the edges, with a soft
-/// pool of shade, so the words stay legible without a visible box.
-class _SoftBackdrop extends StatelessWidget {
-  final Widget child;
-  const _SoftBackdrop({required this.child});
-
-  // Concentric stadiums, outermost first. Each blurs what the previous one
-  // already blurred, so the blur builds toward the middle.
-  static const _rings = [
-    (inset: 0.0, sigma: 1.5),
-    (inset: 6.0, sigma: 2.0),
-    (inset: 12.0, sigma: 2.5),
-    (inset: 18.0, sigma: 3.0),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.center,
-      children: [
-        Positioned(
-          left: -28,
-          right: -28,
-          top: -10,
-          bottom: -10,
-          child: IgnorePointer(
-            child: Stack(
-              children: [
-                for (final r in _rings)
-                  Positioned.fill(
-                    left: r.inset,
-                    right: r.inset,
-                    top: r.inset / 3,
-                    bottom: r.inset / 3,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(
-                          sigmaX: r.sigma,
-                          sigmaY: r.sigma,
-                        ),
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
-                  ),
-                // Shade with no edge: a shadow cast by an empty stadium.
-                Positioned.fill(
-                  left: 24,
-                  right: 24,
-                  top: 8,
-                  bottom: 8,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: CardVisuals.feltDeep.withValues(alpha: 0.55),
-                          blurRadius: 18,
-                          spreadRadius: 4,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        child,
-      ],
-    );
-  }
-}
-
+/// Space between the hand's actions; their hover shapes mark them apart.
 class _Dot extends StatelessWidget {
   const _Dot();
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text('·', style: AppType.sans(color: CardVisuals.chalkFaint)),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox(width: 2);
 }
 
 /// Low-emphasis text action printed on the felt.
@@ -2729,29 +2223,31 @@ class _TableLinkState extends State<TableLink> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: CardVisuals.chalk.withValues(
+              alpha: _hovered && enabled ? 0.09 : 0,
+            ),
+            borderRadius: BorderRadius.circular(999),
+          ),
           child: Text.rich(
             TextSpan(
               children: [
                 TextSpan(
                   text: widget.label,
-                  style: AppType.sans(size: widget.size, color: color).copyWith(
-                    decoration: _hovered && enabled
-                        ? TextDecoration.underline
-                        : TextDecoration.none,
-                    decorationColor: color,
-                  ),
+                  style: AppType.sans(size: widget.size, color: color),
                 ),
                 if (widget.shortcut case final keys?)
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 7),
+                      padding: const EdgeInsets.only(left: 6),
                       child: KeyCaps(
                         keys,
-                        size: widget.size + 3,
-                        color: CardVisuals.chalk.withValues(alpha: 0.4),
+                        size: widget.size + 2,
+                        color: CardVisuals.chalk.withValues(alpha: 0.28),
                       ),
                     ),
                   ),
@@ -2849,62 +2345,6 @@ class _PlayedFlightState extends State<_PlayedFlight>
           );
         },
         child: Material(type: MaterialType.transparency, child: widget.child),
-      ),
-    );
-  }
-}
-
-/// The empty discard slot: a dark tray with a bin that glows while a card
-/// is being dragged and brightens when one is over it.
-class _BurnMark extends StatelessWidget {
-  /// 0 cold, 1 glowing.
-  final double glow;
-
-  /// How far the bin tips toward you, 0 to 1.
-  final double open;
-  const _BurnMark({required this.glow, required this.open});
-
-  @override
-  Widget build(BuildContext context) {
-    const ember = Color(0xFFE8857D);
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.black.withValues(alpha: 0.35 + 0.1 * glow),
-        border: Border.all(
-          color: Color.lerp(
-            CardVisuals.chalk.withValues(alpha: 0.12),
-            ember,
-            glow,
-          )!,
-          width: 1.5,
-        ),
-        boxShadow: [
-          if (glow > 0)
-            BoxShadow(
-              color: ember.withValues(alpha: 0.45 * glow),
-              blurRadius: 18 * glow,
-            ),
-        ],
-      ),
-      alignment: Alignment.center,
-      child: Transform.rotate(
-        angle: -0.22 * open,
-        child: Transform.translate(
-          offset: Offset(0, -1.5 * open),
-          child: DeckIcon(
-            DeckGlyph.trash,
-            size: 20,
-            weight: 1.8,
-            color: Color.lerp(
-              CardVisuals.chalk.withValues(alpha: 0.4),
-              ember,
-              glow,
-            )!,
-          ),
-        ),
       ),
     );
   }

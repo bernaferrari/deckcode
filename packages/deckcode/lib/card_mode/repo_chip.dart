@@ -158,7 +158,9 @@ class _RepoChipState extends State<RepoChip> {
               ),
             ],
             const SizedBox(height: 14),
-            Row(
+            Wrap(
+              spacing: 0,
+              runSpacing: 6,
               children: [
                 if (repo.hasChanges && widget.onCommit != null) ...[
                   _Action(
@@ -217,20 +219,25 @@ class _RepoChipState extends State<RepoChip> {
             else
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 260),
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  children: [
-                    for (final b in branches)
-                      _BranchRow(
-                        name: b,
-                        current: b == repo.branch,
-                        busy: _switching == b,
-                        onTap: b == repo.branch || _switching != null
-                            ? null
-                            : () => _switch(b),
-                      ),
-                  ],
+                // Not a ListView: the menu measures its content's intrinsic
+                // width, which a lazy list can't give, and the panel failed
+                // to lay out and vanished as it opened.
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final b in branches)
+                        _BranchRow(
+                          name: b,
+                          current: b == repo.branch,
+                          busy: _switching == b,
+                          onTap: b == repo.branch || _switching != null
+                              ? null
+                              : () => _switch(b),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             if (_error case final error?) ...[

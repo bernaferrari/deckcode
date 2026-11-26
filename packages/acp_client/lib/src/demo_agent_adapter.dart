@@ -165,8 +165,35 @@ class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
 
   _DemoScenario _pickScenario(String prompt) {
     final lower = prompt.toLowerCase();
+    // A step's prompt comes last, after any attached context and house
+    // rules, so its own words decide. Kinds are tried most specific first:
+    // "review the code for subtle bugs" is a bug hunt, not a review.
+    // (Checking the whole prompt in a fixed order answered "tests" to every
+    // hand whose diff or rules mentioned tests anywhere.)
+    const kinds = {
+      'security': ['security', 'vulnerab'],
+      'bug': ['bug', 'fix', 'debug', 'leak'],
+      'refactor': ['refactor', 'optim', 'perf', 'coupled'],
+      'test': ['test', 'regression'],
+      'review': ['review', 'audit', 'critique'],
+    };
+    String? kindOf(String text) {
+      for (final MapEntry(:key, :value) in kinds.entries) {
+        if (value.any(text.contains)) return key;
+      }
+      return null;
+    }
 
-    if (lower.contains('test') || lower.contains('regression')) {
+    // Attached context (a diff, files) is appended after "Context:"; it
+    // says nothing about what was asked, so it is cut off first.
+    final cut = lower.indexOf('\n\ncontext:\n');
+    final ask = (cut == -1 ? lower : lower.substring(0, cut))
+        .trim()
+        .split('\n\n')
+        .last;
+    final kind = kindOf(ask);
+
+    if (kind == 'test') {
       return const _DemoScenario(
         planSteps: [
           '- [x] Locate changed modules and untested branches',
@@ -202,7 +229,7 @@ All assertions pass cleanly (`Exit code: 0`, 0 skipped).''',
       );
     }
 
-    if (lower.contains('security') || lower.contains('vulnerab')) {
+    if (kind == 'security') {
       return const _DemoScenario(
         planSteps: [
           '- [x] Scan command execution & file I/O boundaries',
@@ -227,9 +254,7 @@ All assertions pass cleanly (`Exit code: 0`, 0 skipped).''',
       );
     }
 
-    if (lower.contains('bug') ||
-        lower.contains('fix') ||
-        lower.contains('debug')) {
+    if (kind == 'bug') {
       return const _DemoScenario(
         planSteps: [
           '- [x] Inspect recent git diff and state equality',
@@ -260,9 +285,7 @@ Verified with analyzer and streaming playback — updates now trigger immediatel
       );
     }
 
-    if (lower.contains('review') ||
-        lower.contains('audit') ||
-        lower.contains('critique')) {
+    if (kind == 'review') {
       return const _DemoScenario(
         planSteps: [
           '- [x] Read uncommitted git diff across workspace',
@@ -292,9 +315,7 @@ Verified with analyzer and streaming playback — updates now trigger immediatel
       );
     }
 
-    if (lower.contains('refactor') ||
-        lower.contains('optim') ||
-        lower.contains('perf')) {
+    if (kind == 'refactor') {
       return const _DemoScenario(
         planSteps: [
           '- [x] Profile widget rebuilds and painter allocations',

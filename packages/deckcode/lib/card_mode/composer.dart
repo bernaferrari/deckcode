@@ -32,6 +32,7 @@ class Composer extends StatelessWidget {
   final void Function({required bool steer}) onSubmit;
   final VoidCallback onStop;
   final void Function(String cardId) onRemoveCard;
+
   final void Function(String id) onSendQueuedNow;
   final void Function(String id) onRemoveQueued;
   final VoidCallback onResumeQueue;
@@ -190,8 +191,11 @@ class Composer extends StatelessWidget {
                                                 ),
                                               ),
                                             ),
+                                            // Before a run the table names
+                                            // the hand already; say it once.
                                             if (combo case final c?
-                                                when cards.isNotEmpty) ...[
+                                                when cards.isNotEmpty &&
+                                                    cardsFromHand) ...[
                                               const SizedBox(width: 10),
                                               _HandPreview(combo: c),
                                             ],
@@ -930,9 +934,8 @@ class _DashedRRect extends CustomPainter {
       old.color != color || old.width != width;
 }
 
-/// The picked cards as chips. With no table showing, a picked card flies in
-/// from the hand and a removed one flies back.
-/// What the picked cards make: the hand's name and its multiplier.
+/// What the picked cards make: the hand's name and its multiplier. Cards
+/// that don't combine aren't a hand, so it says nothing for them.
 class _HandPreview extends StatelessWidget {
   final HandCombo combo;
   const _HandPreview({required this.combo});
@@ -942,6 +945,7 @@ class _HandPreview extends StatelessWidget {
     final strong = combo.baseMultiplier > 1;
     const gold = Color(0xFF8A6A1E);
     final ink = strong ? gold : CardVisuals.inkMutedOnStock;
+    if (!strong) return const SizedBox.shrink();
     return Tooltip(
       message:
           '${combo.name}: ${combo.description}.\n'
@@ -1083,6 +1087,8 @@ class _DropSlot extends StatelessWidget {
 /// matches the real one exactly; the flight ignores the pointer anyway.
 void _inert() {}
 
+/// The picked cards as chips. With no table showing, a picked card flies in
+/// from the hand (or the deck) and a removed one flies back.
 class _ChipRow extends StatefulWidget {
   final List<PromptCard> cards;
   final Set<String> inHand;
@@ -1114,8 +1120,11 @@ class _ChipRowState extends State<_ChipRow> {
     final now = {for (final c in widget.cards) c.id};
     for (final card in widget.cards) {
       if (before.contains(card.id)) continue;
-      final dropped = CardAnchors.takeDrop(card.id);
+      // Picked from the deck: it flies in from where it sat there.
+      final launched = CardAnchors.takeLaunch(card.id);
+      final dropped = launched == null ? CardAnchors.takeDrop(card.id) : null;
       final from =
+          launched ??
           CardAnchors.catchFlight(card.id) ??
           dropped ??
           CardAnchors.rectOf(card.id);
@@ -1126,7 +1135,9 @@ class _ChipRowState extends State<_ChipRow> {
         context,
         id: card.id,
         from: from,
-        fromAngle: dropped != null
+        fromAngle: launched != null
+            ? 0
+            : dropped != null
             ? CardAnchors.dropLean.remove(card.id) ?? 0
             : CardAnchors.angles[card.id] ?? 0,
         fromChild: PlayingCard(card: card, compact: true),

@@ -396,12 +396,22 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             .hand
             .any((c) => c.id == card.id);
         if (!inHand) notifier.pullCard(card);
-        if (intoComposer &&
-            !ref.read(cardTableProvider).selectedCardIds.contains(card.id)) {
+        // Picking a card plays it: it flies from the deck to where picked
+        // cards go.
+        if (!ref.read(cardTableProvider).selectedCardIds.contains(card.id)) {
           notifier.toggleCardSelection(card.id);
+        } else {
+          CardAnchors.takeLaunch(card.id);
         }
       },
       onForge: (title) => _openForgeCardDialog(initialTitle: title),
+      // Dragged out, the card joins the hand at once so the table's slots
+      // and discard can take it like any other.
+      onDragOut: (card) {
+        if (!ref.read(cardTableProvider).hand.any((c) => c.id == card.id)) {
+          notifier.pullCard(card);
+        }
+      },
     );
   }
 
@@ -1751,7 +1761,7 @@ class _DragSlots extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Play it as card',
+                  'Drop it in a slot',
                   style: AppType.serif(
                     size: 22,
                     weight: FontWeight.w500,
@@ -1760,7 +1770,8 @@ class _DragSlots extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Let go anywhere else to put it back.',
+                  'Cards play left to right. Let go anywhere else to put '
+                  'it back.',
                   style: AppType.sans(
                     size: 12.5,
                     color: CardVisuals.chalkMuted,
@@ -1779,13 +1790,8 @@ class _DragSlots extends StatelessWidget {
                           onPlace: (id) => onPlace(id, i),
                         ),
                       ),
-                    Container(
-                      width: 1,
-                      height: 90,
-                      margin: const EdgeInsets.symmetric(horizontal: 18),
-                      color: CardVisuals.chalk.withValues(alpha: 0.15),
-                    ),
-                    _DragSlot(discard: true, onPlace: onDiscard),
+                    const SizedBox(width: 34),
+                    _DiscardSpot(onDiscard: onDiscard),
                   ],
                 ),
               ],
@@ -1872,48 +1878,48 @@ class _LiftedCardInfo extends StatelessWidget {
                 color: CardVisuals.inkBlack.withValues(alpha: 0.8),
               ).copyWith(height: 1.45),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Text(
-                  picked.isEmpty
-                      ? 'On its own: '
-                      : 'With your ${picked.length} picked '
-                            '${picked.length == 1 ? 'card' : 'cards'}: ',
+            // Only worth saying when it builds a hand with what's picked:
+            // which cards it joins and what the hand is worth.
+            if (picked.isNotEmpty && combo.baseMultiplier > 1) ...[
+              const SizedBox(height: 12),
+              Text.rich(
+                TextSpan(
                   style: AppType.sans(
-                    size: 12,
+                    size: 12.5,
                     color: CardVisuals.inkMutedOnStock,
                   ),
-                ),
-                Text(
-                  combo.name,
-                  style: AppType.serif(
-                    size: 13.5,
-                    weight: FontWeight.w600,
-                    color: CardVisuals.inkBlack,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                MultBadge(combo: combo),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    combo.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.sans(
-                      size: 12,
-                      color: CardVisuals.inkMutedOnStock,
+                  children: [
+                    TextSpan(text: 'With ${_joinTitles(picked)}, it makes '),
+                    TextSpan(
+                      text: combo.name,
+                      style: AppType.serif(
+                        size: 13.5,
+                        weight: FontWeight.w600,
+                        color: CardVisuals.inkBlack,
+                      ),
                     ),
-                  ),
+                    const TextSpan(text: '  '),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: MultBadge(combo: combo),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+/// "Git Diff", "Git Diff and Patch Bug", "Git Diff, Patch Bug and Add Tests".
+String _joinTitles(List<PromptCard> cards) {
+  final t = [for (final c in cards) c.title];
+  return t.length < 2
+      ? t.join()
+      : '${t.sublist(0, t.length - 1).join(', ')} and ${t.last}';
 }
 
 /// A blur that deepens toward the bottom, where the hand and dock are,
@@ -1973,15 +1979,7 @@ class _DragSlot extends StatelessWidget {
   final PromptCard? card;
   final ValueChanged<String> onPlace;
 
-  /// The discard place rather than a play slot.
-  final bool discard;
-
-  const _DragSlot({
-    this.number = 0,
-    this.card,
-    required this.onPlace,
-    this.discard = false,
-  });
+  const _DragSlot({this.number = 0, this.card, required this.onPlace});
 
   static const w = 96.0;
   static const h = 134.0;
@@ -2004,55 +2002,25 @@ class _DragSlot extends StatelessWidget {
             height: h,
             decoration: BoxDecoration(
               color: over
-                  ? (discard
-                        ? const Color(0x33E8857D)
-                        : CardVisuals.gold.withValues(alpha: 0.2))
+                  ? CardVisuals.gold.withValues(alpha: 0.2)
                   : Colors.black.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(CardVisuals.cardRadius + 2),
               border: Border.all(
                 color: over
-                    ? (discard ? const Color(0xFFE8857D) : CardVisuals.gold)
+                    ? CardVisuals.gold
                     : CardVisuals.chalk.withValues(alpha: 0.35),
                 width: over ? 2 : 1.2,
               ),
               boxShadow: over
                   ? [
                       BoxShadow(
-                        color:
-                            (discard
-                                    ? const Color(0xFFE8857D)
-                                    : CardVisuals.gold)
-                                .withValues(alpha: 0.35),
+                        color: CardVisuals.gold.withValues(alpha: 0.35),
                         blurRadius: 20,
                       ),
                     ]
                   : null,
             ),
-            child: discard
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      DeckIcon(
-                        DeckGlyph.trash,
-                        size: 26,
-                        color: over
-                            ? const Color(0xFFE8857D)
-                            : CardVisuals.chalk.withValues(alpha: 0.5),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Discard',
-                        style: AppType.sans(
-                          size: 12,
-                          weight: FontWeight.w600,
-                          color: over
-                              ? const Color(0xFFE8857D)
-                              : CardVisuals.chalk.withValues(alpha: 0.55),
-                        ),
-                      ),
-                    ],
-                  )
-                : card == null
+            child: card == null
                 ? Center(
                     child: Text(
                       '$number',
@@ -2107,6 +2075,109 @@ class _DragSlot extends StatelessWidget {
       },
     );
   }
+}
+
+/// Where a lifted card can be thrown away instead of played. It is drawn
+/// hollow and dashed, unlike the solid play slots, so it never reads as a
+/// fifth place to play.
+class _DiscardSpot extends StatelessWidget {
+  final ValueChanged<String> onDiscard;
+  const _DiscardSpot({required this.onDiscard});
+
+  static const _ember = Color(0xFFE8857D);
+
+  @override
+  Widget build(BuildContext context) {
+    return DragTarget<CardDrag>(
+      onAcceptWithDetails: (d) => onDiscard(d.data.cardId),
+      builder: (context, candidates, _) {
+        final over = candidates.isNotEmpty;
+        final ink = over ? _ember : CardVisuals.chalk.withValues(alpha: 0.5);
+        // Same size and line as the play slots, with its name inside, so
+        // the row reads as one row.
+        return AnimatedScale(
+          scale: over ? 1.08 : 1,
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutBack,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: over ? 1 : 0),
+            duration: const Duration(milliseconds: 160),
+            builder: (context, t, _) => CustomPaint(
+              painter: _DashedSlotPainter(
+                color: Color.lerp(
+                  CardVisuals.chalk.withValues(alpha: 0.35),
+                  _ember,
+                  t,
+                )!,
+                fill: _ember.withValues(alpha: 0.14 * t),
+                dashed: t < 0.5,
+              ),
+              child: SizedBox(
+                width: _DragSlot.w,
+                height: _DragSlot.h,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Transform.rotate(
+                      // The lid tips open as the card comes over.
+                      angle: -0.25 * t,
+                      child: DeckIcon(DeckGlyph.trash, size: 24, color: ink),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Discard',
+                      style: AppType.sans(
+                        size: 12,
+                        weight: FontWeight.w600,
+                        color: ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DashedSlotPainter extends CustomPainter {
+  final Color color;
+  final Color fill;
+  final bool dashed;
+  const _DashedSlotPainter({
+    required this.color,
+    required this.fill,
+    required this.dashed,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(0.75),
+      const Radius.circular(CardVisuals.cardRadius + 2),
+    );
+    canvas.drawRRect(rrect, Paint()..color = fill);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = dashed ? 1.5 : 2
+      ..color = color;
+    if (!dashed) {
+      canvas.drawRRect(rrect, paint);
+      return;
+    }
+    for (final metric in (Path()..addRRect(rrect)).computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 11) {
+        canvas.drawPath(metric.extractPath(d, d + 6), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedSlotPainter old) =>
+      old.color != color || old.fill != fill || old.dashed != dashed;
 }
 
 /// Everything a finished turn did before answering, folded into one line.
@@ -2933,34 +3004,38 @@ class _ComboLine extends StatelessWidget {
               child: child,
             ),
           ),
-          child: Row(
-            key: ValueKey(combo.name),
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                combo.name,
-                style: AppType.serif(
-                  size: 15,
-                  weight: FontWeight.w600,
-                  color: CardVisuals.chalk,
+          // One card, or cards that don't combine, aren't a hand: say
+          // nothing rather than name a "hand" worth ×1.
+          child: combo.baseMultiplier <= 1
+              ? const SizedBox(key: ValueKey('none'), height: 20)
+              : Row(
+                  key: ValueKey(combo.name),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      combo.name,
+                      style: AppType.serif(
+                        size: 15,
+                        weight: FontWeight.w600,
+                        color: CardVisuals.chalk,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    MultBadge(combo: combo, onFelt: true),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        combo.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.sans(
+                          size: 12.5,
+                          color: CardVisuals.chalkMuted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              MultBadge(combo: combo, onFelt: true),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  combo.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.sans(
-                    size: 12.5,
-                    color: CardVisuals.chalkMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 6),
         AnimatedOpacity(
@@ -3208,9 +3283,7 @@ class _ForgeCardDialogState extends State<_ForgeCardDialog> {
     return Dialog(
       backgroundColor: CardVisuals.stock,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(CardVisuals.controlRadius + 1),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: SizedBox(
         width: 580,
         child: Padding(
@@ -3358,15 +3431,26 @@ class _SuitChoice extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(CardVisuals.controlRadius),
-            border: Border.all(
-              color: selected ? CardVisuals.inkBlack : CardVisuals.stockEdge,
+        // The same shape language as the deck's filters: the picked suit
+        // rounds into a pill, the others stay squarer, and it springs.
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: selected ? 16 : 8),
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.elasticOut,
+          builder: (context, r, child) => AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: EdgeInsets.symmetric(
+              horizontal: selected ? 13 : 10,
+              vertical: 7,
             ),
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(r.clamp(0.0, 16.0)),
+              border: Border.all(
+                color: selected ? CardVisuals.inkBlack : CardVisuals.stockEdge,
+              ),
+            ),
+            child: child,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -3435,15 +3519,20 @@ class _HeaderIconState extends State<_HeaderIcon> {
           duration: const Duration(milliseconds: 140),
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: CardVisuals.chalk.withValues(
-              alpha: widget.active ? 0.12 : (_hovered ? 0.07 : 0),
-            ),
+            color: CardVisuals.chalk.withValues(alpha: _hovered ? 0.07 : 0),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: DeckIcon(
-            widget.icon,
-            size: 18,
-            color: lit ? CardVisuals.chalk : CardVisuals.chalkMuted,
+          // On, the icon fills in, as macOS toolbar toggles do.
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: widget.active ? 1 : 0),
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            builder: (context, fill, _) => DeckIcon(
+              widget.icon,
+              size: 18,
+              fill: fill,
+              color: lit ? CardVisuals.chalk : CardVisuals.chalkMuted,
+            ),
           ),
         ),
       ),

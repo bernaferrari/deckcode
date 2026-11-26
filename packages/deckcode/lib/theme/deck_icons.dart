@@ -48,19 +48,25 @@ class DeckIcon extends StatelessWidget {
   /// Stroke weight in grid units (24 per side).
   final double weight;
 
+  /// How far the glyph's frame is filled in, 0 to 1, for the "on" state of
+  /// a toggle: the frame turns solid and the marks inside it become
+  /// cut-outs. Only glyphs with a frame (terminal, sidebar) use it.
+  final double fill;
+
   const DeckIcon(
     this.glyph, {
     super.key,
     this.size = 16,
     required this.color,
     this.weight = 1.7,
+    this.fill = 0,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: _GlyphPainter(glyph, color, weight)),
+      child: CustomPaint(painter: _GlyphPainter(glyph, color, weight, fill)),
     );
   }
 }
@@ -69,8 +75,38 @@ class _GlyphPainter extends CustomPainter {
   final DeckGlyph glyph;
   final Color color;
   final double weight;
+  final double fill;
 
-  _GlyphPainter(this.glyph, this.color, this.weight);
+  _GlyphPainter(this.glyph, this.color, this.weight, this.fill);
+
+  /// Draws [marks] inside a solid [frame] filled to [fill]: the marks are
+  /// cut out of the fill, and the frame's outline goes on top.
+  void _framed(
+    Canvas canvas,
+    RRect frame,
+    Paint stroke,
+    void Function() marks, {
+    Rect? only,
+  }) {
+    if (fill <= 0) {
+      canvas.drawRRect(frame, stroke);
+      marks();
+      return;
+    }
+    canvas.saveLayer(frame.outerRect.inflate(2), Paint());
+    marks();
+    canvas.save();
+    canvas.clipRRect(frame);
+    canvas.drawRect(
+      only ?? frame.outerRect,
+      Paint()
+        ..color = color.withValues(alpha: color.a * fill)
+        ..blendMode = BlendMode.xor,
+    );
+    canvas.restore();
+    canvas.restore();
+    canvas.drawRRect(frame, stroke);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -113,14 +149,24 @@ class _GlyphPainter extends CustomPainter {
 
     switch (glyph) {
       case DeckGlyph.terminal:
-        rrect(3, 4.5, 21, 19.5, 3.2);
-        poly([7.5, 9.5, 10.5, 12, 7.5, 14.5]);
-        line(12.5, 15, 16.5, 15);
+        _framed(
+          canvas,
+          RRect.fromLTRBR(3, 4.5, 21, 19.5, const Radius.circular(3.2)),
+          stroke,
+          () {
+            poly([7.5, 9.5, 10.5, 12, 7.5, 14.5]);
+            line(12.5, 15, 16.5, 15);
+          },
+        );
       case DeckGlyph.sidebar:
-        rrect(3, 4.5, 21, 19.5, 3.2);
-        line(9.5, 4.5, 9.5, 19.5);
-        line(5.6, 8.5, 7.2, 8.5);
-        line(5.6, 11, 7.2, 11);
+        // Filled, only the sidebar's own panel goes solid.
+        _framed(
+          canvas,
+          RRect.fromLTRBR(3, 4.5, 21, 19.5, const Radius.circular(3.2)),
+          stroke,
+          () => line(9.5, 4.5, 9.5, 19.5),
+          only: const Rect.fromLTRB(3, 4.5, 9.5, 19.5),
+        );
       case DeckGlyph.plus:
         line(12, 5.5, 12, 18.5);
         line(5.5, 12, 18.5, 12);
@@ -375,5 +421,8 @@ class _GlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlyphPainter old) =>
-      old.glyph != glyph || old.color != color || old.weight != weight;
+      old.glyph != glyph ||
+      old.color != color ||
+      old.weight != weight ||
+      old.fill != fill;
 }

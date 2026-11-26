@@ -77,14 +77,16 @@ class MainFlutterWindow: NSWindow {
 
     let buttonHeight = close.frame.height
     let barHeight = Self.trafficLightCentreY * 2
-    var frame = container.frame
-    frame.size.height = barHeight
-    frame.origin.y = self.frame.height - barHeight
-    container.frame = frame
-    titlebar.frame = NSRect(
-      x: 0, y: 0, width: container.frame.width, height: barHeight)
-
     let spacing = mini.frame.minX - close.frame.minX
+    // Only as wide as the three buttons. The titlebar sits above the
+    // Flutter view and takes every click that lands on it, so spanning the
+    // window it swallowed clicks on the whole top bar (the app drags the
+    // window itself from there).
+    let width = Self.trafficLightLeading * 2 + spacing * 2 + zoom.frame.width
+    container.frame = NSRect(
+      x: 0, y: self.frame.height - barHeight, width: width, height: barHeight)
+    titlebar.frame = NSRect(x: 0, y: 0, width: width, height: barHeight)
+
     let y = (barHeight - buttonHeight) / 2
     for (i, button) in [close, mini, zoom].enumerated() {
       button.setFrameOrigin(

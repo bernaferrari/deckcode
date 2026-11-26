@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:deckcode/theme/app_type.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 
 import 'card_deck.dart';
+import 'card_hand.dart';
 import 'card_visuals.dart';
 import 'playing_card.dart';
 
@@ -17,35 +20,141 @@ Future<void> showDeckBrowser(
   required Set<String> discarded,
   required ValueChanged<PromptCard> onPull,
   required ValueChanged<String> onForge,
+  ValueChanged<PromptCard>? onDragOut,
 }) {
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Close the deck',
-    barrierColor: Colors.black.withValues(alpha: 0.5),
-    transitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (context, _, _) => _DeckBrowser(
-      catalog: catalog,
-      inHand: inHand,
-      discarded: discarded,
-      onPull: onPull,
-      onForge: onForge,
+  // Shown in the overlay rather than as a dialog route: pushing or popping
+  // a route cancels every pointer in progress, and a card dragged out of
+  // the deck has to keep going once the deck closes.
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final gone = Completer<void>();
+  final closing = ValueNotifier(false);
+  void close() => closing.value = true;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _DeckLayer(
+      closing: closing,
+      onClose: close,
+      onGone: () {
+        entry.remove();
+        closing.dispose();
+        gone.complete();
+      },
+      child: _DeckBrowser(
+        catalog: catalog,
+        inHand: inHand,
+        discarded: discarded,
+        onPull: onPull,
+        onForge: onForge,
+        onDragOut: onDragOut,
+        onClose: close,
+      ),
     ),
-    transitionBuilder: (context, a, _, child) {
-      final t = Curves.easeOutCubic.transform(a.value);
-      return Opacity(
-        opacity: a.value,
-        child: Transform.translate(
-          offset: Offset(0, (1 - t) * 40),
-          child: Transform.scale(
-            scale: 0.94 + 0.06 * t,
-            alignment: Alignment.bottomLeft,
-            child: child,
+  );
+  overlay.insert(entry);
+  return gone.future;
+}
+
+/// The deck's own modal layer: a dimmed backdrop that closes it, the panel
+/// rising in, and Escape. Closing, it lets go of the pointer at once, so
+/// whatever is under it (the table, mid-drag) takes over immediately.
+class _DeckLayer extends StatefulWidget {
+  final ValueNotifier<bool> closing;
+  final VoidCallback onClose;
+  final VoidCallback onGone;
+  final Widget child;
+
+  const _DeckLayer({
+    required this.closing,
+    required this.onClose,
+    required this.onGone,
+    required this.child,
+  });
+
+  @override
+  State<_DeckLayer> createState() => _DeckLayerState();
+}
+
+class _DeckLayerState extends State<_DeckLayer>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    reverseDuration: const Duration(milliseconds: 220),
+  )..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.closing.addListener(_onClosing);
+  }
+
+  void _onClosing() {
+    if (!widget.closing.value) return;
+    setState(() {});
+    _c.reverse().whenComplete(() {
+      if (mounted) widget.onGone();
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.closing.removeListener(_onClosing);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final closing = widget.closing.value;
+    return IgnorePointer(
+      ignoring: closing,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
+        },
+        child: FocusScope(
+          autofocus: true,
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, child) {
+              final a = _c.value;
+              final t = Curves.easeOutCubic.transform(a);
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    child: Semantics(
+                      label: 'Close the deck',
+                      button: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.onClose,
+                        child: ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.5 * a),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Opacity(
+                    opacity: a,
+                    child: Transform.translate(
+                      offset: Offset(0, (1 - t) * 40),
+                      child: Transform.scale(
+                        scale: 0.94 + 0.06 * t,
+                        alignment: Alignment.bottomLeft,
+                        child: child,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+            child: widget.child,
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 enum _Filter { all, context, code, verify, craft, skills }
@@ -66,13 +175,22 @@ class _DeckBrowser extends StatefulWidget {
   final ValueChanged<PromptCard> onPull;
   final ValueChanged<String> onForge;
 
+  /// A card dragged out of the deck: it goes to the hand and the deck
+  /// closes, so the drag can carry on to the table.
+  final ValueChanged<PromptCard>? onDragOut;
+
   const _DeckBrowser({
     required this.catalog,
     required this.inHand,
     required this.discarded,
     required this.onPull,
     required this.onForge,
+    this.onDragOut,
+    required this.onClose,
   });
+
+  /// Closes the deck.
+  final VoidCallback onClose;
 
   @override
   State<_DeckBrowser> createState() => _DeckBrowserState();
@@ -148,7 +266,12 @@ class _DeckBrowserState extends State<_DeckBrowser> {
   void _pull(PromptCard card) {
     HapticFeedback.mediumImpact();
     widget.onPull(card);
-    Navigator.of(context).pop();
+    widget.onClose();
+  }
+
+  void _dragOut(PromptCard card) {
+    widget.onDragOut?.call(card);
+    widget.onClose();
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -158,7 +281,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
       if (results.isNotEmpty) {
         _pull(results.first);
       } else if (_search.text.trim().isNotEmpty) {
-        Navigator.of(context).pop();
+        widget.onClose();
         widget.onForge(_search.text.trim());
       }
       return KeyEventResult.handled;
@@ -228,7 +351,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                       ),
                     ),
                     const Spacer(),
-                    _CloseButton(onTap: () => Navigator.of(context).pop()),
+                    _CloseButton(onTap: () => widget.onClose()),
                   ],
                 ),
               ),
@@ -262,7 +385,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                     ? _Empty(
                         query: query,
                         onForge: () {
-                          Navigator.of(context).pop();
+                          widget.onClose();
                           widget.onForge(query);
                         },
                       )
@@ -277,6 +400,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                         inHand: widget.inHand,
                         discarded: widget.discarded,
                         onPull: _pull,
+                        onDragOut: widget.onDragOut == null ? null : _dragOut,
                         onHover: (c) => setState(() => _hovered = c),
                       ),
               ),
@@ -299,6 +423,7 @@ class _Grid extends StatelessWidget {
   final Set<String> inHand;
   final Set<String> discarded;
   final ValueChanged<PromptCard> onPull;
+  final ValueChanged<PromptCard>? onDragOut;
   final ValueChanged<PromptCard?> onHover;
   final List<String> query;
 
@@ -309,6 +434,7 @@ class _Grid extends StatelessWidget {
     required this.inHand,
     required this.discarded,
     required this.onPull,
+    this.onDragOut,
     required this.onHover,
   });
 
@@ -332,6 +458,7 @@ class _Grid extends StatelessWidget {
           inHand: inHand.contains(c.id),
           discarded: discarded.contains(c.id),
           onTap: () => onPull(c),
+          onDragOut: onDragOut == null ? null : () => onDragOut!(c),
           onHover: (h) => onHover(h ? c : null),
           query: query,
         ),
@@ -421,6 +548,7 @@ class _DeckCard extends StatefulWidget {
   final bool inHand;
   final bool discarded;
   final VoidCallback onTap;
+  final VoidCallback? onDragOut;
   final ValueChanged<bool> onHover;
 
   /// The search words, marked in the card's title.
@@ -433,6 +561,7 @@ class _DeckCard extends StatefulWidget {
     required this.inHand,
     required this.discarded,
     required this.onTap,
+    this.onDragOut,
     required this.onHover,
     this.query = const [],
   });
@@ -443,13 +572,15 @@ class _DeckCard extends StatefulWidget {
 
 class _DeckCardState extends State<_DeckCard> {
   bool _hovered = false;
+  final _cardKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
-    final tag = widget.inHand
-        ? 'In hand'
+    // Where the card is now, said under it rather than stamped on its face.
+    final status = widget.inHand
+        ? 'In your hand'
         : widget.discarded
-        ? 'Discarded'
+        ? 'Out till reshuffle'
         : null;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -479,63 +610,87 @@ class _DeckCardState extends State<_DeckCard> {
         // itself must take the tap.
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedSlide(
-            offset: Offset(0, _hovered ? -0.05 : 0),
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOutCubic,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedOpacity(
-                  opacity: widget.inHand && !_hovered ? 0.55 : 1,
+          onTap: () {
+            // Where the card sits, so it can fly from here to the table.
+            final box = _cardKey.currentContext?.findRenderObject();
+            if (box is RenderBox && box.attached) {
+              CardAnchors.launchFrom(
+                widget.card.id,
+                box.localToGlobal(Offset.zero) & box.size,
+              );
+            }
+            widget.onTap();
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedSlide(
+                offset: Offset(0, _hovered ? -0.04 : 0),
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                child: AnimatedOpacity(
+                  opacity: widget.discarded && !_hovered ? 0.4 : 1,
                   duration: const Duration(milliseconds: 160),
-                  child: IgnorePointer(
-                    child: PlayingCard(
-                      card: widget.card,
-                      compact: true,
-                      isHovered: _hovered,
-                      highlight: widget.query,
-                    ),
-                  ),
-                ),
-                if (tag != null)
-                  Positioned(
-                    top: -8,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
+                  child: Container(
+                    key: _cardKey,
+                    foregroundDecoration: widget.inHand
+                        ? BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                              CardVisuals.cardRadius,
+                            ),
+                            border: Border.all(
+                              color: CardVisuals.gold,
+                              width: 1.5,
+                            ),
+                          )
+                        : null,
+                    // Drag it out like any card in the hand: the deck gets
+                    // out of the way and the table takes it.
+                    child: TableDraggable(
+                      data: CardDrag(widget.card.id),
+                      enabled: widget.onDragOut != null,
+                      ghost: false,
+                      feedback: PlayingCard(card: widget.card, compact: true),
+                      onDragStarted: widget.onDragOut,
+                      // The face ignores the pointer; this box takes the
+                      // press so the drag can start.
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          color: Colors.transparent,
                         ),
-                        decoration: BoxDecoration(
-                          color: widget.inHand
-                              ? CardVisuals.gold
-                              : CardVisuals.feltDeep,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: widget.inHand
-                                ? CardVisuals.gold
-                                : CardVisuals.chalk.withValues(alpha: 0.25),
-                          ),
-                        ),
-                        child: Text(
-                          tag,
-                          style: AppType.sans(
-                            size: 9.5,
-                            weight: FontWeight.w600,
-                            color: widget.inHand
-                                ? CardVisuals.inkBlack
-                                : CardVisuals.chalkMuted,
+                        child: IgnorePointer(
+                          child: PlayingCard(
+                            card: widget.card,
+                            compact: true,
+                            showRole: false,
+                            isHovered: _hovered,
+                            highlight: widget.query,
                           ),
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 14,
+                child: status == null
+                    ? null
+                    : Text(
+                        status,
+                        style: AppType.sans(
+                          size: 10.5,
+                          weight: widget.inHand
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: widget.inHand
+                              ? CardVisuals.gold
+                              : CardVisuals.chalkFaint,
+                        ),
+                      ),
+              ),
+            ],
           ),
         ),
       ),
@@ -618,6 +773,7 @@ class _FilterChip extends StatefulWidget {
 
 class _FilterChipState extends State<_FilterChip> {
   bool _hovered = false;
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -631,29 +787,44 @@ class _FilterChipState extends State<_FilterChip> {
     };
     final on = widget.selected;
     final fg = on ? CardVisuals.inkBlack : CardVisuals.chalkMuted;
+    // Shape says state: the picked filter rounds into a full pill, the rest
+    // stay squarer, and the corners spring between the two. Pressing pinches
+    // them in a little first.
+    final radius = _pressed ? 6.0 : (on ? 16.0 : 8.0);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapCancel: () => setState(() => _pressed = false),
         onTap: () {
+          setState(() => _pressed = false);
           HapticFeedback.selectionClick();
           widget.onTap();
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: on
-                ? CardVisuals.stock
-                : CardVisuals.chalk.withValues(alpha: _hovered ? 0.08 : 0.03),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: radius),
+          duration: Duration(milliseconds: _pressed ? 90 : 420),
+          curve: _pressed ? Curves.easeOut : Curves.elasticOut,
+          builder: (context, r, child) => AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            height: 32,
+            padding: EdgeInsets.symmetric(horizontal: on ? 14 : 11),
+            decoration: BoxDecoration(
               color: on
                   ? CardVisuals.stock
-                  : CardVisuals.chalk.withValues(alpha: 0.12),
+                  : CardVisuals.chalk.withValues(alpha: _hovered ? 0.08 : 0.03),
+              borderRadius: BorderRadius.circular(r.clamp(0.0, 16.0)),
+              border: Border.all(
+                color: on
+                    ? CardVisuals.stock
+                    : CardVisuals.chalk.withValues(alpha: 0.12),
+              ),
             ),
+            alignment: Alignment.center,
+            child: child,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -670,16 +841,17 @@ class _FilterChipState extends State<_FilterChip> {
                 ),
                 const SizedBox(width: 5),
               ] else if (widget.filter == _Filter.skills) ...[
-                Icon(Icons.auto_awesome_rounded, size: 12, color: fg),
+                DeckIcon(DeckGlyph.sparkle, size: 12, color: fg),
                 const SizedBox(width: 5),
               ],
-              Text(
-                label,
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 160),
                 style: AppType.sans(
                   size: 12,
                   weight: on ? FontWeight.w600 : FontWeight.w400,
                   color: fg,
                 ),
+                child: Text(label),
               ),
             ],
           ),

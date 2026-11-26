@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:acp_client/acp_client.dart';
 import 'package:deckcode/card_mode/card_deck.dart';
@@ -596,6 +597,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
     if (error == null) await refreshRepoRadar();
     return error;
   }
+
+  @visibleForTesting
+  void debugSetRepo(RepoSnapshot repo) =>
+      state = state.copyWith(repoSnapshot: repo);
 
   Future<void> refreshRepoRadar() async {
     final snapshot = await RepoRadar.inspect(_workingDirectory);

@@ -124,6 +124,7 @@ class _WideSidebar extends ConsumerWidget {
                   _IconAction(
                     icon: DeckGlyph.sidebar,
                     tooltip: 'Collapse sidebar',
+                    on: true,
                     onTap: () =>
                         ref.read(layoutProvider.notifier).toggleSidebar(),
                   ),
@@ -194,6 +195,47 @@ class _WideSidebar extends ConsumerWidget {
                   project: project,
                   sessions: sessions,
                   activeSessionId: terminal.activeSessionId,
+                ),
+              // Nothing yet: say what goes here and how to start.
+              if (groups.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                  child: Text.rich(
+                    TextSpan(
+                      style: AppType.sans(
+                        size: 12.5,
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.75,
+                        ),
+                      ).copyWith(height: 1.45),
+                      children: [
+                        const TextSpan(
+                          text:
+                              'Sessions you play show up here, under '
+                              'their project. ',
+                        ),
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.baseline,
+                          baseline: TextBaseline.alphabetic,
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              onTap: () => addProjectAndStart(ref),
+                              child: Text(
+                                'Add a folder',
+                                style: AppType.sans(
+                                  size: 12.5,
+                                  weight: FontWeight.w600,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const TextSpan(text: ' to work somewhere else.'),
+                      ],
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -277,58 +319,82 @@ class _ProjectGroupState extends ConsumerState<_ProjectGroup> {
                       ),
                     ),
                     const SizedBox(width: 9),
+                    // The name gets what it needs; the branch gets the rest
+                    // and fades out rather than ending in "…". On hover the
+                    // + floats over the end of the row.
                     Expanded(
-                      child: Row(
+                      child: Stack(
+                        alignment: Alignment.centerRight,
                         children: [
-                          Flexible(
-                            flex: 3,
-                            child: Text(
-                              widget.project.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppType.sans(
-                                size: 13,
-                                weight: FontWeight.w600,
-                                color: hasActive
-                                    ? colorScheme.onSurface
-                                    : colorScheme.onSurface.withValues(
-                                        alpha: 0.82,
+                          LayoutBuilder(
+                            builder: (context, box) => Row(
+                              children: [
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: branch == null
+                                        ? box.maxWidth
+                                        : box.maxWidth * 0.65,
+                                  ),
+                                  child: Text(
+                                    widget.project.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppType.sans(
+                                      size: 13,
+                                      weight: FontWeight.w600,
+                                      color: hasActive
+                                          ? colorScheme.onSurface
+                                          : colorScheme.onSurface.withValues(
+                                              alpha: 0.82,
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                                if (branch != null) ...[
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: AnimatedOpacity(
+                                      opacity: _hovered ? 0.35 : 1,
+                                      duration: const Duration(
+                                        milliseconds: 120,
                                       ),
+                                      child: Text(
+                                        branch,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.fade,
+                                        style: AppType.mono(
+                                          size: 10.5,
+                                          color: colorScheme.onSurfaceVariant
+                                              .withValues(alpha: 0.6),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          IgnorePointer(
+                            ignoring: !_hovered,
+                            child: AnimatedOpacity(
+                              opacity: _hovered ? 1 : 0,
+                              duration: const Duration(milliseconds: 120),
+                              child: _IconAction(
+                                icon: DeckGlyph.plus,
+                                tooltip:
+                                    'New session in ${widget.project.name}',
+                                size: 13,
+                                onTap: () => ref
+                                    .read(terminalProvider.notifier)
+                                    .createSession(
+                                      'New session',
+                                      workingDirectory: widget.project.path,
+                                    ),
                               ),
                             ),
                           ),
-                          if (branch != null) ...[
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                branch,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppType.mono(
-                                  size: 10.5,
-                                  color: colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    AnimatedOpacity(
-                      opacity: _hovered ? 1 : 0,
-                      duration: const Duration(milliseconds: 120),
-                      child: _IconAction(
-                        icon: DeckGlyph.plus,
-                        tooltip: 'New session in ${widget.project.name}',
-                        size: 13,
-                        onTap: () => ref
-                            .read(terminalProvider.notifier)
-                            .createSession(
-                              'New session',
-                              workingDirectory: widget.project.path,
-                            ),
                       ),
                     ),
                   ],
@@ -714,11 +780,15 @@ class _IconAction extends StatefulWidget {
   final VoidCallback onTap;
   final double size;
 
+  /// Draws the icon filled, for a toggle that is on.
+  final bool on;
+
   const _IconAction({
     required this.icon,
     required this.tooltip,
     required this.onTap,
     this.size = 17,
+    this.on = false,
   });
 
   @override
@@ -753,6 +823,7 @@ class _IconActionState extends State<_IconAction> {
             child: DeckIcon(
               widget.icon,
               size: widget.size,
+              fill: widget.on ? 1 : 0,
               color: _hovered
                   ? colorScheme.onSurface
                   : colorScheme.onSurfaceVariant,

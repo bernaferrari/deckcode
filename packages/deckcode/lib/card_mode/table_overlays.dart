@@ -135,7 +135,7 @@ class _GoalBarState extends State<GoalBar> with SingleTickerProviderStateMixin {
                 : const SizedBox(width: double.infinity),
           ),
           SizedBox(
-            height: 36,
+            height: 34,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
               child: Row(
@@ -172,8 +172,11 @@ class _GoalBarState extends State<GoalBar> with SingleTickerProviderStateMixin {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  _GoalProgress(goal: goal),
+                  // Progress only means something once the goal is under way.
+                  if (run != null) ...[
+                    const SizedBox(width: 10),
+                    _GoalProgress(goal: goal),
+                  ],
                   if (run != null) ...[
                     const SizedBox(width: 10),
                     Text(
@@ -216,14 +219,19 @@ class _GoalBarState extends State<GoalBar> with SingleTickerProviderStateMixin {
               ),
             ),
           ),
+          if (run != null) _GoalTrack(goal: goal),
         ],
       ),
     );
   }
 }
 
-/// How far the goal has come, in words: "1/3 done" over a thin bar with one
-/// segment per check. Hover lists the checks.
+String _checkList(TableGoal goal) => [
+  for (final c in goal.checks) '${c.done ? '✓' : '·'}  ${c.label}',
+].join('\n');
+
+/// How many checks are done, as a quiet count: "1/3". The track along the
+/// bar's bottom edge shows the same thing at a glance.
 class _GoalProgress extends StatelessWidget {
   final TableGoal goal;
   const _GoalProgress({required this.goal});
@@ -233,39 +241,80 @@ class _GoalProgress extends StatelessWidget {
     final done = goal.checks.where((c) => c.done).length;
     final total = goal.checks.length;
     return Tooltip(
-      message: [
-        for (final c in goal.checks) '${c.done ? '✓' : '·'}  ${c.label}',
-      ].join('\n'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            '$done of $total done',
-            style: AppType.sans(
-              size: 11.5,
-              weight: FontWeight.w500,
-              color: done > 0 ? CardVisuals.gold : CardVisuals.chalkMuted,
+      message: _checkList(goal),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$done',
+              style: AppType.mono(
+                size: 11.5,
+                weight: FontWeight.w600,
+                color: done > 0 ? CardVisuals.gold : CardVisuals.chalkMuted,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (i, c) in goal.checks.indexed)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  width: 14,
-                  height: 3,
-                  margin: EdgeInsets.only(left: i == 0 ? 0 : 3),
-                  color: c.done
-                      ? CardVisuals.gold
-                      : CardVisuals.chalk.withValues(alpha: 0.3),
+            TextSpan(
+              text: '/$total',
+              style: AppType.mono(size: 11.5, color: CardVisuals.chalkFaint),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The goal's progress along the bottom edge of the bar: one segment per
+/// check, each filling gold from the left as its check is met.
+class _GoalTrack extends StatelessWidget {
+  final TableGoal goal;
+  const _GoalTrack({required this.goal});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: _checkList(goal),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 7),
+        child: Row(
+          children: [
+            for (final (i, c) in goal.checks.indexed) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: SizedBox(
+                    height: 3,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(
+                          color: CardVisuals.chalk.withValues(alpha: 0.1),
+                        ),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(end: c.done ? 1 : 0),
+                          duration: const Duration(milliseconds: 600),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, t, _) => FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: t,
+                            child: const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [Color(0xFFB8913A), CardVisuals.gold],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
+              ),
             ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -904,6 +953,17 @@ class _JokerOfferCardState extends State<JokerOfferCard>
     vsync: this,
     duration: const Duration(milliseconds: 3200),
   )..repeat();
+
+  // Reduced motion: it holds still.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _sway.stop();
+    } else if (!_sway.isAnimating) {
+      _sway.repeat();
+    }
+  }
 
   @override
   void dispose() {

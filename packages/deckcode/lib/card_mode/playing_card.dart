@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'card_deck.dart';
@@ -27,6 +26,9 @@ class PlayingCard extends StatefulWidget {
   /// Search words to mark in the title (the deck's search).
   final List<String> highlight;
 
+  /// See [CardFace.showRole].
+  final bool showRole;
+
   const PlayingCard({
     super.key,
     required this.card,
@@ -34,6 +36,7 @@ class PlayingCard extends StatefulWidget {
     this.isHovered = false,
     this.fresh = false,
     this.highlight = const [],
+    this.showRole = true,
     this.selectionOrder,
     this.compact = false,
     this.onTap,
@@ -175,12 +178,15 @@ class _PlayingCardState extends State<PlayingCard> {
                           child: CardFace(
                             card: widget.card,
                             compact: widget.compact,
+                            showRole: widget.showRole,
                             highlight: widget.highlight,
                           ),
                         ),
                       ),
                       if (widget.card.source == CardSource.skill)
-                        const Positioned.fill(child: _FoilSheen()),
+                        Positioned.fill(
+                          child: _FoilSheen(seed: widget.card.id.hashCode),
+                        ),
                       if (widget.fresh)
                         const Positioned.fill(child: _FreshGlow(halo: false)),
                       if (widget.selectionOrder != null)
@@ -215,6 +221,10 @@ class CardFace extends StatelessWidget {
   /// Drops the subtitle and role so the face reads at thumbnail sizes.
   final bool minimal;
 
+  /// Prints the role (CONTEXT, CODE…) in the corner. Off where the cards
+  /// are already grouped under their role.
+  final bool showRole;
+
   /// Search words to mark in the title.
   final List<String> highlight;
 
@@ -223,6 +233,7 @@ class CardFace extends StatelessWidget {
     required this.card,
     this.compact = false,
     this.minimal = false,
+    this.showRole = true,
     this.highlight = const [],
   });
 
@@ -289,13 +300,10 @@ class CardFace extends StatelessWidget {
 
     return Stack(
       children: [
+        // One index, top left. A second, upside-down one at the foot
+        // doubled every rank and pip without telling you anything new.
         Positioned(top: 7, left: 7, child: index),
-        Positioned(
-          bottom: 7,
-          right: 7,
-          child: Transform.rotate(angle: math.pi, child: index),
-        ),
-        if (!minimal)
+        if (!minimal && (showRole || card.source != CardSource.deck))
           Positioned(
             top: 9,
             right: 9,
@@ -332,14 +340,19 @@ class CardFace extends StatelessWidget {
           ),
         Positioned.fill(
           child: Padding(
+            // Laid out from a fixed line, not centred: the pip and the
+            // title's first line sit at the same height on every card,
+            // however long the title runs.
             padding: EdgeInsets.fromLTRB(
               minimal ? 6 : 12,
-              minimal ? 20 : 30,
+              minimal ? 20 : (compact ? 40 : 46),
               minimal ? 6 : 12,
-              minimal ? 20 : 30,
+              minimal ? 20 : 10,
             ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: minimal
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
               children: [
                 if (!minimal) ...[
                   SuitPip(suit: card.suit, size: compact ? 20 : 24, color: ink),
@@ -365,7 +378,7 @@ class CardFace extends StatelessWidget {
                   Text(
                     card.subtitle,
                     textAlign: TextAlign.center,
-                    maxLines: compact ? 1 : 2,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.sans(
                       size: compact ? 9.5 : 10,
@@ -393,8 +406,13 @@ class CardFace extends StatelessWidget {
 };
 
 /// A slow band of light across a skill card, like a foil print.
+///
+/// The band is a repeating gradient slid by exactly one repeat per cycle,
+/// so the loop has no seam. Each card gets its own speed, angle and start
+/// from [seed], so a row of skill cards never shines in step.
 class _FoilSheen extends StatefulWidget {
-  const _FoilSheen();
+  final int seed;
+  const _FoilSheen({required this.seed});
 
   @override
   State<_FoilSheen> createState() => _FoilSheenState();
@@ -402,10 +420,34 @@ class _FoilSheen extends StatefulWidget {
 
 class _FoilSheenState extends State<_FoilSheen>
     with SingleTickerProviderStateMixin {
+  late final int _s = widget.seed & 0x7fffffff;
   late final _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3600),
+    duration: Duration(milliseconds: 4200 + (_s % 7) * 380),
   )..repeat();
+  // Where in the loop this card starts, how broad its band is, and which
+  // of the foil tints it catches. The angle is the same on every card.
+  late final double _phase = (_s % 1000) / 1000;
+  late final double _width = 0.08 + ((_s ~/ 7) % 5) * 0.025;
+  late final (Color, Color) _tint = _tints[(_s ~/ 35) % _tints.length];
+
+  static const _tints = [
+    (Color(0xFFB794F4), Color(0xFF81E6D9)), // violet to teal
+    (Color(0xFFF6AD55), Color(0xFFF687B3)), // amber to rose
+    (Color(0xFF90CDF4), Color(0xFFB794F4)), // sky to violet
+    (Color(0xFF9AE6B4), Color(0xFF90CDF4)), // mint to sky
+  ];
+
+  // Reduced motion: it holds still.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -415,26 +457,40 @@ class _FoilSheenState extends State<_FoilSheen>
 
   @override
   Widget build(BuildContext context) {
+    // One repeat of the pattern spans this much of the card, corner to
+    // corner; the band itself takes up the middle of it.
+    const period = Offset(2.6, 2.6 * 0.8);
+    final (a, b) = _tint;
+    final w = _width;
     return IgnorePointer(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(CardVisuals.cardRadius),
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, _) {
-            final t = Curves.easeInOut.transform(_c.value) * 3 - 1;
+            final v = (_c.value + _phase) % 1;
+            final start = const Offset(-1.3, -1.3) + period * v;
+            final end = start + period;
             return DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment(-1 + t, -1),
-                  end: Alignment(t, 1),
+                  begin: Alignment(start.dx, start.dy),
+                  end: Alignment(end.dx, end.dy),
+                  tileMode: TileMode.repeated,
                   colors: [
                     Colors.transparent,
-                    const Color(0xFFB794F4).withValues(alpha: 0.18),
-                    Colors.white.withValues(alpha: 0.32),
-                    const Color(0xFF81E6D9).withValues(alpha: 0.16),
+                    a.withValues(alpha: 0.18),
+                    Colors.white.withValues(alpha: 0.3),
+                    b.withValues(alpha: 0.16),
                     Colors.transparent,
                   ],
-                  stops: const [0.25, 0.42, 0.5, 0.58, 0.75],
+                  stops: [
+                    0.5 - 1.6 * w,
+                    0.5 - 0.6 * w,
+                    0.5,
+                    0.5 + 0.6 * w,
+                    0.5 + 1.6 * w,
+                  ],
                 ),
                 border: Border.all(
                   color: const Color(0xFF8B5CF6).withValues(alpha: 0.5),
@@ -466,6 +522,17 @@ class _FreshGlowState extends State<_FreshGlow>
     vsync: this,
     duration: const Duration(milliseconds: 1400),
   )..repeat(reverse: true);
+
+  // Reduced motion: it holds still.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {

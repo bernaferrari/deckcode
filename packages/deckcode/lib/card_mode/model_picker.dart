@@ -434,43 +434,55 @@ class _PanelState extends State<_Panel> {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            height: _panelHeight,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Rail(
-                  agents: widget.agents,
-                  selectedId: widget.agent.id,
-                  onSelect: (id) {
-                    if (id != widget.agent.id) widget.onSelectAgent(id);
-                    _searchFocus.requestFocus();
-                  },
-                ),
-                const VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: CardVisuals.stockEdge,
-                ),
-                SizedBox(width: 272, child: _buildModels(model, shown)),
-                if (hasSide) ...[
+          // Without models to list, the panel is only as tall as the agents
+          // down its side need, not a tall empty sheet.
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              height: model == null
+                  ? (widget.agents.length * 44.0 + 24).clamp(
+                      200.0,
+                      _panelHeight,
+                    )
+                  : _panelHeight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Rail(
+                    agents: widget.agents,
+                    selectedId: widget.agent.id,
+                    onSelect: (id) {
+                      if (id != widget.agent.id) widget.onSelectAgent(id);
+                      _searchFocus.requestFocus();
+                    },
+                  ),
                   const VerticalDivider(
                     width: 1,
                     thickness: 1,
                     color: CardVisuals.stockEdge,
                   ),
-                  SizedBox(
-                    width: 196,
-                    child: _Side(
-                      model: model,
-                      effort: effort,
-                      others: others,
-                      onSetOption: widget.onSetOption,
+                  SizedBox(width: 272, child: _buildModels(model, shown)),
+                  if (hasSide) ...[
+                    const VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: CardVisuals.stockEdge,
                     ),
-                  ),
+                    SizedBox(
+                      width: 196,
+                      child: _Side(
+                        model: model,
+                        effort: effort,
+                        others: others,
+                        onSetOption: widget.onSetOption,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -483,52 +495,54 @@ class _PanelState extends State<_Panel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-          child: Row(
-            children: [
-              DeckIcon(
-                DeckGlyph.search,
-                size: 14,
-                color: CardVisuals.inkMutedOnStock,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: _search,
-                  focusNode: _searchFocus,
-                  enabled: model != null,
-                  cursorColor: CardVisuals.inkBlack,
-                  cursorWidth: 1.5,
-                  style: AppType.sans(size: 13, color: CardVisuals.inkBlack),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    disabledBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                    hintText: 'Search ${widget.agent.name} models…',
-                    hintStyle: AppType.sans(
-                      size: 13,
-                      color: CardVisuals.inkMutedOnStock.withValues(alpha: 0.8),
+        // Nothing to search without models.
+        if (model != null) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Row(
+              children: [
+                DeckIcon(
+                  DeckGlyph.search,
+                  size: 14,
+                  color: CardVisuals.inkMutedOnStock,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _search,
+                    focusNode: _searchFocus,
+                    cursorColor: CardVisuals.inkBlack,
+                    cursorWidth: 1.5,
+                    style: AppType.sans(size: 13, color: CardVisuals.inkBlack),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      hintText: 'Search ${widget.agent.name} models…',
+                      hintStyle: AppType.sans(
+                        size: 13,
+                        color: CardVisuals.inkMutedOnStock.withValues(
+                          alpha: 0.8,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        // The rule under the search lights in red ink while it has focus.
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          margin: const EdgeInsets.symmetric(horizontal: 10),
-          height: focused && model != null ? 1.5 : 1,
-          color: focused && model != null
-              ? CardVisuals.inkRed
-              : CardVisuals.stockEdge,
-        ),
+          // The rule under the search lights in red ink while it has focus.
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            height: focused ? 1.5 : 1,
+            color: focused ? CardVisuals.inkRed : CardVisuals.stockEdge,
+          ),
+        ],
         Expanded(
           child: model == null
               ? _EmptyModels(

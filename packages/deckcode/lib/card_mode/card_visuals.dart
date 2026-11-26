@@ -6,6 +6,9 @@ import 'card_deck.dart';
 /// A table cloth: the felt under the lamp, its edges, and the pocket.
 class TableCloth {
   final String name;
+
+  /// What the cloth is like, in a few words.
+  final String blurb;
   final Color feltLight;
   final Color felt;
   final Color feltDeep;
@@ -13,15 +16,18 @@ class TableCloth {
 
   const TableCloth(
     this.name,
+    this.blurb,
     this.feltLight,
     this.felt,
     this.feltDeep,
     this.pocket,
   );
 
+  // New cloths go at the end: the choice is saved by position.
   static const all = [
     TableCloth(
       'Baize',
+      'The card-room green',
       Color(0xFF24503D),
       Color(0xFF1B4232),
       Color(0xFF123024),
@@ -29,6 +35,7 @@ class TableCloth {
     ),
     TableCloth(
       'Midnight',
+      'A late game under a cool lamp',
       Color(0xFF243F66),
       Color(0xFF1B3152),
       Color(0xFF13223B),
@@ -36,6 +43,7 @@ class TableCloth {
     ),
     TableCloth(
       'Claret',
+      'Deep red, like an old club',
       Color(0xFF572632),
       Color(0xFF451D27),
       Color(0xFF32141B),
@@ -43,6 +51,7 @@ class TableCloth {
     ),
     TableCloth(
       'Teal',
+      'Green with a little sea in it',
       Color(0xFF1E4D52),
       Color(0xFF173E43),
       Color(0xFF102E32),
@@ -50,10 +59,35 @@ class TableCloth {
     ),
     TableCloth(
       'Slate',
+      'Quiet grey that stays out of the way',
       Color(0xFF363A3F),
       Color(0xFF2B2E33),
       Color(0xFF1F2226),
       Color(0xFF191B1E),
+    ),
+    TableCloth(
+      'Plum',
+      'Dusky violet, soft on the eyes',
+      Color(0xFF4A2E57),
+      Color(0xFF3B2446),
+      Color(0xFF2B1A33),
+      Color(0xFF23152A),
+    ),
+    TableCloth(
+      'Tobacco',
+      'Warm brown leather and lamplight',
+      Color(0xFF54402C),
+      Color(0xFF443323),
+      Color(0xFF32251A),
+      Color(0xFF291E15),
+    ),
+    TableCloth(
+      'Ink',
+      'Nearly black, for the darkest rooms',
+      Color(0xFF22283A),
+      Color(0xFF1A1F2E),
+      Color(0xFF121622),
+      Color(0xFF0E111B),
     ),
   ];
 }
@@ -89,7 +123,7 @@ abstract final class CardVisuals {
   static const Color gold = Color(0xFFE2B04A);
 
   static const double cardRadius = 7;
-  static const double controlRadius = 3;
+  static const double controlRadius = 8;
 
   /// Black for spades and clubs, red for hearts and diamonds.
   static Color ink(CardSuit suit) => switch (suit) {

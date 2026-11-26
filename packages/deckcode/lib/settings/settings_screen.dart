@@ -1,5 +1,7 @@
 import 'dart:ui';
+import 'package:deckcode/card_mode/card_deck.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
+import 'package:deckcode/card_mode/playing_card.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'package:flutter/material.dart';
 import 'package:auto_route/auto_route.dart';
@@ -214,35 +216,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final all = [...settings.knownAgents, ...settings.customAgents];
     final custom = {for (final a in settings.customAgents) a.id};
     return [
-      Container(
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: colorScheme.outlineVariant),
-        ),
-        child: Column(
-          children: [
-            for (final (i, agent) in all.indexed) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  indent: 52,
-                  color: colorScheme.outlineVariant,
-                ),
-              _AgentRow(
-                agent: agent,
-                onToggle: (on) => ref
-                    .read(settingsProvider.notifier)
-                    .toggleAgent(agent.id, on),
-                onDelete: custom.contains(agent.id)
-                    ? () => ref
-                          .read(settingsProvider.notifier)
-                          .removeAgent(agent.id)
-                    : null,
-              ),
-            ],
+      // One tile per agent, the group rounded at its ends: no outer box
+      // and no rules between rows.
+      Column(
+        children: [
+          for (final (i, agent) in all.indexed) ...[
+            if (i > 0) const SizedBox(height: 2),
+            _AgentRow(
+              agent: agent,
+              first: i == 0,
+              last: i == all.length - 1,
+              onToggle: (on) =>
+                  ref.read(settingsProvider.notifier).toggleAgent(agent.id, on),
+              onDelete: custom.contains(agent.id)
+                  ? () => ref
+                        .read(settingsProvider.notifier)
+                        .removeAgent(agent.id)
+                  : null,
+            ),
           ],
-        ),
+        ],
       ),
       const SizedBox(height: 14),
       Row(
@@ -406,18 +399,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'Sets the felt and the colour of every surface around it.',
           style: AppType.sans(size: 12, color: cs.onSurfaceVariant),
         ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
+        const SizedBox(height: 16),
+        _ClothPreview(cloth: TableCloth.all[selected]),
+        const SizedBox(height: 16),
+        Row(
           children: [
-            for (final (i, cloth) in TableCloth.all.indexed)
+            for (final (i, cloth) in TableCloth.all.indexed) ...[
+              if (i > 0) const SizedBox(width: 10),
               _ClothSwatch(
                 cloth: cloth,
                 selected: i == selected,
                 onTap: () =>
                     ref.read(settingsProvider.notifier).setColorIndex(i),
               ),
+            ],
           ],
         ),
       ],
@@ -489,69 +484,108 @@ class _NavRowState extends State<_NavRow> {
   }
 }
 
-class _AgentRow extends StatelessWidget {
+class _AgentRow extends StatefulWidget {
   final AgentConfig agent;
   final ValueChanged<bool> onToggle;
   final VoidCallback? onDelete;
 
-  const _AgentRow({required this.agent, required this.onToggle, this.onDelete});
+  /// Ends of the group: their outer corners round more.
+  final bool first;
+  final bool last;
+
+  const _AgentRow({
+    required this.agent,
+    required this.onToggle,
+    this.onDelete,
+    this.first = false,
+    this.last = false,
+  });
+
+  @override
+  State<_AgentRow> createState() => _AgentRowState();
+}
+
+class _AgentRowState extends State<_AgentRow> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final agent = widget.agent;
+    const outer = Radius.circular(16);
+    const inner = Radius.circular(5);
+    // Switched on, a tile sits a shade brighter; hovered, brighter still.
+    final fill = cs.onSurface.withValues(
+      alpha: 0.045 + (agent.isEnabled ? 0.035 : 0) + (_hovered ? 0.03 : 0),
+    );
     return Tooltip(
       message: agent.commandLine,
       waitDuration: const Duration(milliseconds: 700),
-      child: InkWell(
-        onTap: () => onToggle(!agent.isEnabled),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-          child: Row(
-            children: [
-              AgentMark(id: agent.id, name: agent.name, size: 26),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      agent.name,
-                      style: AppType.sans(
-                        size: 13.5,
-                        weight: FontWeight.w600,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    if (agent.description.isNotEmpty)
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => widget.onToggle(!agent.isEnabled),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.vertical(
+                top: widget.first ? outer : inner,
+                bottom: widget.last ? outer : inner,
+              ),
+            ),
+            child: Row(
+              children: [
+                AgentMark(id: agent.id, name: agent.name, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        agent.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        agent.name,
                         style: AppType.sans(
-                          size: 12,
-                          color: cs.onSurfaceVariant,
+                          size: 13.5,
+                          weight: FontWeight.w600,
+                          color: cs.onSurface,
                         ),
                       ),
-                  ],
+                      if (agent.description.isNotEmpty)
+                        Text(
+                          agent.description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.sans(
+                            size: 12,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              if (onDelete != null)
-                _IconButton(
-                  glyph: DeckGlyph.trash,
-                  tooltip: 'Remove',
-                  onTap: onDelete!,
+                if (widget.onDelete != null)
+                  _IconButton(
+                    glyph: DeckGlyph.trash,
+                    tooltip: 'Remove',
+                    onTap: widget.onDelete!,
+                  ),
+                const SizedBox(width: 6),
+                Transform.scale(
+                  scale: 0.78,
+                  child: Switch(
+                    value: agent.isEnabled,
+                    onChanged: widget.onToggle,
+                    activeThumbColor: cs.surface,
+                    activeTrackColor: CardVisuals.gold,
+                  ),
                 ),
-              const SizedBox(width: 6),
-              Transform.scale(
-                scale: 0.78,
-                child: Switch(
-                  value: agent.isEnabled,
-                  onChanged: onToggle,
-                  activeThumbColor: cs.surface,
-                  activeTrackColor: const Color(0xFFE2B04A),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -665,7 +699,134 @@ class _TextActionState extends State<_TextAction> {
   }
 }
 
-/// A cloth shown as a tiny lit table with two cards on it.
+/// The chosen cloth as a corner of the table: felt under the lamp and a
+/// few cards fanned out on it. Fades from one cloth to the next.
+class _ClothPreview extends StatelessWidget {
+  final TableCloth cloth;
+  const _ClothPreview({required this.cloth});
+
+  static final _cards = [
+    for (final id in ['clubs_diff', 'spades_fix', 'diamonds_tests'])
+      ?fullDeck.where((c) => c.id == id).firstOrNull,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return TweenAnimationBuilder<_Felt>(
+      tween: _FeltTween(end: _Felt.of(cloth)),
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+      builder: (context, felt, _) => Container(
+        height: 168,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: cs.outlineVariant),
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.5),
+            radius: 1.3,
+            colors: [felt.light, felt.mid, felt.deep],
+            stops: const [0, 0.5, 1],
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            // A small hand, fanned.
+            Positioned.fill(
+              left: 220,
+              child: Center(
+                child: SizedBox(
+                  width: 240,
+                  height: 120,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final (i, card) in _cards.indexed)
+                        Positioned(
+                          left: 20.0 + i * 66,
+                          top: 14 + (i == 1 ? -6 : 0),
+                          child: Transform.rotate(
+                            angle: (i - 1) * 0.09,
+                            child: SizedBox(
+                              width: 74,
+                              height: 104,
+                              child: FittedBox(child: PlayingCard(card: card)),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 22,
+              top: 0,
+              bottom: 0,
+              width: 200,
+              child: AnimatedSwitcher(
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [...previous, ?current],
+                ),
+                duration: const Duration(milliseconds: 200),
+                child: Column(
+                  key: ValueKey(cloth.name),
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cloth.name,
+                      style: AppType.serif(
+                        size: 20,
+                        weight: FontWeight.w600,
+                        color: CardVisuals.chalk,
+                      ),
+                    ),
+                    Text(
+                      cloth.blurb,
+                      style: AppType.sans(
+                        size: 11.5,
+                        color: CardVisuals.chalk.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Felt {
+  final Color light;
+  final Color mid;
+  final Color deep;
+  const _Felt(this.light, this.mid, this.deep);
+  factory _Felt.of(TableCloth c) => _Felt(c.feltLight, c.felt, c.feltDeep);
+}
+
+class _FeltTween extends Tween<_Felt> {
+  _FeltTween({super.end});
+
+  @override
+  _Felt lerp(double t) {
+    final a = begin ?? end!;
+    final b = end!;
+    return _Felt(
+      Color.lerp(a.light, b.light, t)!,
+      Color.lerp(a.mid, b.mid, t)!,
+      Color.lerp(a.deep, b.deep, t)!,
+    );
+  }
+}
+
+/// A cloth as a round swatch of felt, like the accent colours in macOS
+/// settings. The chosen one wears a ring; hovering lifts it a little.
 class _ClothSwatch extends StatefulWidget {
   final TableCloth cloth;
   final bool selected;
@@ -686,73 +847,49 @@ class _ClothSwatchState extends State<_ClothSwatch> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final c = widget.cloth;
-    Widget card(double angle, double dx) => Transform.translate(
-      offset: Offset(dx, 0),
-      child: Transform.rotate(
-        angle: angle,
-        child: Container(
-          width: 18,
-          height: 25,
-          decoration: BoxDecoration(
-            color: CardVisuals.stock,
-            borderRadius: BorderRadius.circular(2.5),
-            boxShadow: CardVisuals.cardShadow(),
-          ),
-        ),
-      ),
-    );
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              width: 104,
-              height: 68,
-              padding: const EdgeInsets.all(2.5),
+    final on = widget.selected;
+    return Tooltip(
+      message: c.name,
+      waitDuration: const Duration(milliseconds: 300),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: _hovered && !on ? 1.08 : 1,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutBack,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 34,
+              height: 34,
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
+                shape: BoxShape.circle,
                 border: Border.all(
-                  width: 1.5,
-                  color: widget.selected
-                      ? CardVisuals.gold
-                      : (_hovered ? cs.outline : Colors.transparent),
+                  width: 2,
+                  color: on ? CardVisuals.gold : Colors.transparent,
                 ),
               ),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(7),
+                  shape: BoxShape.circle,
                   gradient: RadialGradient(
-                    center: const Alignment(0, -0.3),
-                    radius: 1.1,
+                    center: const Alignment(-0.3, -0.4),
+                    radius: 0.95,
                     colors: [c.feltLight, c.felt, c.feltDeep],
                     stops: const [0, 0.55, 1],
                   ),
-                ),
-                child: Center(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [card(-0.18, -8), card(0.14, 8)],
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.1),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              c.name,
-              style: AppType.sans(
-                size: 12,
-                weight: widget.selected ? FontWeight.w600 : FontWeight.w400,
-                color: widget.selected ? cs.onSurface : cs.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
