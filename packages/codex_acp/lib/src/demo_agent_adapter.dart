@@ -216,7 +216,7 @@ All assertions pass cleanly (`Exit code: 0`, 0 skipped).''',
           ),
           _DemoTool(
             title: 'dart analyze --fatal-warnings',
-            output: 'Analyzing simple_cmd... No issues found!',
+            output: 'Analyzing deckcode... No issues found!',
           ),
         ],
         responseMarkdown: '''### Security Audit Complete
@@ -273,11 +273,11 @@ Verified with analyzer and streaming playback — updates now trigger immediatel
           _DemoTool(
             title: 'run_command · git status --short',
             output:
-                'M packages/simple_cmd/lib/card_mode/playing_card.dart\nM packages/simple_cmd/lib/card_mode/card_mode_screen.dart',
+                'M packages/deckcode/lib/card_mode/playing_card.dart\nM packages/deckcode/lib/card_mode/card_mode_screen.dart',
           ),
           _DemoTool(
             title: 'dart analyze',
-            output: 'Analyzing simple_cmd... No issues found!',
+            output: 'Analyzing deckcode... No issues found!',
           ),
         ],
         responseMarkdown: '''### Code Review Summary
@@ -328,12 +328,12 @@ Verified with analyzer and streaming playback — updates now trigger immediatel
       ],
       tools: [
         _DemoTool(
-          title: 'list_files · packages/simple_cmd/lib',
+          title: 'list_files · packages/deckcode/lib',
           output: '42 Dart files indexed · Riverpod + AutoRoute + ACP detected',
         ),
         _DemoTool(
           title: 'dart analyze',
-          output: 'Analyzing simple_cmd... No issues found!',
+          output: 'Analyzing deckcode... No issues found!',
         ),
       ],
       responseMarkdown: '''### Action Executed

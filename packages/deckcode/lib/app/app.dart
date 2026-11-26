@@ -1,0 +1,284 @@
+import 'package:auto_route/auto_route.dart';
+import 'package:deckcode/app/router/app_router.dart';
+import 'package:deckcode/app/settings_provider.dart';
+
+import 'package:flex_color_scheme/flex_color_scheme.dart';
+import 'package:flutter/material.dart';
+import 'package:deckcode/theme/app_type.dart';
+import 'package:deckcode/card_mode/card_visuals.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:deckcode/terminal/terminal_provider.dart';
+import 'package:deckcode/app/layout_provider.dart';
+import 'package:deckcode/app/keyboard_shortcuts.dart';
+
+class App extends StatelessWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const ProviderScope(child: AppView());
+  }
+}
+
+class AppScreen extends ConsumerStatefulWidget {
+  const AppScreen({super.key});
+
+  @override
+  ConsumerState<AppScreen> createState() => _AppScreenState();
+}
+
+class _AppScreenState extends ConsumerState<AppScreen> {
+  // Independent Routers
+  final _leftRouter = AppRouter();
+  final _rightRouter = AppRouter();
+
+  // Global focus node for keyboard shortcuts
+  final _focusNode = FocusNode();
+  // Global input focus node (to be passed to input widgets)
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _handleNewSession() {
+    ref
+        .read(terminalProvider.notifier)
+        .createSession('New Chat', command: null);
+  }
+
+  void _handleCloseSession() {
+    final state = ref.read(terminalProvider);
+    if (state.sessions.length > 1) {
+      ref.read(terminalProvider.notifier).deleteSession(state.activeSessionId);
+    }
+  }
+
+  void _handleToggleSidebar() {
+    ref.read(layoutProvider.notifier).toggleSidebar();
+  }
+
+  void _handlePrevSession() {
+    final state = ref.read(terminalProvider);
+    final currentIndex = state.sessions.indexWhere(
+      (s) => s.id == state.activeSessionId,
+    );
+    if (currentIndex > 0) {
+      ref
+          .read(terminalProvider.notifier)
+          .switchSession(state.sessions[currentIndex - 1].id);
+    }
+  }
+
+  void _handleNextSession() {
+    final state = ref.read(terminalProvider);
+    final currentIndex = state.sessions.indexWhere(
+      (s) => s.id == state.activeSessionId,
+    );
+    if (currentIndex < state.sessions.length - 1) {
+      ref
+          .read(terminalProvider.notifier)
+          .switchSession(state.sessions[currentIndex + 1].id);
+    }
+  }
+
+  void _handleReview() {
+    ref.read(terminalProvider.notifier).submitCommand('/review');
+  }
+
+  void _handleCompact() {
+    ref.read(terminalProvider.notifier).submitCommand('/compact');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCompact = ref.watch(layoutProvider);
+    final colorScheme = Theme.of(context).colorScheme;
+    final containerColor = colorScheme.surface;
+
+    final leftConfig = _leftRouter.config(
+      deepLinkBuilder: (_) =>
+          DeepLink([HomeRoute(containerColor: containerColor)]),
+    );
+    final rightConfig = _rightRouter.config(
+      deepLinkBuilder: (_) =>
+          DeepLink([TerminalRoute(containerColor: containerColor)]),
+    );
+
+    return Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      child: CallbackShortcuts(
+        bindings: {
+          // Session Management
+          AppShortcuts.newSession: _handleNewSession,
+          AppShortcuts.closeSession: _handleCloseSession,
+
+          // Navigation
+          AppShortcuts.toggleSidebar: _handleToggleSidebar,
+          AppShortcuts.prevSession: _handlePrevSession,
+          AppShortcuts.nextSession: _handleNextSession,
+
+          // Quick Actions
+          AppShortcuts.review: _handleReview,
+          AppShortcuts.compact: _handleCompact,
+        },
+        child: Scaffold(
+          backgroundColor: colorScheme.surface,
+          body: Container(
+            color: colorScheme.surface,
+            child: Row(
+              children: [
+                // Sidebar Region
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeInOut,
+                  width: isCompact ? 72 : 280,
+                  child: Router.withConfig(config: leftConfig),
+                ),
+
+                // Terminal Region
+                Expanded(child: Router.withConfig(config: rightConfig)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AppView extends ConsumerWidget {
+  const AppView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    // The table cloth sets the whole room: the felt and every surface around
+    // it. The app is always dark, since that is what the table is made for.
+    final cloth = TableCloth
+        .all[settings.selectedColorIndex.clamp(0, TableCloth.all.length - 1)];
+    CardVisuals.cloth = cloth;
+
+    const textTheme = TextTheme(labelSmall: TextStyle(fontFamily: 'PlexMono'));
+    final theme = _buildTheme(Brightness.dark, cloth, textTheme);
+
+    return MaterialApp(
+      title: 'Deckcode',
+      debugShowCheckedModeBanner: false,
+      home: const AppScreen(),
+      themeMode: ThemeMode.dark,
+      theme: theme,
+      darkTheme: theme,
+    );
+  }
+
+  ThemeData _buildTheme(
+    Brightness brightness,
+    TableCloth cloth,
+    TextTheme textTheme,
+  ) {
+    const chalk = Color(0xFFEEE7D5);
+    Color dark(double t) => Color.lerp(cloth.feltDeep, Colors.black, t)!;
+    // Surfaces step up from the cloth's darkest felt so the sidebar, chat
+    // and card table read as one room.
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: cloth.felt,
+          brightness: Brightness.dark,
+        ).copyWith(
+          surface: dark(0.42),
+          surfaceContainerLowest: dark(0.55),
+          surfaceContainerLow: dark(0.36),
+          surfaceContainer: dark(0.28),
+          surfaceContainerHigh: dark(0.18),
+          surfaceContainerHighest: dark(0.06),
+          onSurface: chalk,
+          onSurfaceVariant: Color.lerp(chalk, cloth.felt, 0.3),
+          outline: Color.lerp(cloth.felt, chalk, 0.22),
+          outlineVariant: Color.lerp(dark(0.2), chalk, 0.08),
+          primary: chalk,
+          onPrimary: const Color(0xFF1D1B18),
+          primaryContainer: cloth.feltLight,
+          onPrimaryContainer: chalk,
+          secondaryContainer: cloth.felt,
+          onSecondaryContainer: chalk,
+        );
+
+    const subThemes = FlexSubThemesData(
+      defaultRadius: 6,
+      buttonMinSize: Size(40, 40),
+    );
+
+    final base = brightness == Brightness.light
+        ? FlexThemeData.light(
+            colors: FlexSchemeColor(
+              primary: colorScheme.primary,
+              secondary: colorScheme.secondary,
+              error: colorScheme.error,
+            ),
+            subThemesData: subThemes,
+            surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
+            visualDensity: VisualDensity.standard,
+            fontFamily: 'PlexSans',
+            textTheme: textTheme,
+          )
+        : FlexThemeData.dark(
+            colors: FlexSchemeColor(
+              primary: colorScheme.primary,
+              secondary: colorScheme.secondary,
+              error: colorScheme.error,
+            ),
+            subThemesData: subThemes,
+            surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
+            visualDensity: VisualDensity.standard,
+            fontFamily: 'PlexSans',
+            textTheme: textTheme,
+          );
+
+    return base.copyWith(
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: colorScheme.surface,
+      textTheme: base.textTheme.apply(fontFamilyFallback: AppType.fallback),
+      primaryTextTheme: base.primaryTextTheme.apply(
+        fontFamilyFallback: AppType.fallback,
+      ),
+      // One quiet tooltip everywhere: dark ink, chalk text, a soft shadow.
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 450),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        textStyle: const TextStyle(
+          fontFamily: 'PlexSans',
+          fontSize: 12,
+          height: 1.4,
+          color: Color(0xFFEEE7D5),
+        ),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0B1712),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: const Color(0x1FEEE7D5)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ErrorScreen extends StatelessWidget {
+  final Exception? exception;
+
+  const ErrorScreen(this.exception, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container();
+  }
+}

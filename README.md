@@ -114,7 +114,7 @@ Deckcode is a Flutter desktop app. It's built and tested on macOS.
 
 ```bash
 git clone <this repo>
-cd simple_cmd/packages/simple_cmd
+cd deckcode/packages/deckcode
 flutter pub get
 flutter run -d macos
 ```
@@ -131,7 +131,7 @@ flutter test
 
 ```
 packages/
-  simple_cmd/        the app
+  deckcode/          the app
     lib/card_mode/   the table: hand, deck, combos, scoring, goals, house rules
     lib/terminal/    sessions and the agent conversation
     lib/theme/       type, the hand-drawn icon set, agent marks

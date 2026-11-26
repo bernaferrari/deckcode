@@ -99,7 +99,7 @@ class LocalShellAdapter implements AcpAgentClient {
 
     // 2. Execute process
     try {
-      // Split command and args roughly (not robust for quotes, but fine for simple_cmd)
+      // Split command and args roughly (not robust for quotes, but fine for Deckcode)
       final parts = trimmed.split(' ');
       if (parts.isEmpty) return {'stopReason': 'end_turn'};
 

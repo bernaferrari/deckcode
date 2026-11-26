@@ -1,0 +1,168 @@
+import 'package:codex_acp/codex_acp.dart' show AcpConfigOption, AcpMode;
+import 'package:equatable/equatable.dart';
+import 'package:deckcode/terminal/models/chat_message.dart';
+
+enum ConnectionState { disconnected, connecting, connected, error }
+
+/// Extension for user-friendly connection state display
+extension ConnectionStateX on ConnectionState {
+  String get displayName {
+    switch (this) {
+      case ConnectionState.disconnected:
+        return 'Disconnected';
+      case ConnectionState.connecting:
+        return 'Connecting...';
+      case ConnectionState.connected:
+        return 'Connected';
+      case ConnectionState.error:
+        return 'Error';
+    }
+  }
+
+  bool get isActive =>
+      this == ConnectionState.connected || this == ConnectionState.connecting;
+}
+
+class Session extends Equatable {
+  final String id;
+  final String name;
+  final ConnectionState connectionState;
+  final List<ChatMessage> history;
+  final String? activeAgentName;
+  final String? statusMessage;
+  final DateTime lastActive;
+  final String? workingDirectory;
+
+  /// What the session is about, taken from its first prompt.
+  final String? title;
+
+  /// Modes the connected agent offers (live only, not persisted).
+  final List<AcpMode> modes;
+  final String? currentModeId;
+
+  /// Slash commands the connected agent advertises (live only).
+  final List<String> agentCommands;
+
+  /// Settings the connected agent lets you change, like its model (live only).
+  final List<AcpConfigOption> configOptions;
+
+  Session({
+    required this.id,
+    required this.name,
+    this.connectionState = ConnectionState.disconnected,
+    this.history = const [],
+    this.activeAgentName,
+    this.statusMessage,
+    DateTime? lastActive,
+    this.workingDirectory,
+    this.title,
+    this.modes = const [],
+    this.currentModeId,
+    this.agentCommands = const [],
+    this.configOptions = const [],
+  }) : lastActive = lastActive ?? DateTime.now();
+
+  bool get isConnected => connectionState == ConnectionState.connected;
+
+  /// The label shown for this session in lists.
+  String get displayTitle =>
+      stripRuleCount(title ?? (history.isEmpty ? 'New session' : name));
+
+  /// The permission request the agent is currently waiting on, if any.
+  PermissionMessage? get pendingPermission {
+    for (final m in history.reversed) {
+      if (m is PermissionMessage && m.isPending) return m;
+    }
+    return null;
+  }
+
+  @override
+  List<Object?> get props => [
+    id,
+    name,
+    connectionState,
+    history,
+    activeAgentName,
+    statusMessage,
+    workingDirectory,
+    title,
+    modes,
+    currentModeId,
+    agentCommands,
+    configOptions,
+  ];
+
+  Session copyWith({
+    String? name,
+    ConnectionState? connectionState,
+    List<ChatMessage>? history,
+    String? activeAgentName,
+    String? statusMessage,
+    bool clearStatus = false,
+    DateTime? lastActive,
+    String? workingDirectory,
+    String? title,
+    List<AcpMode>? modes,
+    String? currentModeId,
+    List<String>? agentCommands,
+    List<AcpConfigOption>? configOptions,
+  }) {
+    return Session(
+      id: id,
+      name: name ?? this.name,
+      connectionState: connectionState ?? this.connectionState,
+      history: history ?? this.history,
+      activeAgentName: activeAgentName ?? this.activeAgentName,
+      statusMessage: clearStatus ? null : (statusMessage ?? this.statusMessage),
+      lastActive: lastActive ?? this.lastActive,
+      workingDirectory: workingDirectory ?? this.workingDirectory,
+      title: title ?? this.title,
+      modes: modes ?? this.modes,
+      currentModeId: currentModeId ?? this.currentModeId,
+      agentCommands: agentCommands ?? this.agentCommands,
+      configOptions: configOptions ?? this.configOptions,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'connectionState': connectionState.index,
+    'history': history.map((m) => m.toJson()).toList(),
+    'activeAgentName': activeAgentName,
+    'statusMessage': statusMessage,
+    'lastActive': lastActive.toIso8601String(),
+    'workingDirectory': workingDirectory,
+    'title': title,
+  };
+
+  factory Session.fromJson(Map<String, dynamic> json) {
+    return Session(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      connectionState:
+          ConnectionState.values[json['connectionState'] as int? ?? 0],
+      history:
+          (json['history'] as List?)
+              ?.map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
+              .map(
+                (m) =>
+                    m is PermissionMessage && m.isPending ? m.resolve(null) : m,
+              )
+              .toList() ??
+          [],
+      activeAgentName: json['activeAgentName'] as String?,
+      statusMessage: json['statusMessage'] as String?,
+      lastActive: json['lastActive'] != null
+          ? DateTime.parse(json['lastActive'] as String)
+          : DateTime.now(),
+      workingDirectory: json['workingDirectory'] as String?,
+      title: json['title'] as String?,
+    );
+  }
+}
+
+/// Older plays were labelled with how many house rules rode along
+/// ("Patch Bug  ·  1 Joker"); that count is noise in titles and bubbles.
+String stripRuleCount(String text) =>
+    text.replaceAll(RegExp(r'\s+·\s+\d+ Jokers?(?=\n|$)'), '');

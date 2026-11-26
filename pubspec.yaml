@@ -1,10 +1,10 @@
-name: simple_cmd_workspace
-description: A workspace for Simple CMD and its ACP protocol packages.
+name: deckcode_workspace
+description: A workspace for Deckcode and its Agent Client Protocol package.
 publish_to: 'none'
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
 
 workspace:
-  - packages/simple_cmd
+  - packages/deckcode
   - packages/codex_acp
