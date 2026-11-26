@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -696,22 +697,30 @@ class _MomentBannerState extends State<MomentBanner>
   @override
   Widget build(BuildContext context) {
     final m = widget.moment;
-    final (IconData icon, Color accent) = switch (m.kind) {
-      MomentKind.goalCleared => (Icons.emoji_events_rounded, CardVisuals.gold),
-      MomentKind.combo => (Icons.auto_awesome_rounded, CardVisuals.inkRed),
-      MomentKind.jokerEarned => (Icons.style_rounded, const Color(0xFF6D28D9)),
+    final (DeckGlyph glyph, String label, Color accent) = switch (m.kind) {
+      MomentKind.goalCleared => (
+        DeckGlyph.trophy,
+        'GOAL CLEARED',
+        CardVisuals.gold,
+      ),
+      MomentKind.combo => (DeckGlyph.cards, 'NEW HAND', CardVisuals.gold),
+      MomentKind.jokerEarned => (
+        DeckGlyph.sparkle,
+        'HOUSE RULE',
+        CardVisuals.gold,
+      ),
     };
     return GestureDetector(
       onTap: _leave,
       child: AnimatedBuilder(
         animation: _enter,
         builder: (context, child) {
-          final t = Curves.easeOutBack.transform(_enter.value);
+          final t = Curves.easeOutCubic.transform(_enter.value);
           return Opacity(
-            opacity: _enter.value.clamp(0.0, 1.0),
+            opacity: t,
             child: Transform.translate(
-              offset: Offset(0, (1 - t) * -28),
-              child: Transform.rotate(angle: (1 - t) * -0.05, child: child),
+              offset: Offset(0, (1 - t) * -12),
+              child: child,
             ),
           );
         },
@@ -719,46 +728,95 @@ class _MomentBannerState extends State<MomentBanner>
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(painter: _ChipBurst(_burst, color: accent)),
+            if (m.kind == MomentKind.goalCleared)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _ChipBurst(_burst, color: accent),
+                  ),
+                ),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 9, 16, 9),
-              decoration: BoxDecoration(
-                color: CardVisuals.stock,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: CardVisuals.cardShadow(lift: 1),
-                border: Border.all(color: accent.withValues(alpha: 0.6)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 20, color: accent),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(26, 14, 26, 16),
+                  decoration: BoxDecoration(
+                    color: Color.lerp(
+                      CardVisuals.feltDeep,
+                      Colors.black,
+                      0.35,
+                    )!.withValues(alpha: 0.82),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: CardVisuals.chalk.withValues(alpha: 0.1),
+                    ),
+                  ),
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DeckIcon(glyph, size: 12, color: accent),
+                          const SizedBox(width: 7),
+                          Text(
+                            label,
+                            style: AppType.sans(
+                              size: 10,
+                              weight: FontWeight.w700,
+                              letterSpacing: 1.6,
+                              color: accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
                       Text(
                         m.title,
                         style: AppType.serif(
-                          size: 15,
-                          weight: FontWeight.w600,
-                          color: CardVisuals.inkBlack,
+                          size: 22,
+                          weight: FontWeight.w500,
+                          color: CardVisuals.chalk,
                         ),
                       ),
-                      Text(
-                        m.detail,
-                        style: AppType.sans(
-                          size: 11.5,
-                          color: CardVisuals.inkMutedOnStock,
-                        ),
+                      const SizedBox(height: 6),
+                      // A gold rule that sweeps out from the middle.
+                      AnimatedBuilder(
+                        animation: _enter,
+                        builder: (context, _) {
+                          final w = Curves.easeOutCubic.transform(
+                            ((_enter.value - 0.25) / 0.75).clamp(0.0, 1.0),
+                          );
+                          return Container(
+                            width: 120 * w,
+                            height: 1.5,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  accent.withValues(alpha: 0),
+                                  accent,
+                                  accent.withValues(alpha: 0),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
+                      if (m.detail.isNotEmpty) ...[
+                        const SizedBox(height: 7),
+                        Text(
+                          m.detail,
+                          style: AppType.sans(
+                            size: 12,
+                            color: CardVisuals.chalkMuted,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           ],

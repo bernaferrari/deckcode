@@ -1494,8 +1494,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
       progress: progress,
       moment: _moment(
         MomentKind.combo,
-        'New combo: $name',
-        '${progress.combos.length} of ${ComboDetector.allNames.length} found',
+        name,
+        '${progress.combos.length} of ${ComboDetector.allNames.length} '
+        'hands found',
       ),
     );
     progress.save();
