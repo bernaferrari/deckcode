@@ -336,6 +336,38 @@ class _Fan extends StatelessWidget {
   }
 }
 
+/// Takes keyboard focus when it appears, even from a focused text field, so
+/// Escape reaches the panel. (`autofocus` won't take it from another widget.)
+class _TakeFocus extends StatefulWidget {
+  final Widget child;
+  const _TakeFocus({required this.child});
+
+  @override
+  State<_TakeFocus> createState() => _TakeFocusState();
+}
+
+class _TakeFocusState extends State<_TakeFocus> {
+  final _node = FocusNode(debugLabel: 'house rules');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _node.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _node, child: widget.child);
+}
+
 /// Every rule, what it does, and whether it is on.
 class _RulesPanel extends StatelessWidget {
   final LayerLink link;
@@ -377,8 +409,7 @@ class _RulesPanel extends StatelessWidget {
             bindings: {
               const SingleActivator(LogicalKeyboardKey.escape): onClose,
             },
-            child: Focus(
-              autofocus: true,
+            child: _TakeFocus(
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
                 duration: const Duration(milliseconds: 180),

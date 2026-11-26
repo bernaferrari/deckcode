@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import 'package:deckcode/profiles/profile_provider.dart';
 import 'package:deckcode/projects/projects_provider.dart';
 import 'package:deckcode/terminal/models/session.dart';
 import 'package:deckcode/terminal/terminal_provider.dart';
+import 'package:deckcode/app/window_drag_area.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'package:deckcode/settings/settings_screen.dart';
 import 'package:deckcode/theme/deck_icons.dart';
@@ -100,33 +103,36 @@ class _WideSidebar extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final terminal = ref.watch(terminalProvider);
     final projects = ref.watch(projectsProvider);
-    final groups = groupSessionsByProject(terminal.sessions, projects);
+    final groups = groupSessionsByProject([
+      for (final s in terminal.sessions)
+        if (!s.isBlank) s,
+    ], projects);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 10, 0),
-          child: Row(
-            children: [
-              Text(
-                'Deckcode',
-                style: AppType.serif(
-                  size: 19,
-                  weight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
+        // The window's own controls sit at the left of this bar; the rest of
+        // it moves the window.
+        WindowDragArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(80, 12, 10, 0),
+            child: SizedBox(
+              height: 36,
+              child: Row(
+                children: [
+                  const Spacer(),
+                  _IconAction(
+                    icon: DeckGlyph.sidebar,
+                    tooltip: 'Collapse sidebar',
+                    onTap: () =>
+                        ref.read(layoutProvider.notifier).toggleSidebar(),
+                  ),
+                ],
               ),
-              const Spacer(),
-              _IconAction(
-                icon: DeckGlyph.sidebar,
-                tooltip: 'Collapse sidebar',
-                onTap: () => ref.read(layoutProvider.notifier).toggleSidebar(),
-              ),
-            ],
+            ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: _SidebarRow(
@@ -613,20 +619,20 @@ class _Footer extends ConsumerWidget {
   }
 }
 
-/// The collapsed sidebar: one mark per recent session.
+/// The collapsed sidebar: just the controls. The top bar says where you
+/// are, so the rail doesn't list sessions or projects.
 class _Rail extends ConsumerWidget {
   const _Rail();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final terminal = ref.watch(terminalProvider);
-    final recent = List.of(terminal.sessions)
-      ..sort((a, b) => b.lastActive.compareTo(a.lastActive));
-
     return Column(
       children: [
-        const SizedBox(height: 12),
+        // Collapsed, the rail is just wide enough for the window controls:
+        // they keep the top strip to themselves, and it moves the window.
+        const WindowDragArea(
+          child: SizedBox(height: 54, width: double.infinity),
+        ),
         _IconAction(
           icon: DeckGlyph.sidebar,
           tooltip: 'Expand sidebar',
@@ -639,38 +645,7 @@ class _Rail extends ConsumerWidget {
           onTap: () =>
               ref.read(terminalProvider.notifier).createSession('New session'),
         ),
-        const SizedBox(height: 10),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            children: [
-              for (final s in recent.take(12))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Tooltip(
-                    message: s.displayTitle,
-                    child: _SidebarRow(
-                      height: 36,
-                      selected: s.id == terminal.activeSessionId,
-                      onTap: () => ref
-                          .read(terminalProvider.notifier)
-                          .switchSession(s.id),
-                      child: Center(
-                        child: Text(
-                          s.displayTitle.characters.first.toUpperCase(),
-                          style: AppType.serif(
-                            size: 15,
-                            weight: FontWeight.w600,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        const Spacer(),
         _IconAction(
           icon: DeckGlyph.sliders,
           tooltip: 'Settings',

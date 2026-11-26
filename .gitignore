@@ -64,3 +64,6 @@ WORK_COMPLETED.txt
 *.dill
 *.aot
 flutter_*.log
+
+# Golden-test diffs written when a screenshot test fails
+**/test/failures/

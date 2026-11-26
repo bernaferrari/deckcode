@@ -9,11 +9,13 @@ class MainFlutterWindow: NSWindow {
     let flutterViewController = FlutterViewController.init()
     self.contentViewController = flutterViewController
 
-    // A quiet title bar in the sidebar's colour: no title text, just the
-    // window controls, so the app reads as one surface.
+    // No title bar at all: the app runs to the top edge, the window controls
+    // sit in its own top bar, and that bar moves the window.
     self.title = "Deckcode"
     self.titleVisibility = .hidden
     self.titlebarAppearsTransparent = true
+    self.styleMask.insert(.fullSizeContentView)
+    self.isMovableByWindowBackground = false
     self.appearance = NSAppearance(named: .darkAqua)
     self.backgroundColor = NSColor(
       red: 10.0 / 255.0,
@@ -36,8 +38,86 @@ class MainFlutterWindow: NSWindow {
     }
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    registerWindowChannel(flutterViewController)
 
     super.awakeFromNib()
+
+    for name in [
+      NSWindow.didResizeNotification,
+      NSWindow.didEndLiveResizeNotification,
+      NSWindow.didExitFullScreenNotification,
+      NSWindow.didBecomeKeyNotification,
+      NSWindow.didResignKeyNotification,
+    ] {
+      NotificationCenter.default.addObserver(
+        forName: name, object: self, queue: .main
+      ) { [weak self] _ in self?.placeTrafficLights() }
+    }
+    placeTrafficLights()
+  }
+
+  // MARK: Window controls in the app's own top bar
+
+  /// Where the controls' centre line sits, from the top of the window. Matches
+  /// the centre of the app's header row (12 pt inset + a 36 pt row).
+  static let trafficLightCentreY: CGFloat = 30
+  static let trafficLightLeading: CGFloat = 14
+
+  /// Moves the close, minimise and zoom buttons down into the app's top bar.
+  /// AppKit puts them back on every relayout, so this runs again after each.
+  func placeTrafficLights() {
+    guard
+      let close = standardWindowButton(.closeButton),
+      let mini = standardWindowButton(.miniaturizeButton),
+      let zoom = standardWindowButton(.zoomButton),
+      let titlebar = close.superview,
+      let container = titlebar.superview
+    else { return }
+    if styleMask.contains(.fullScreen) { return }
+
+    let buttonHeight = close.frame.height
+    let barHeight = Self.trafficLightCentreY * 2
+    var frame = container.frame
+    frame.size.height = barHeight
+    frame.origin.y = self.frame.height - barHeight
+    container.frame = frame
+    titlebar.frame = NSRect(
+      x: 0, y: 0, width: container.frame.width, height: barHeight)
+
+    let spacing = mini.frame.minX - close.frame.minX
+    let y = (barHeight - buttonHeight) / 2
+    for (i, button) in [close, mini, zoom].enumerated() {
+      button.setFrameOrigin(
+        NSPoint(x: Self.trafficLightLeading + CGFloat(i) * spacing, y: y))
+    }
+  }
+
+  /// `deckcode/window`: lets the Flutter top bar drag and zoom the window.
+  private func registerWindowChannel(_ controller: FlutterViewController) {
+    let channel = FlutterMethodChannel(
+      name: "deckcode/window",
+      binaryMessenger: controller.engine.binaryMessenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { return result(nil) }
+      switch call.method {
+      case "startDrag":
+        if let event = NSApp.currentEvent { self.performDrag(with: event) }
+        result(nil)
+      case "doubleClick":
+        // Do what the user set in System Settings › Desktop & Dock.
+        let action =
+          UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")
+          ?? "Maximize"
+        if action == "Minimize" {
+          self.miniaturize(nil)
+        } else if action != "None" {
+          self.zoom(nil)
+        }
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 
   /// The app used to be `com.example.simpleCmd`. macOS keeps saved state per

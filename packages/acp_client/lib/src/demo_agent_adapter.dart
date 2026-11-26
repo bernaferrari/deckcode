@@ -185,15 +185,15 @@ class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
         ],
         responseMarkdown: '''### Regression Tests Added
 
-Wrote **7 focused test cases** covering combo detection, Joker multiplier stacking, and sequential hand execution:
+Wrote **7 focused test cases** covering combo detection, house rule stacking, and sequential hand execution:
 
 ```dart
-test('Context + Code + Verify yields Ship-Safe Straight x3.0', () {
+test('Context + Code + Verify makes a Safe Ship ×3', () {
   final combo = ComboDetector.evaluate(
     [gitDiffCard, patchBugCard, addTestsCard],
     const [],
   );
-  expect(combo.name, 'Ship-Safe Straight');
+  expect(combo.name, 'Safe Ship');
   expect(combo.baseMultiplier, 3.0);
 });
 ```

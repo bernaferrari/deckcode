@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:mime/mime.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:deckcode/terminal/models/session.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
@@ -27,23 +27,19 @@ class Terminal extends _$Terminal {
   final Map<String, DateTime> _commandStartTimes = {};
   Timer? _saveDebouncer;
 
+  /// Bumped by every connect, per session: a connect that a later one has
+  /// overtaken gives up instead of replacing the newer agent.
+  final Map<String, int> _connectGen = {};
+
   @override
   TerminalState build() {
-    // Schedule load on next frame to avoid state modification during build
+    // Load on the next frame, so state isn't modified during build.
     Future.microtask(() => _load());
 
-    // Default to a Local Session if no previous state
+    // A fresh start has one session and nothing connected: whichever agent
+    // is picked connects on first use. (It used to connect the local shell
+    // here, and that could land after the picked agent and take its place.)
     const defaultSessionId = 'local_session';
-
-    // Auto-connect to local if it's a fresh state
-    Future.microtask(() async {
-      await _load();
-      if (!ref.mounted) return;
-      if (state.sessions.length == 1 &&
-          state.sessions.first.id == defaultSessionId) {
-        connect('local', sessionId: defaultSessionId);
-      }
-    });
 
     return TerminalState(
       sessions: [
@@ -71,6 +67,8 @@ class Terminal extends _$Terminal {
             .map((e) => Session.fromJson(e as Map<String, dynamic>))
             .toList();
 
+        // Blank sessions from before they stopped being saved: drop them.
+        sessions.removeWhere((s) => s.isBlank);
         if (sessions.isNotEmpty) {
           // Reset connection states to disconnected on load
           final cleanSessions = sessions
@@ -84,7 +82,12 @@ class Terminal extends _$Terminal {
 
           state = state.copyWith(
             sessions: cleanSessions,
-            activeSessionId: activeId ?? cleanSessions.first.id,
+            activeSessionId: cleanSessions.any((s) => s.id == activeId)
+                ? activeId!
+                : (List.of(cleanSessions)
+                        ..sort((a, b) => b.lastActive.compareTo(a.lastActive)))
+                      .first
+                      .id,
           );
         }
       }
@@ -98,9 +101,9 @@ class Terminal extends _$Terminal {
     _saveDebouncer = Timer(const Duration(seconds: 1), () async {
       try {
         final prefs = await SharedPreferences.getInstance();
-        final sessionsJson = jsonEncode(
-          state.sessions.map((s) => s.toJson()).toList(),
-        );
+        // Only sessions something happened in are kept.
+        final kept = state.sessions.where((s) => !s.isBlank).toList();
+        final sessionsJson = jsonEncode(kept.map((s) => s.toJson()).toList());
         await prefs.setString('sessions_v2', sessionsJson);
         await prefs.setString('active_session_id', state.activeSessionId);
       } catch (e) {
@@ -118,17 +121,29 @@ class Terminal extends _$Terminal {
     List<String> args = const [],
     String? workingDirectory,
   }) async {
+    final cwd = workingDirectory ?? activeSession.workingDirectory;
+
+    // A blank session in the same folder is already the new session: go to
+    // it rather than starting another. Blank ones elsewhere are dropped.
+    if (command == null) {
+      final reuse = state.sessions
+          .where((s) => s.isBlank && s.workingDirectory == cwd)
+          .firstOrNull;
+      if (reuse != null) {
+        state = state.copyWith(activeSessionId: reuse.id);
+        _dropBlank(except: reuse.id);
+        return;
+      }
+    }
+
     final newId = const Uuid().v4();
-    final newSession = Session(
-      id: newId,
-      name: name,
-      workingDirectory: workingDirectory ?? activeSession.workingDirectory,
-    );
+    final newSession = Session(id: newId, name: name, workingDirectory: cwd);
 
     state = state.copyWith(
       sessions: [...state.sessions, newSession],
       activeSessionId: newId,
     );
+    _dropBlank(except: newId);
 
     if (command != null) {
       final parts = AgentConfig.splitCommandLine(command);
@@ -142,9 +157,29 @@ class Terminal extends _$Terminal {
   }
 
   void switchSession(String sessionId) {
-    if (state.sessions.any((s) => s.id == sessionId)) {
-      state = state.copyWith(activeSessionId: sessionId);
+    if (!state.sessions.any((s) => s.id == sessionId)) return;
+    state = state.copyWith(activeSessionId: sessionId);
+    // Leaving a session nothing happened in discards it.
+    _dropBlank(except: sessionId);
+  }
+
+  /// Removes blank sessions other than [except] (and never the active one),
+  /// disconnecting any agent they had started.
+  void _dropBlank({String? except}) {
+    final drop = [
+      for (final s in state.sessions)
+        if (s.isBlank && s.id != except && s.id != state.activeSessionId) s.id,
+    ];
+    if (drop.isEmpty) return;
+    for (final id in drop) {
+      _disconnect(id);
     }
+    state = state.copyWith(
+      sessions: [
+        for (final s in state.sessions)
+          if (!drop.contains(s.id)) s,
+      ],
+    );
   }
 
   void deleteSession(String sessionId) {
@@ -222,7 +257,10 @@ class Terminal extends _$Terminal {
       ),
     );
 
+    final gen = (_connectGen[targetId] ?? 0) + 1;
+    _connectGen[targetId] = gen;
     await _disconnect(targetId);
+    if (_connectGen[targetId] != gen) return;
 
     final AcpAgentClient adapter;
     if (command == 'local') {
@@ -250,6 +288,7 @@ class Terminal extends _$Terminal {
 
     try {
       final initResult = await adapter.initialize();
+      if (_adapters[targetId] != adapter) return;
       final agentInfo = initResult['agentInfo'] as Map?;
       final agentName =
           displayName ?? agentInfo?['title'] ?? agentInfo?['name'] ?? command;
@@ -260,6 +299,7 @@ class Terminal extends _$Terminal {
       );
 
       await adapter.createSession(cwd: cwd);
+      if (_adapters[targetId] != adapter) return;
 
       _applySessionUpdate(
         targetId,
@@ -303,9 +343,12 @@ class Terminal extends _$Terminal {
         });
       }
     } on AcpAuthRequired catch (e) {
+      // Overtaken by a newer connect: that one owns the session now.
+      if (_adapters[targetId] != adapter) return;
       await _disconnect(targetId);
       _reportSignIn(targetId, label, command, args, env, cwd, e);
     } catch (e) {
+      if (_adapters[targetId] != adapter) return;
       final stderr = adapter is AcpConnection ? adapter.recentStderr : '';
       await _disconnect(targetId);
       final detail = _lastMeaningfulLine(stderr);

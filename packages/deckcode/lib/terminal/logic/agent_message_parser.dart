@@ -1,4 +1,4 @@
-import 'package:codex_acp/codex_acp.dart' show AcpConfigOption;
+import 'package:acp_client/acp_client.dart' show AcpConfigOption;
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/models/session.dart';
 import 'package:deckcode/terminal/widgets/status_message.dart';

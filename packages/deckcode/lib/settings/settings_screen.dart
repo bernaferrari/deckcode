@@ -6,7 +6,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:deckcode/app/settings_provider.dart';
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 import 'package:deckcode/settings/registry_browser.dart';
 import 'package:deckcode/theme/agent_mark.dart';
 import 'package:deckcode/theme/deck_icons.dart';

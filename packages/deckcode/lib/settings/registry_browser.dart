@@ -1,4 +1,4 @@
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/app/settings_provider.dart';

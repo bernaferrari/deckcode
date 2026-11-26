@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon.png" width="96" alt="Deckcode icon: two playing cards, a spade with a prompt arrow">
+  <img src="docs/icon.png" width="128" alt="Deckcode icon: two playing cards on green felt, a spade with a prompt arrow">
 </p>
 
 <h1 align="center">Deckcode</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/session.jpg" alt="A Deckcode session: the agent's answer with highlighted code, the hand of cards resting on the input, and the chips won so far">
+  <img src="docs/screenshots/session.jpg" alt="A Deckcode session: the project and session in the top bar, the agent's answer with highlighted code and its score, and the hand of cards resting on the input">
 </p>
 
 ---
@@ -22,7 +22,7 @@ It still has a plain text box. Cards are a faster way to say the usual things, n
 ## The table
 
 <p align="center">
-  <img src="docs/screenshots/table.jpg" alt="The opening table: Git Diff, Patch Bug and Review my change in three numbered slots, read as the Ship-Safe Straight">
+  <img src="docs/screenshots/table.jpg" alt="The opening table: Git Diff, Patch Bug and Review my change in three numbered slots, read as a Safe Ship ×4.5, with the deck and its name on the left">
 </p>
 
 Every card is a prompt with a suit that says what kind of move it is:
@@ -34,15 +34,17 @@ Every card is a prompt with a suit that says what kind of move it is:
 | ♦ Diamonds | **Verify**: how to check it | Add Tests, Find Bugs, Staff Review |
 | ♥ Hearts | **Craft**: the finishing touches | Polish UI, Draft PR Note |
 
-Lay cards in the slots and they're read left to right as one plan: context first, then each step in order. Above, *Git Diff → Patch Bug → Review my change* is a **Ship-Safe Straight**: the diff is shared with every step, the bug gets fixed, and the fix gets reviewed.
+Lay cards in the slots and they're read left to right as one plan: context first, then each step in order. Above, *Git Diff → Patch Bug → Review my change* is a **Safe Ship**: the diff is shared with every step, the bug gets fixed, and the fix gets reviewed.
 
-Good combinations make named hands: Royal Pipeline, Ship-Safe Straight, Verified Strike, Grounded Play and more. The table counts how many you've found.
+Tap cards (or press their numbers) and they line up in the order the work happens: look, find, fix, test, review, write it up. Pick *Patch Bug* and then *Find Bugs*, and Find Bugs still goes first. To set the order yourself, drag a card to the slot you want; drop it on a taken slot and the two swap.
+
+Good combinations make named hands: Full House, Safe Ship, Build & Check, Look First and more. The table counts how many you've found.
 
 The hand is dealt from your repo, too. Cards marked **YOUR REPO** come from what's actually there: the files you've changed, the file that grew too big, the TODO you just added. Agent skills found in the project or your home folder show up as foil cards.
 
 ## Every hand scores
 
-The composer previews the hand before you play it: *Ship-Safe Straight 160 × 4.5*. When the turn ends, it's scored from what the agent actually did:
+The composer previews the hand before you play it: *Safe Ship ×4.5*. When the turn ends, it's scored from what the agent actually did:
 
 - **Chips** for the work: the hand itself, each file edited, each check run. A tool that fails costs chips.
 - **Mult** for playing it well: the hand's combo, each house rule in play, and a bonus when the agent both changed something and verified it without a failure.
@@ -59,7 +61,7 @@ The scoring rewards good engineering, not volume: a small change that's tested b
 
 Click a card to add it to the input, or drag it. While you're dragging, the table steps back: four numbered places to play the card, a Discard slot, and the card spelled out at the bottom, with what it tells the agent and the hand it would make. Let go anywhere else and it goes back.
 
-Discarding a card draws a new one. The deck sits to the left; open it (**B**) to pull any card directly.
+Drop a card on Discard, to the right, and it burns up and a new one is drawn in its place. The deck sits to the left, with the starter deck you're playing under it: Ship-Safe, Bug Hunt, PR Rescue or Flutter Craft. Open the deck (**B**) to pull any card directly.
 
 <p align="center">
   <img src="docs/screenshots/deck.jpg" alt="The deck: every card grouped by suit, with search and filters">
@@ -68,7 +70,7 @@ Discarding a card draws a new one. The deck sits to the left; open it (**B**) to
 ## House rules
 
 <p align="center">
-  <img src="docs/screenshots/house-rules.jpg" alt="The House rules panel: Minimal Diff, Staff Rigor, Zero New Deps and Auto-Verify, each with a switch">
+  <img src="docs/screenshots/house-rules.jpg" alt="The House rules panel: Strict TDD, Minimal Diff, Staff Rigor, Zero New Deps and Auto-Verify, each with a switch">
 </p>
 
 House rules are standing instructions added to every prompt while they're on: *Minimal Diff*, *Staff Rigor*, *Strict TDD*, *Zero New Deps*, *Auto-Verify*. Turn them on and off from the header.
@@ -87,10 +89,11 @@ The bar above the input suggests a goal from the state of the repo, like *Land t
 </p>
 
 - **Any ACP agent.** Claude Code, Codex, Gemini, GitHub Copilot, Cursor, OpenCode, goose and Qwen Code are built in. Add others from the ACP registry or by command. The **Demo agent** runs a simulated session with no API key, so you can try everything first.
-- **Sessions by project**, in the sidebar, each with the project's own icon when it has one.
+- **Pick the model** from the composer: the agent on the left, its models in a searchable list, and reasoning effort beside them.
+- **Sessions by project**, in the sidebar, each with the project's own icon when it has one. The top bar shows where you are, *project / session*; click the project to start a new session there. A session is only kept once you send something.
 - **Steer or queue.** Type while the agent works to queue a follow-up; **⌘⏎** interrupts it with your message instead.
 - **Permission requests** appear inline: **Y** to allow, **N** to decline.
-- **A terminal** beside the table (**`** to open). Prefix a prompt with `$` to run it as a shell command.
+- **A terminal** beside the table (**`** to open). Start a prompt with `!` (or `$`) to run it as a shell command.
 - **Your repo in the header**: branch, lines changed, the changed files. From there you can ask the agent to commit or review, or switch branches.
 - **Table cloths.** Five felts that recolor the whole app.
 
@@ -135,7 +138,7 @@ packages/
     lib/card_mode/   the table: hand, deck, combos, scoring, goals, house rules
     lib/terminal/    sessions and the agent conversation
     lib/theme/       type, the hand-drawn icon set, agent marks
-  codex_acp/         Agent Client Protocol client, agent registry, demo agent
+  acp_client/        Agent Client Protocol client, agent registry, demo agent
 ```
 
 Agents are spoken to over the [Agent Client Protocol](https://agentclientprotocol.com): Deckcode starts the agent's command, and everything (prompts, plans, tool calls, permission requests) goes over that one connection. Combos and prompts are compiled in `card_deck.dart`; the score for a turn is in `turn_state.dart`.

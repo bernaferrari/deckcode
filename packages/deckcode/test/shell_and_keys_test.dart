@@ -101,4 +101,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   });
+
+  testWidgets('a prompt starting with ! runs in the local shell', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: CardModeScreen(onExitCardMode: () {}),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+
+    final composer = find.byWidgetPredicate(
+      (w) =>
+          w is TextField &&
+          (w.decoration?.hintText?.startsWith('Ask') ?? false),
+    );
+    expect(composer, findsOneWidget);
+    await tester.showKeyboard(composer);
+    await tester.enterText(composer, '!echo deckcode-bang');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final shell = container.read(shellProvider);
+    expect(shell.isOpen, isTrue);
+    expect(shell.entries.map((e) => e.command), contains('echo deckcode-bang'));
+    // It went to the shell, not to the agent.
+    expect(container.read(cardTableProvider).isExecuting, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
 }

@@ -33,23 +33,48 @@ void main() {
       table.placeCard(ids[0], 0);
       expect(slots(), [ids[0], null, ids[1], null]);
 
-      // A hand card dropped on a filled slot bumps that card to a free one.
+      // A hand card dropped on a filled slot swaps with it: the card that
+      // was there goes back to the hand.
       table.placeCard(ids[2], 0);
-      expect(slots(), [ids[2], ids[0], ids[1], null]);
+      expect(slots(), [ids[2], null, ids[1], null]);
+      expect(selected(), isNot(contains(ids[0])));
 
       // No index: first open slot.
       table.placeCard(ids[3]);
-      expect(slots(), [ids[2], ids[0], ids[1], ids[3]]);
+      expect(slots(), [ids[2], ids[3], ids[1], null]);
+    });
 
-      // Full table: the bumped card goes back to the hand.
-      table.placeCard(ids[4], 1);
-      expect(selected(), hasLength(4));
-      expect(selected(), isNot(contains(ids[0])));
+    test('tapped cards line up in the order the work happens', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final table = container.read(cardTableProvider.notifier);
+      final hand = {
+        for (final c in container.read(cardTableProvider).hand) c.id,
+      };
+      const wanted = [
+        'clubs_diff',
+        'diamonds_bugs',
+        'spades_fix',
+        'diamonds_tests',
+      ];
+      expect(hand, containsAll(wanted));
 
-      table.returnCard(ids[2]);
-      expect(slots().first, isNull);
-      table.toggleCardSelection(ids[5]);
-      expect(slots().first, ids[5]);
+      // Picked backwards, they still read: look, find, fix, test.
+      for (final id in wanted.reversed) {
+        table.toggleCardSelection(id);
+      }
+      expect(container.read(cardTableProvider).slotIds, wanted);
+
+      // Taking one away leaves its slot open; tapped back, it slots in order.
+      table.toggleCardSelection('diamonds_bugs');
+      expect(container.read(cardTableProvider).slotIds, [
+        'clubs_diff',
+        null,
+        'spades_fix',
+        'diamonds_tests',
+      ]);
+      table.toggleCardSelection('diamonds_bugs');
+      expect(container.read(cardTableProvider).slotIds, wanted);
     });
   });
 

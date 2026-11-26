@@ -201,14 +201,21 @@ void main() {
       const p = TableProgress(
         ownedJokers: {'joker_tdd'},
         habits: {'joker_tdd': 4},
-        combos: {'High Card'},
+        combos: {'Solo'},
         goalsCleared: 2,
       );
       final back = TableProgress.fromJson(p.toJson());
       expect(back.ownedJokers, {'joker_tdd'});
       expect(back.habits['joker_tdd'], 4);
-      expect(back.combos, {'High Card'});
+      expect(back.combos, {'Solo'});
       expect(back.goalsCleared, 2);
+    });
+
+    test('hands found under their old names keep counting', () {
+      final back = TableProgress.fromJson({
+        'combos': ['High Card', 'Ship-Safe Straight'],
+      });
+      expect(back.combos, {'Solo', 'Safe Ship'});
     });
   });
 

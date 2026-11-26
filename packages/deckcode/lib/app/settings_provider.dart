@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 import 'package:deckcode/services/settings_service.dart';
 import 'package:uuid/uuid.dart';
 import 'package:shared_preferences/shared_preferences.dart';

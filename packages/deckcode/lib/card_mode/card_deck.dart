@@ -807,22 +807,111 @@ class HandCombo {
       actionCards.isNotEmpty || contextCards.isNotEmpty;
   int get stepCount =>
       actionCards.isNotEmpty ? actionCards.length : contextCards.length;
+
+  /// The multiplier as people say it: ×2, ×2.5.
+  String get multLabel {
+    final m = totalMultiplier;
+    return '×${m == m.roundToDouble() ? m.toStringAsFixed(0) : m.toStringAsFixed(1)}';
+  }
+}
+
+/// A card of [suit] would turn the hand into [combo].
+class ComboUpgrade {
+  final CardSuit suit;
+  final HandCombo combo;
+
+  /// Any card at all would do it, so the suit doesn't matter.
+  final bool anySuit;
+  const ComboUpgrade({
+    required this.suit,
+    required this.combo,
+    this.anySuit = false,
+  });
 }
 
 /// Evaluates Balatro-style synergies across selected cards and compiles
 /// structured prompts for ACP agents.
+/// Where a card naturally falls in a run of work, lowest first: gather
+/// context, find what's wrong, change the code, test it, review it, write it
+/// up. Picking cards by tap lays them out in this order, so a hand never
+/// reads "Patch Bug, then Find Bugs".
+int stepPhase(PromptCard card) {
+  const byId = {
+    'hearts_compact': 0,
+    'diamonds_bugs': 1,
+    'diamonds_security': 1,
+    'diamonds_memory': 1,
+    'diamonds_tests': 3,
+    'diamonds_review': 4,
+    'hearts_pr': 5,
+  };
+  if (byId[card.id] case final phase?) return phase;
+  return switch (card.role) {
+    CardRole.context => 0,
+    CardRole.action || CardRole.reactive => 2,
+    CardRole.verify => 3,
+  };
+}
+
 class ComboDetector {
   /// Every combo a hand can make, best first.
   static const allNames = [
-    'Royal Pipeline',
-    'Ship-Safe Straight',
-    'Verified Strike',
-    'Grounded Play',
-    'Chained Sequence',
-    'Double Audit',
-    'Context Snapshot',
-    'High Card',
+    'Full House',
+    'Safe Ship',
+    'Build & Check',
+    'Look First',
+    'Chain',
+    'Double Check',
+    'Look Around',
+    'Solo',
   ];
+
+  /// What the hands were called before, so hands already found still count.
+  static const legacyNames = {
+    'Royal Pipeline': 'Full House',
+    'Ship-Safe Straight': 'Safe Ship',
+    'Verified Strike': 'Build & Check',
+    'Grounded Play': 'Look First',
+    'Chained Sequence': 'Chain',
+    'Double Audit': 'Double Check',
+    'Context Snapshot': 'Look Around',
+    'High Card': 'Solo',
+  };
+
+  /// The one card that would most improve this hand, if any would: the
+  /// next thing to reach for.
+  static ComboUpgrade? upgrade(
+    List<PromptCard> selectedCards,
+    List<JokerCard> activeJokers,
+  ) {
+    if (selectedCards.isEmpty || selectedCards.length >= 4) return null;
+    final now = evaluate(selectedCards, activeJokers);
+    ComboUpgrade? best;
+    final names = <String>{};
+    for (final suit in const [
+      CardSuit.clubs,
+      CardSuit.spades,
+      CardSuit.diamonds,
+      CardSuit.hearts,
+    ]) {
+      final sample = fullDeck
+          .where((c) => c.suit == suit && c.role != CardRole.reactive)
+          .firstOrNull;
+      if (sample == null) continue;
+      final next = evaluate([...selectedCards, sample], activeJokers);
+      names.add(next.name);
+      if (next.name == now.name || next.baseMultiplier <= now.baseMultiplier) {
+        continue;
+      }
+      if (best == null || next.baseMultiplier > best.combo.baseMultiplier) {
+        best = ComboUpgrade(suit: suit, combo: next);
+      }
+    }
+    if (best != null && names.length == 1) {
+      return ComboUpgrade(suit: best.suit, combo: best.combo, anySuit: true);
+    }
+    return best;
+  }
 
   static HandCombo evaluate(
     List<PromptCard> selectedCards,
@@ -860,8 +949,8 @@ class ComboDetector {
 
     if (selectedCards.length == 4 && uniqueSuits >= 3) {
       return HandCombo(
-        name: 'Royal Pipeline',
-        description: '4-card multi-suit agent chain',
+        name: 'Full House',
+        description: 'Looks, builds, checks and polishes in one go',
         baseMultiplier: 4.0,
         jokerBonus: jokerBonus,
         chips: baseChips + 40,
@@ -872,8 +961,8 @@ class ComboDetector {
 
     if (hasContext && hasCode && hasVerify) {
       return HandCombo(
-        name: 'Ship-Safe Straight',
-        description: 'Context fused into Patch + Verify pipeline',
+        name: 'Safe Ship',
+        description: 'Reads the code, makes the change, then proves it works',
         baseMultiplier: 3.0,
         jokerBonus: jokerBonus,
         chips: baseChips + 30,
@@ -884,8 +973,8 @@ class ComboDetector {
 
     if (hasCode && hasVerify) {
       return HandCombo(
-        name: 'Verified Strike',
-        description: 'Implement and immediately verify',
+        name: 'Build & Check',
+        description: 'Makes the change, then checks it',
         baseMultiplier: 2.5,
         jokerBonus: jokerBonus,
         chips: baseChips + 20,
@@ -896,8 +985,8 @@ class ComboDetector {
 
     if (hasContext && (hasCode || hasVerify || hasCraft)) {
       return HandCombo(
-        name: 'Grounded Play',
-        description: 'Live repo context fused into your move',
+        name: 'Look First',
+        description: 'Reads the code before it acts',
         baseMultiplier: 2.0,
         jokerBonus: jokerBonus,
         chips: baseChips + 15,
@@ -909,8 +998,10 @@ class ComboDetector {
     if (actionCards.length >= 2) {
       final allVerify = actionCards.every((c) => c.role == CardRole.verify);
       return HandCombo(
-        name: allVerify ? 'Double Audit' : 'Chained Sequence',
-        description: '${actionCards.length} steps queued in order',
+        name: allVerify ? 'Double Check' : 'Chain',
+        description: allVerify
+            ? 'Two checks, back to back'
+            : '${actionCards.length} steps, one after another',
         baseMultiplier: 1.5 + (actionCards.length - 1) * 0.5,
         jokerBonus: jokerBonus,
         chips: baseChips + 10,
@@ -921,8 +1012,8 @@ class ComboDetector {
 
     if (hasContext && actionCards.isEmpty) {
       return HandCombo(
-        name: 'Context Snapshot',
-        description: 'Tip: pair with a Code or Verify card for ×2.0!',
+        name: 'Look Around',
+        description: 'Reads and reports. Changes nothing',
         baseMultiplier: 1.0,
         jokerBonus: jokerBonus,
         chips: baseChips,
@@ -932,8 +1023,8 @@ class ComboDetector {
     }
 
     return HandCombo(
-      name: 'High Card',
-      description: 'Focused single-card move',
+      name: 'Solo',
+      description: 'One clear move',
       baseMultiplier: 1.0,
       jokerBonus: jokerBonus,
       chips: baseChips,

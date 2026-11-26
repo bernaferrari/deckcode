@@ -1,11 +1,14 @@
 import 'dart:io';
 
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 import 'package:test/test.dart';
 
 void main() {
   late Directory tmp;
-  final dart = Platform.resolvedExecutable;
+  // Under `flutter test` the running executable is flutter_tester, which
+  // can't `run` a script, so fall back to the dart on PATH.
+  final self = Platform.resolvedExecutable;
+  final dart = RegExp(r'dart(\.exe)?$').hasMatch(self) ? self : 'dart';
   final agentScript = File('test/fake_agent.dart').absolute.path;
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('acp_test'));

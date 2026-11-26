@@ -21,7 +21,7 @@ class AgentMark extends StatelessWidget {
     'claude-code' => (const Color(0xFFD97757), _Mark.burst),
     'codex' => (const Color(0xFF1F1F1F), _Mark.knot),
     'gemini-cli' => (const Color(0xFF4C7BF4), _Mark.star),
-    'copilot' => (const Color(0xFF6E40C9), _Mark.letter),
+    'copilot' => (const Color(0xFF24292F), _Mark.pilot),
     'cursor' => (const Color(0xFF151515), _Mark.cube),
     'opencode' => (const Color(0xFF2B2B2B), _Mark.brackets),
     'goose' => (const Color(0xFF3A3A3A), _Mark.letter),
@@ -62,7 +62,7 @@ class AgentMark extends StatelessWidget {
   }
 }
 
-enum _Mark { burst, knot, star, cube, brackets, cards, prompt, letter }
+enum _Mark { burst, knot, star, cube, pilot, brackets, cards, prompt, letter }
 
 class _MarkPainter extends CustomPainter {
   final _Mark mark;
@@ -82,51 +82,157 @@ class _MarkPainter extends CustomPainter {
 
     switch (mark) {
       case _Mark.burst:
-        for (var i = 0; i < 8; i++) {
-          final a = i * math.pi / 4;
+        // Tapered rays of uneven length, the way a hand-cut spark looks.
+        const lengths = [
+          0.5,
+          0.4,
+          0.47,
+          0.38,
+          0.5,
+          0.42,
+          0.46,
+          0.37,
+          0.49,
+          0.41,
+          0.45,
+          0.39,
+        ];
+        final rays = Path();
+        for (var i = 0; i < lengths.length; i++) {
+          final a = -math.pi / 2 + i * 2 * math.pi / lengths.length;
           final d = Offset(math.cos(a), math.sin(a));
-          canvas.drawLine(c + d * s * 0.1, c + d * s * 0.48, stroke);
+          final n = Offset(-d.dy, d.dx);
+          final base = s * 0.03;
+          final tip = s * 0.046;
+          final end = c + d * s * lengths[i];
+          rays.addPath(
+            Path()
+              ..moveTo(c.dx + n.dx * base, c.dy + n.dy * base)
+              ..lineTo(end.dx + n.dx * tip, end.dy + n.dy * tip)
+              ..arcToPoint(
+                Offset(end.dx - n.dx * tip, end.dy - n.dy * tip),
+                radius: Radius.circular(tip),
+              )
+              ..lineTo(c.dx - n.dx * base, c.dy - n.dy * base)
+              ..close(),
+            Offset.zero,
+          );
         }
+        rays.addOval(Rect.fromCircle(center: c, radius: s * 0.07));
+        canvas.drawPath(rays, fill);
       case _Mark.knot:
-        for (var i = 0; i < 3; i++) {
+        // Six rounded links around a hexagonal hole, each turned 60°.
+        final link = Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.062
+          ..strokeJoin = StrokeJoin.round;
+        for (var i = 0; i < 6; i++) {
           canvas.save();
           canvas.translate(c.dx, c.dy);
           canvas.rotate(i * math.pi / 3);
           canvas.drawRRect(
             RRect.fromRectAndRadius(
-              Rect.fromCenter(
-                center: Offset.zero,
-                width: s * 0.36,
-                height: s * 0.88,
-              ),
-              Radius.circular(s * 0.18),
+              Rect.fromLTWH(s * 0.07, -s * 0.44, s * 0.24, s * 0.5),
+              Radius.circular(s * 0.12),
             ),
-            stroke..strokeWidth = s * 0.09,
+            link,
           );
           canvas.restore();
         }
       case _Mark.star:
+        // Four points drawn in toward a full, soft middle.
+        final k = s * 0.06;
         final p = Path()
           ..moveTo(c.dx, 0)
-          ..quadraticBezierTo(c.dx, c.dy, s, c.dy)
-          ..quadraticBezierTo(c.dx, c.dy, c.dx, s)
-          ..quadraticBezierTo(c.dx, c.dy, 0, c.dy)
-          ..quadraticBezierTo(c.dx, c.dy, c.dx, 0)
+          ..cubicTo(
+            c.dx + k * 0.3,
+            c.dy - k * 2.4,
+            c.dx + k * 2.4,
+            c.dy - k * 0.3,
+            s,
+            c.dy,
+          )
+          ..cubicTo(
+            c.dx + k * 2.4,
+            c.dy + k * 0.3,
+            c.dx + k * 0.3,
+            c.dy + k * 2.4,
+            c.dx,
+            s,
+          )
+          ..cubicTo(
+            c.dx - k * 0.3,
+            c.dy + k * 2.4,
+            c.dx - k * 2.4,
+            c.dy + k * 0.3,
+            0,
+            c.dy,
+          )
+          ..cubicTo(
+            c.dx - k * 2.4,
+            c.dy - k * 0.3,
+            c.dx - k * 0.3,
+            c.dy - k * 2.4,
+            c.dx,
+            0,
+          )
           ..close();
         canvas.drawPath(p, fill);
       case _Mark.cube:
-        final p = Path()
-          ..moveTo(c.dx, s * 0.04)
-          ..lineTo(s * 0.94, s * 0.28)
-          ..lineTo(s * 0.94, s * 0.72)
-          ..lineTo(c.dx, s * 0.96)
-          ..lineTo(s * 0.06, s * 0.72)
-          ..lineTo(s * 0.06, s * 0.28)
-          ..close();
-        canvas.drawPath(p, stroke..strokeWidth = s * 0.1);
-        canvas.drawLine(Offset(s * 0.06, s * 0.28), c, stroke);
-        canvas.drawLine(Offset(s * 0.94, s * 0.28), c, stroke);
-        canvas.drawLine(c, Offset(c.dx, s * 0.96), stroke);
+        // An isometric cube lit from the top left: three faces, three tones.
+        final top = Offset(c.dx, s * 0.04);
+        final mid = Offset(c.dx, s * 0.5);
+        final bottom = Offset(c.dx, s * 0.96);
+        final l1 = Offset(s * 0.1, s * 0.27);
+        final l2 = Offset(s * 0.1, s * 0.73);
+        final r1 = Offset(s * 0.9, s * 0.27);
+        final r2 = Offset(s * 0.9, s * 0.73);
+        Path face(List<Offset> pts) => Path()..addPolygon(pts, true);
+        canvas.drawPath(
+          face([top, r1, mid, l1]),
+          Paint()..color = Colors.white,
+        );
+        canvas.drawPath(
+          face([l1, mid, bottom, l2]),
+          Paint()..color = Colors.white.withValues(alpha: 0.62),
+        );
+        canvas.drawPath(
+          face([mid, r1, r2, bottom]),
+          Paint()..color = Colors.white.withValues(alpha: 0.32),
+        );
+      case _Mark.pilot:
+        // A pilot's head: a round helmet and two goggles.
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(s * 0.06, s * 0.2, s * 0.94, s * 0.9),
+            Radius.circular(s * 0.3),
+          ),
+          stroke..strokeWidth = s * 0.1,
+        );
+        for (final x in [s * 0.17, s * 0.53]) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(x, s * 0.3, s * 0.3, s * 0.22),
+              Radius.circular(s * 0.1),
+            ),
+            stroke..strokeWidth = s * 0.08,
+          );
+        }
+        final eye = Paint()..color = Colors.white;
+        for (final x in [s * 0.38, s * 0.62]) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                center: Offset(x, s * 0.7),
+                width: s * 0.08,
+                height: s * 0.16,
+              ),
+              Radius.circular(s * 0.04),
+            ),
+            eye,
+          );
+        }
       case _Mark.brackets:
         canvas.drawRect(
           Rect.fromLTWH(s * 0.12, s * 0.12, s * 0.76, s * 0.76),

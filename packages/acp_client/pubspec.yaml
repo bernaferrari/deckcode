@@ -1,4 +1,4 @@
-name: codex_acp
+name: acp_client
 description: Core implementation of the Agent Client Protocol (ACP) for Dart.
 version: 0.1.0
 publish_to: 'none'

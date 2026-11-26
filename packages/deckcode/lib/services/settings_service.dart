@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 
 class SettingsService {
   static const _fileName = 'settings.json';

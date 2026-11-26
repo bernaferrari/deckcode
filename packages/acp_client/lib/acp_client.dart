@@ -1,4 +1,4 @@
-library codex_acp;
+library acp_client;
 
 export 'src/acp_agent_client.dart';
 export 'src/acp_config.dart';

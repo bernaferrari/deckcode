@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 import 'package:deckcode/card_mode/card_deck.dart';
 import 'package:deckcode/card_mode/dealer.dart';
 import 'package:deckcode/card_mode/playing_card.dart';
@@ -260,6 +260,9 @@ class CardTableState {
 
   HandCombo get currentCombo =>
       ComboDetector.evaluate(selectedCards, activeJokers);
+
+  ComboUpgrade? get currentUpgrade =>
+      ComboDetector.upgrade(selectedCards, activeJokers);
 
   StarterDeck get activeDeck => starterDecks.firstWhere(
     (d) => d.id == activeDeckId,
@@ -870,25 +873,36 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }
 
   void toggleCardSelection(String cardId) {
-    final current = [...state.selectedCardIds];
-    if (current.contains(cardId)) {
-      current.remove(cardId);
-    } else {
-      if (current.length >= maxSelectable) {
-        current.removeAt(0);
-      }
-      current.add(cardId);
+    final slots = [...state.slotIds];
+    if (slots.contains(cardId)) {
+      slots[slots.indexOf(cardId)] = null;
+      state = state.copyWith(slotIds: slots);
+      return;
     }
+    final byId = {for (final c in state.hand) c.id: c};
+    final card = byId[cardId];
+    if (card == null) return;
+    // Cards already down keep their order; the new one goes where it belongs
+    // in the run of work (look, find, fix, test, review, ship).
+    final laid = slots.whereType<String>().toList();
+    if (laid.length >= maxSelectable) laid.removeAt(0);
+    final phase = stepPhase(card);
+    final at = laid.indexWhere((id) {
+      final other = byId[id];
+      return other != null && stepPhase(other) > phase;
+    });
+    laid.insert(at == -1 ? laid.length : at, cardId);
     state = state.copyWith(
-      selectedCardIds: current,
+      slotIds: [
+        for (var i = 0; i < slots.length; i++) i < laid.length ? laid[i] : null,
+      ],
       freshCardIds: {...state.freshCardIds}..remove(cardId),
     );
   }
 
   /// Puts a card in slot [index]. A card already there trades places with
-  /// it, or moves to an open slot when the card came from the hand, or goes
-  /// back to the hand when every slot is taken. A null [index] takes the
-  /// first open slot.
+  /// it: into the moved card's old slot, or back into the hand when the new
+  /// card came from there. A null [index] takes the first open slot.
   void placeCard(String cardId, [int? index]) {
     final slots = [...state.slotIds];
     final from = slots.indexOf(cardId);
@@ -901,11 +915,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final occupant = slots[target];
     slots[target] = cardId;
     if (occupant != null && occupant != cardId) {
-      if (from != -1) {
-        slots[from] = occupant;
-      } else if (slots.contains(null)) {
-        slots[slots.indexOf(null)] = occupant;
-      }
+      // From the hand, the card it replaces goes back to the hand.
+      if (from != -1) slots[from] = occupant;
     } else if (from != -1 && from != target) {
       slots[from] = null;
     }

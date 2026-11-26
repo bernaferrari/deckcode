@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'card_deck.dart';
 import 'dealer.dart';
 
 /// What the player has earned across sessions: Jokers, habits the table has
@@ -68,7 +69,10 @@ class TableProgress {
       offJokers: names(json['offJokers']),
       habits: counts(json['habits']),
       declinedAt: counts(json['declinedAt']),
-      combos: names(json['combos']),
+      combos: {
+        for (final n in names(json['combos']))
+          ComboDetector.legacyNames[n] ?? n,
+      },
       goalsCleared: (json['goalsCleared'] as num?)?.toInt() ?? 0,
     );
   }

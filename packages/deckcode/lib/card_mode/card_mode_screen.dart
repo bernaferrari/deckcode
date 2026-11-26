@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/app/settings_provider.dart';
+import 'package:deckcode/app/window_drag_area.dart';
+import 'package:deckcode/home/project_icon.dart';
+import 'package:deckcode/projects/projects_provider.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/models/session.dart' as session;
 import 'package:deckcode/terminal/terminal_provider.dart';
@@ -19,11 +22,11 @@ import 'package:deckcode/terminal/widgets/tool_call_widget.dart'
     hide ThinkingIndicator;
 import 'package:deckcode/theme/app_type.dart';
 import 'package:deckcode/theme/deck_icons.dart';
-import 'package:deckcode/theme/agent_mark.dart';
 import 'card_deck.dart';
 import 'card_hand.dart';
 import 'card_visuals.dart';
 import 'joker_card.dart';
+import 'model_picker.dart';
 import 'permission_slip.dart';
 import 'playing_card.dart';
 import 'repo_chip.dart';
@@ -327,9 +330,13 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     final hasCards = table.selectedCardIds.isNotEmpty;
     if (text.isEmpty && !hasCards) return;
 
-    if (!hasCards && text.startsWith(r'$')) {
+    // "!ls" or "$ls" runs in the local shell instead of going to the agent,
+    // as in Claude Code and Codex.
+    if (!hasCards && (text.startsWith('!') || text.startsWith(r'$'))) {
+      final command = text.substring(1).trim();
+      if (command.isEmpty) return;
       _wildcardController.clear();
-      ref.read(shellProvider.notifier).run(text.substring(1));
+      ref.read(shellProvider.notifier).run(command);
       return;
     }
 
@@ -628,107 +635,141 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             .displayTitle,
       ),
     );
+    final project = Project(
+      ref.watch(
+            terminalProvider.select(
+              (s) => s.sessions
+                  .firstWhere((x) => x.id == s.activeSessionId)
+                  .workingDirectory,
+            ),
+          ) ??
+          defaultProjectPath(),
+    );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 20, 6),
-      child: SizedBox(
-        height: 36,
-        child: Row(
-          children: [
-            // Title and deck take whatever is left, so the controls on the
-            // right sit flush against the edge.
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [...previous, ?current],
-                      ),
+    // The top bar moves the window, as a title bar would.
+    return WindowDragArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 20, 6),
+        child: SizedBox(
+          height: 36,
+          child: Row(
+            children: [
+              // Title and deck take whatever is left, so the controls on the
+              // right sit flush against the edge.
+              Expanded(
+                child: Row(
+                  children: [
+                    // Where you are: the project, then this session.
+                    _ProjectCrumb(
+                      project: project,
+                      onTap: () => ref
+                          .read(terminalProvider.notifier)
+                          .createSession(
+                            'New session',
+                            workingDirectory: project.path,
+                          ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Text(
-                        key: ValueKey(compact ? title : ''),
-                        compact ? title : 'New hand',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        '/',
                         style: AppType.sans(
                           size: 14,
-                          weight: FontWeight.w600,
-                          color: CardVisuals.chalk,
+                          color: CardVisuals.chalkFaint,
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  _buildDeckPicker(table),
-                  const SizedBox(width: 14),
-                  ScoreButton(
-                    hands: HandScore.perTurn(
-                      ref.watch(
-                        terminalProvider.select(
-                          (s) => s.sessions
-                              .firstWhere((x) => x.id == s.activeSessionId)
-                              .history,
+                    Flexible(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.centerLeft,
+                          children: [...previous, ?current],
+                        ),
+                        child: Text(
+                          key: ValueKey(compact ? title : ''),
+                          compact ? title : 'New hand',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.sans(
+                            size: 14,
+                            weight: FontWeight.w600,
+                            color: CardVisuals.chalk,
+                          ),
                         ),
                       ),
-                      activeRules: table.activeJokers.length,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 14),
+                    ScoreButton(
+                      hands: HandScore.perTurn(
+                        ref.watch(
+                          terminalProvider.select(
+                            (s) => s.sessions
+                                .firstWhere((x) => x.id == s.activeSessionId)
+                                .history,
+                          ),
+                        ),
+                        activeRules: table.activeJokers.length,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            HouseRules(
-              jokers: table.jokers,
-              locked: table.lockedJokers,
-              triggerCount: _playCount,
-              offer: table.jokerOffer,
-              onClosed: ref.read(cardTableProvider.notifier).declineJokerOffer,
-              onOpened: () {
-                final id = table.jokerOffer?.joker.id;
-                if (id != null) setState(() => _tuckedOffer = id);
-              },
-              onKeepOffer: ref
-                  .read(cardTableProvider.notifier)
-                  .acceptJokerOffer,
-              onPassOffer: ref
-                  .read(cardTableProvider.notifier)
-                  .declineJokerOffer,
-              onToggle: (joker) =>
-                  ref.read(cardTableProvider.notifier).toggleJoker(joker.id),
-            ),
-            if (repo.isGitRepo) ...[
-              const SizedBox(width: 14),
-              RepoChip(
-                repo: repo,
-                onCommit: () => _ask(
-                  'Commit the current changes. Group them into sensible '
-                  'commits if they cover more than one thing, and write clear '
-                  'commit messages. Do not push.',
+              const SizedBox(width: 12),
+              HouseRules(
+                jokers: table.jokers,
+                locked: table.lockedJokers,
+                triggerCount: _playCount,
+                offer: table.jokerOffer,
+                onClosed: ref
+                    .read(cardTableProvider.notifier)
+                    .declineJokerOffer,
+                onOpened: () {
+                  final id = table.jokerOffer?.joker.id;
+                  if (id != null) setState(() => _tuckedOffer = id);
+                },
+                onKeepOffer: ref
+                    .read(cardTableProvider.notifier)
+                    .acceptJokerOffer,
+                onPassOffer: ref
+                    .read(cardTableProvider.notifier)
+                    .declineJokerOffer,
+                onToggle: (joker) =>
+                    ref.read(cardTableProvider.notifier).toggleJoker(joker.id),
+              ),
+              if (repo.isGitRepo) ...[
+                const SizedBox(width: 14),
+                RepoChip(
+                  repo: repo,
+                  onCommit: () => _ask(
+                    'Commit the current changes. Group them into sensible '
+                    'commits if they cover more than one thing, and write clear '
+                    'commit messages. Do not push.',
+                  ),
+                  onReview: () => _ask(
+                    'Review the uncommitted changes: point out bugs, risky edits '
+                    'and anything left unfinished, most important first.',
+                  ),
+                  onShowStatus: () =>
+                      _runInShell('git status --short --branch'),
+                  loadBranches: () =>
+                      ref.read(cardTableProvider.notifier).listBranches(),
+                  onSwitch: (branch) =>
+                      ref.read(cardTableProvider.notifier).switchBranch(branch),
                 ),
-                onReview: () => _ask(
-                  'Review the uncommitted changes: point out bugs, risky edits '
-                  'and anything left unfinished, most important first.',
+              ],
+              const SizedBox(width: 10),
+              Tooltip(
+                message: 'Terminal  `',
+                waitDuration: const Duration(milliseconds: 500),
+                child: _HeaderIcon(
+                  icon: DeckGlyph.terminal,
+                  active: ref.watch(shellProvider.select((s) => s.isOpen)),
+                  onTap: _toggleShell,
                 ),
-                onShowStatus: () => _runInShell('git status --short --branch'),
-                loadBranches: () =>
-                    ref.read(cardTableProvider.notifier).listBranches(),
-                onSwitch: (branch) =>
-                    ref.read(cardTableProvider.notifier).switchBranch(branch),
               ),
             ],
-            const SizedBox(width: 10),
-            Tooltip(
-              message: 'Terminal  `',
-              waitDuration: const Duration(milliseconds: 500),
-              child: _HeaderIcon(
-                icon: DeckGlyph.terminal,
-                active: ref.watch(shellProvider.select((s) => s.isOpen)),
-                onTap: _toggleShell,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -789,52 +830,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     };
   }
 
-  Widget _buildAgentPicker(
-    CardTableState table,
-    List<AgentConfig> enabledAgents,
-  ) {
-    final selectedId = table.selectedAgentId;
-    final selectedLabel = _agentLabel(table, enabledAgents);
-
-    return _PaperMenu<String>(
-      tooltip: 'Agent',
-      onPaper: true,
-      leading: AgentMark(id: selectedId, name: selectedLabel, size: 16),
-      onSelected: (id) {
-        final notifier = ref.read(cardTableProvider.notifier);
-        notifier.selectAgent(id);
-        notifier.warmUp(_resolveSelectedAgent(id, enabledAgents));
-      },
-      items: [
-        _paperItem(
-          value: 'demo',
-          title: 'Demo agent',
-          subtitle: 'Simulated run, no API key needed',
-          checked: selectedId == 'demo',
-          leading: const AgentMark(id: 'demo', name: 'Demo', size: 22),
-        ),
-        for (final agent in enabledAgents)
-          _paperItem(
-            value: agent.id,
-            leading: AgentMark(id: agent.id, name: agent.name, size: 22),
-            title: agent.name,
-            subtitle: agent.description.isNotEmpty
-                ? agent.description
-                : agent.commandLine,
-            checked: selectedId == agent.id,
-          ),
-        _paperItem(
-          value: 'local',
-          title: 'Local shell',
-          subtitle: 'Run prompts as shell commands',
-          checked: selectedId == 'local',
-          leading: const AgentMark(id: 'local', name: 'Shell', size: 22),
-        ),
-      ],
-      label: selectedLabel,
-    );
-  }
-
   /// The agent's own modes (e.g. Ask, Code, Plan), when it offers any.
   Widget _buildModePicker() {
     final modes = ref.watch(
@@ -869,8 +864,53 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
   }
 
-  /// The agent's own settings, such as its model and how hard it thinks.
-  List<Widget> _buildConfigPickers() {
+  /// One of the agent's own settings that keeps a menu of its own (its mode).
+  Widget _buildConfigPicker(AcpConfigOption option) {
+    return _PaperMenu<String>(
+      key: ValueKey('config_${option.id}'),
+      tooltip: option.name,
+      onPaper: true,
+      icon: switch (option.category) {
+        'model' => DeckGlyph.cpu,
+        'thought_level' => DeckGlyph.bulb,
+        'mode' => DeckGlyph.sliders,
+        _ => null,
+      },
+      onSelected: (value) =>
+          ref.read(terminalProvider.notifier).setConfigOption(option.id, value),
+      items: [
+        for (final (i, value) in option.values.indexed) ...[
+          if (value.group != null &&
+              (i == 0 || option.values[i - 1].group != value.group))
+            PopupMenuItem<String>(
+              enabled: false,
+              height: 26,
+              child: Text(
+                value.group!.toUpperCase(),
+                style: AppType.sans(
+                  size: 10,
+                  weight: FontWeight.w600,
+                  letterSpacing: 1,
+                  color: CardVisuals.inkMutedOnStock,
+                ),
+              ),
+            ),
+          _paperItem(
+            value: value.value,
+            title: value.name,
+            subtitle: value.description,
+            checked: value.value == option.currentValue,
+          ),
+        ],
+      ],
+      label: option.current?.name ?? option.currentValue,
+    );
+  }
+
+  List<Widget> _buildComposerSettings(
+    CardTableState table,
+    List<AgentConfig> enabledAgents,
+  ) {
     final options = ref.watch(
       terminalProvider.select(
         (s) => s.sessions
@@ -878,64 +918,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             .configOptions,
       ),
     );
-    return [
-      for (final option in options)
-        _PaperMenu<String>(
-          key: ValueKey('config_${option.id}'),
-          tooltip: option.name,
-          onPaper: true,
-          icon: switch (option.category) {
-            'model' => DeckGlyph.cpu,
-            'thought_level' => DeckGlyph.bulb,
-            'mode' => DeckGlyph.sliders,
-            _ => null,
-          },
-          onSelected: (value) => ref
-              .read(terminalProvider.notifier)
-              .setConfigOption(option.id, value),
-          items: [
-            for (final (i, value) in option.values.indexed) ...[
-              if (value.group != null &&
-                  (i == 0 || option.values[i - 1].group != value.group))
-                PopupMenuItem<String>(
-                  enabled: false,
-                  height: 26,
-                  child: Text(
-                    value.group!.toUpperCase(),
-                    style: AppType.sans(
-                      size: 10,
-                      weight: FontWeight.w600,
-                      letterSpacing: 1,
-                      color: CardVisuals.inkMutedOnStock,
-                    ),
-                  ),
-                ),
-              _paperItem(
-                value: value.value,
-                title: value.name,
-                subtitle: value.description,
-                checked: value.value == option.currentValue,
-              ),
-            ],
-          ],
-          label: option.current?.name ?? option.currentValue,
-        ),
-    ];
-  }
-
-  List<Widget> _buildComposerSettings(
-    CardTableState table,
-    List<AgentConfig> enabledAgents,
-  ) {
-    final config = _buildConfigPickers();
-    final hasModeOption = ref.watch(
-      terminalProvider.select(
-        (s) => s.sessions
-            .firstWhere((x) => x.id == s.activeSessionId)
-            .configOptions
-            .any((o) => o.category == 'mode'),
-      ),
-    );
+    final hasModeOption = options.any((o) => o.category == 'mode');
     final link = ref.watch(
       terminalProvider.select((s) {
         final active = s.sessions.firstWhere((x) => x.id == s.activeSessionId);
@@ -948,21 +931,60 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
     final usesAgent =
         table.selectedAgentId != 'demo' && table.selectedAgentId != 'local';
+    final linkState = !usesAgent
+        ? PickerLink.none
+        : switch (link.state) {
+            session.ConnectionState.connecting => PickerLink.connecting,
+            session.ConnectionState.error => PickerLink.failed,
+            _ => PickerLink.ready,
+          };
+    void retry() => ref
+        .read(cardTableProvider.notifier)
+        .warmUp(_resolveSelectedAgent(table.selectedAgentId, enabledAgents));
+
     return [
-      _buildAgentPicker(table, enabledAgents),
-      if (usesAgent && link.state == session.ConnectionState.connecting)
-        const _LinkChip.connecting()
-      else if (usesAgent && link.state == session.ConnectionState.error)
-        _LinkChip.failed(
-          reason: link.error,
-          onRetry: () => ref
-              .read(cardTableProvider.notifier)
-              .warmUp(
-                _resolveSelectedAgent(table.selectedAgentId, enabledAgents),
-              ),
-        )
-      else ...[
-        ...config,
+      ModelPicker(
+        agents: [
+          const PickerAgent(
+            id: 'demo',
+            name: 'Demo agent',
+            subtitle: 'Simulated run, no API key needed',
+          ),
+          for (final agent in enabledAgents)
+            PickerAgent(
+              id: agent.id,
+              name: agent.name,
+              subtitle: agent.description.isNotEmpty
+                  ? agent.description
+                  : agent.commandLine,
+            ),
+          const PickerAgent(
+            id: 'local',
+            name: 'Local shell',
+            subtitle: 'Run prompts as shell commands',
+          ),
+        ],
+        selectedAgentId: table.selectedAgentId,
+        options: linkState == PickerLink.ready
+            ? [
+                for (final o in options)
+                  if (o.category != 'mode') o,
+              ]
+            : const [],
+        link: linkState,
+        linkError: link.error,
+        onRetry: retry,
+        onSelectAgent: (id) {
+          final notifier = ref.read(cardTableProvider.notifier);
+          notifier.selectAgent(id);
+          notifier.warmUp(_resolveSelectedAgent(id, enabledAgents));
+        },
+        onSetOption: (id, value) =>
+            ref.read(terminalProvider.notifier).setConfigOption(id, value),
+      ),
+      if (linkState == PickerLink.ready || linkState == PickerLink.none) ...[
+        for (final option in options)
+          if (option.category == 'mode') _buildConfigPicker(option),
         if (!hasModeOption) _buildModePicker(),
       ],
     ];
@@ -1057,7 +1079,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               // push the table around.
               SizedBox(
                 width: 640,
-                height: 46,
+                height: 70,
                 child: AnimatedOpacity(
                   opacity: selected.isEmpty ? 0 : 1,
                   duration: const Duration(milliseconds: 180),
@@ -1070,7 +1092,11 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                                   combo: _lastCombo!.combo,
                                   cards: _lastCombo!.cards,
                                 ))
-                        : _ComboLine(combo: combo, cards: selected),
+                        : _ComboLine(
+                            combo: combo,
+                            cards: selected,
+                            upgrade: table.currentUpgrade,
+                          ),
                   ),
                 ),
               ),
@@ -1154,6 +1180,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       deckLeft: table.deckLeft,
       reshuffles: table.reshuffles,
       onOpenDeck: _openDeckBrowser,
+      deckPicker: _buildDeckPicker(table),
       onDiscard: (card) => _discard(card.id),
       onSeen: (card) => ref.read(cardTableProvider.notifier).markSeen(card.id),
       onHoverChanged: (card) => _hoveredCardNotifier.value = card,
@@ -1867,12 +1894,17 @@ class _LiftedCardInfo extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  '${combo.chips} × ${combo.totalMultiplier.toStringAsFixed(1)}',
-                  style: AppType.mono(
-                    size: 12,
-                    weight: FontWeight.w600,
-                    color: CardVisuals.inkBlack,
+                MultBadge(combo: combo),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    combo.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.sans(
+                      size: 12,
+                      color: CardVisuals.inkMutedOnStock,
+                    ),
                   ),
                 ),
               ],
@@ -2033,12 +2065,42 @@ class _DragSlot extends StatelessWidget {
                       ),
                     ),
                   )
-                : Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: Opacity(
-                      opacity: over ? 0.5 : 1,
-                      child: FittedBox(child: PlayingCard(card: card)),
-                    ),
+                : Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: AnimatedOpacity(
+                          opacity: over ? 0.35 : 1,
+                          duration: const Duration(milliseconds: 140),
+                          child: FittedBox(child: PlayingCard(card: card)),
+                        ),
+                      ),
+                      // Says what letting go will do: the two trade places.
+                      AnimatedOpacity(
+                        opacity: over ? 1 : 0,
+                        duration: const Duration(milliseconds: 140),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: CardVisuals.feltDeep.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: CardVisuals.gold),
+                          ),
+                          child: Text(
+                            'Swap',
+                            style: AppType.sans(
+                              size: 12,
+                              weight: FontWeight.w600,
+                              color: CardVisuals.gold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
           ),
         );
@@ -2378,52 +2440,64 @@ class _PaperMenuRowState extends State<_PaperMenuRow> {
   }
 }
 
-/// Stands in for the agent's model and settings while it connects, or when
-/// it could not start.
-class _LinkChip extends StatelessWidget {
-  final bool failed;
-  final String? reason;
-  final VoidCallback? onRetry;
+/// The project in the top bar's breadcrumb. Clicking it starts a new
+/// session there; nothing is kept until something is sent in it.
+class _ProjectCrumb extends StatefulWidget {
+  final Project project;
+  final VoidCallback onTap;
+  const _ProjectCrumb({required this.project, required this.onTap});
 
-  const _LinkChip.connecting() : failed = false, reason = null, onRetry = null;
-  const _LinkChip.failed({required this.reason, required this.onRetry})
-    : failed = true;
+  @override
+  State<_ProjectCrumb> createState() => _ProjectCrumbState();
+}
+
+class _ProjectCrumbState extends State<_ProjectCrumb> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    final color = failed ? CardVisuals.inkRed : CardVisuals.inkMutedOnStock;
-    final chip = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (failed)
-            DeckIcon(DeckGlyph.refresh, size: 14, color: color)
-          else
-            SizedBox(
-              width: 11,
-              height: 11,
-              child: CircularProgressIndicator(strokeWidth: 1.6, color: color),
-            ),
-          const SizedBox(width: 6),
-          Text(
-            failed ? 'Could not connect · Retry' : 'Connecting…',
-            style: AppType.sans(size: 12.5, color: color),
-          ),
-        ],
-      ),
-    );
-    if (!failed) {
-      return Tooltip(
-        message: 'Models and settings show up once the agent is ready',
-        child: chip,
-      );
-    }
+    final color = _hovered ? CardVisuals.chalk : CardVisuals.chalkMuted;
     return Tooltip(
-      message: reason ?? 'The agent did not start',
+      message: 'New session in ${widget.project.name}',
+      waitDuration: const Duration(milliseconds: 500),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        child: GestureDetector(onTap: onRetry, child: chip),
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: _hovered
+                  ? CardVisuals.chalk.withValues(alpha: 0.08)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ProjectIcon(project: widget.project, size: 16),
+                const SizedBox(width: 7),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Text(
+                    widget.project.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.sans(
+                      size: 14,
+                      weight: FontWeight.w500,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -2819,15 +2893,18 @@ class _SlotOutlinePainter extends CustomPainter {
       oldDelegate.strength != strength;
 }
 
-/// What the hand will send, read in order, with the combo it makes.
+/// What the hand will send, read in order; the hand it makes, said plainly;
+/// and the one card that would make it better.
 class _ComboLine extends StatelessWidget {
   final HandCombo combo;
   final List<PromptCard> cards;
+  final ComboUpgrade? upgrade;
 
-  const _ComboLine({required this.combo, required this.cards});
+  const _ComboLine({required this.combo, required this.cards, this.upgrade});
 
   @override
   Widget build(BuildContext context) {
+    final next = upgrade;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2842,29 +2919,119 @@ class _ComboLine extends StatelessWidget {
             color: CardVisuals.chalk,
           ),
         ),
-        const SizedBox(height: 4),
-        Text.rich(
-          TextSpan(
+        const SizedBox(height: 6),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.25),
+                end: Offset.zero,
+              ).animate(a),
+              child: child,
+            ),
+          ),
+          child: Row(
+            key: ValueKey(combo.name),
+            mainAxisSize: MainAxisSize.min,
             children: [
-              TextSpan(
-                text: combo.name,
+              Text(
+                combo.name,
                 style: AppType.serif(
-                  size: 13.5,
-                  italic: true,
-                  color: CardVisuals.chalkMuted,
+                  size: 15,
+                  weight: FontWeight.w600,
+                  color: CardVisuals.chalk,
                 ),
               ),
-              TextSpan(
-                text: '  ·  ${combo.description}',
-                style: AppType.sans(size: 12, color: CardVisuals.chalkFaint),
+              const SizedBox(width: 8),
+              MultBadge(combo: combo, onFelt: true),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  combo.description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.sans(
+                    size: 12.5,
+                    color: CardVisuals.chalkMuted,
+                  ),
+                ),
               ),
             ],
           ),
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 6),
+        AnimatedOpacity(
+          opacity: next == null ? 0 : 1,
+          duration: const Duration(milliseconds: 180),
+          child: next == null
+              ? const SizedBox(height: 16)
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      next.anySuit ? 'Add any card for ' : 'Add a ',
+                      style: AppType.sans(
+                        size: 12,
+                        color: CardVisuals.chalkFaint,
+                      ),
+                    ),
+                    if (!next.anySuit) ...[
+                      SuitPip(
+                        suit: next.suit,
+                        size: 10,
+                        color: CardVisuals.chalkMuted,
+                      ),
+                      Text(
+                        ' ${CardVisuals.suitRole(next.suit)} card for ',
+                        style: AppType.sans(
+                          size: 12,
+                          color: CardVisuals.chalkFaint,
+                        ),
+                      ),
+                    ],
+                    Text(
+                      '${next.combo.name} ${next.combo.multLabel}',
+                      style: AppType.sans(
+                        size: 12,
+                        weight: FontWeight.w600,
+                        color: CardVisuals.chalkMuted,
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ],
+    );
+  }
+}
+
+/// How much a hand multiplies what the agent gets done, as a small gold
+/// stamp: the one number worth reading before you play.
+class MultBadge extends StatelessWidget {
+  final HandCombo combo;
+  final bool onFelt;
+  const MultBadge({super.key, required this.combo, this.onFelt = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = combo.baseMultiplier > 1;
+    final ink = onFelt
+        ? (strong ? CardVisuals.gold : CardVisuals.chalkMuted)
+        : (strong ? const Color(0xFF8A6A1E) : CardVisuals.inkMutedOnStock);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: ink.withValues(alpha: strong ? 0.14 : 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: ink.withValues(alpha: strong ? 0.5 : 0.25)),
+      ),
+      child: Text(
+        combo.multLabel,
+        style: AppType.mono(size: 11.5, weight: FontWeight.w700, color: ink),
+      ),
     );
   }
 }

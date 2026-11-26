@@ -932,30 +932,24 @@ class _DashedRRect extends CustomPainter {
 
 /// The picked cards as chips. With no table showing, a picked card flies in
 /// from the hand and a removed one flies back.
-/// What the picked cards make: the hand's name and its chips × mult.
+/// What the picked cards make: the hand's name and its multiplier.
 class _HandPreview extends StatelessWidget {
   final HandCombo combo;
   const _HandPreview({required this.combo});
 
   @override
   Widget build(BuildContext context) {
-    final num = AppType.mono(
-      size: 12,
-      weight: FontWeight.w600,
-      color: CardVisuals.inkBlack,
-    );
-    final sign = AppType.mono(size: 12, color: CardVisuals.inkMutedOnStock);
+    final strong = combo.baseMultiplier > 1;
+    const gold = Color(0xFF8A6A1E);
+    final ink = strong ? gold : CardVisuals.inkMutedOnStock;
     return Tooltip(
       message:
-          '${combo.description}\nScores ${combo.chips} × '
-          '${combo.totalMultiplier.toStringAsFixed(1)}, plus what the agent '
-          'gets done.',
+          '${combo.name}: ${combo.description}.\n'
+          'The agent\'s work scores ${combo.multLabel}.',
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 180),
         child: Row(
-          key: ValueKey(
-            '${combo.name}_${combo.chips}_${combo.totalMultiplier}',
-          ),
+          key: ValueKey('${combo.name}_${combo.totalMultiplier}'),
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
@@ -966,10 +960,25 @@ class _HandPreview extends StatelessWidget {
                 color: CardVisuals.inkBlack,
               ),
             ),
-            const SizedBox(width: 8),
-            Text('${combo.chips}', style: num),
-            Text(' × ', style: sign),
-            Text(combo.totalMultiplier.toStringAsFixed(1), style: num),
+            const SizedBox(width: 7),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: ink.withValues(alpha: strong ? 0.12 : 0.07),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: ink.withValues(alpha: strong ? 0.45 : 0.22),
+                ),
+              ),
+              child: Text(
+                combo.multLabel,
+                style: AppType.mono(
+                  size: 11.5,
+                  weight: FontWeight.w700,
+                  color: ink,
+                ),
+              ),
+            ),
           ],
         ),
       ),

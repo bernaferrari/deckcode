@@ -1,4 +1,4 @@
-import 'package:codex_acp/codex_acp.dart' show AcpConfigOption, AcpMode;
+import 'package:acp_client/acp_client.dart' show AcpConfigOption, AcpMode;
 import 'package:equatable/equatable.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
 
@@ -64,9 +64,15 @@ class Session extends Equatable {
 
   bool get isConnected => connectionState == ConnectionState.connected;
 
+  /// Nothing sent and not named yet: a session only becomes real once you do
+  /// something in it. Blank sessions are not saved or listed, and a new one
+  /// replaces them rather than piling up.
+  bool get isBlank => title == null && !history.any((m) => m is UserMessage);
+
   /// The label shown for this session in lists.
-  String get displayTitle =>
-      stripRuleCount(title ?? (history.isEmpty ? 'New session' : name));
+  String get displayTitle => stripRuleCount(
+    title ?? (history.isEmpty ? 'New session' : name),
+  ).replaceFirst(_contextSuffix, '');
 
   /// The permission request the agent is currently waiting on, if any.
   PermissionMessage? get pendingPermission {
@@ -164,5 +170,8 @@ class Session extends Equatable {
 
 /// Older plays were labelled with how many house rules rode along
 /// ("Patch Bug  ·  1 Joker"); that count is noise in titles and bubbles.
+/// "Patch Bug  ·  with Git Diff": the context cards are detail, not title.
+final _contextSuffix = RegExp(r'\s+·\s+with .*$');
+
 String stripRuleCount(String text) =>
     text.replaceAll(RegExp(r'\s+·\s+\d+ Jokers?(?=\n|$)'), '');

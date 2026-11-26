@@ -10,8 +10,8 @@ environment:
   sdk: ">=3.8.0 <4.0.0"
 
 dependencies:
-  codex_acp:
-    path: ../codex_acp
+  acp_client:
+    path: ../acp_client
   flutter:
     sdk: flutter
   code_text_field: ^1.1.0

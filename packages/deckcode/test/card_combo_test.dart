@@ -1,4 +1,4 @@
-import 'package:codex_acp/codex_acp.dart';
+import 'package:acp_client/acp_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +14,7 @@ void main() {
     final verifyCard = fullDeck.firstWhere((c) => c.id == 'diamonds_tests');
     final craftCard = fullDeck.firstWhere((c) => c.id == 'hearts_ui');
 
-    test('detects Ship-Safe Straight for Context + Code + Verify', () {
+    test('detects Safe Ship for Context + Code + Verify', () {
       final activeJokers = defaultJokers.where((j) => j.isActive).toList();
       final combo = ComboDetector.evaluate([
         contextCard,
@@ -22,7 +22,7 @@ void main() {
         verifyCard,
       ], activeJokers);
 
-      expect(combo.name, 'Ship-Safe Straight');
+      expect(combo.name, 'Safe Ship');
       expect(combo.baseMultiplier, 3.0);
       expect(combo.jokerBonus, activeJokers.length * 0.5);
       expect(combo.contextCards, [contextCard]);
@@ -31,7 +31,7 @@ void main() {
       expect(combo.totalScore, greaterThan(0));
     });
 
-    test('detects Royal Pipeline for 4 multi-suit cards', () {
+    test('detects Full House for 4 multi-suit cards', () {
       final combo = ComboDetector.evaluate([
         contextCard,
         codeCard,
@@ -39,7 +39,7 @@ void main() {
         craftCard,
       ], const []);
 
-      expect(combo.name, 'Royal Pipeline');
+      expect(combo.name, 'Full House');
       expect(combo.baseMultiplier, 4.0);
       expect(combo.stepCount, 3);
     });
@@ -159,7 +159,7 @@ void main() {
         notifier.toggleCardSelection('diamonds_tests');
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.textContaining('Ship-Safe Straight'), findsWidgets);
+        expect(find.textContaining('Safe Ship'), findsWidgets);
         expect(find.text('Add Tests'), findsWidgets);
       },
     );
