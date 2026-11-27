@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/theme/syntax.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:deckcode/terminal/widgets/markdown_view.dart';
 import 'dart:io';
 import 'package:deckcode/theme/app_type.dart';
 
@@ -214,16 +214,17 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
                   _controller.isAnimating &&
                   count < total;
 
-              return MarkdownBody(
+              // Not selectable itself: the transcript's SelectionArea is.
+              return MarkdownView(
                 data: text + (isTyping ? '_' : ''),
-                selectable: false, // Defer to parent SelectionArea
-                styleSheet: _buildMarkdownStyle(colorScheme),
-                builders: {
-                  'code': CodeBlockBuilder(
-                    colorScheme: colorScheme,
-                    workingDirectory: widget.workingDirectory,
-                  ),
-                },
+                style: _buildMarkdownStyle(colorScheme),
+                codeBlock: (code, language, filename) => CodeBlock(
+                  code: code,
+                  language: language.isEmpty ? null : language,
+                  filename: filename,
+                  workingDirectory: widget.workingDirectory,
+                  colorScheme: colorScheme,
+                ),
               );
             },
           ),
@@ -256,41 +257,24 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
     );
   }
 
-  MarkdownStyleSheet _buildMarkdownStyle(ColorScheme colorScheme) {
-    return MarkdownStyleSheet(
-      // A hairline, not a slab.
-      horizontalRuleDecoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(
-            color: colorScheme.onSurface.withValues(alpha: 0.12),
-            width: 1,
-          ),
-        ),
-      ),
-      p: TextStyle(
-        fontFamily: 'PlexSans',
-        fontSize: 13.5,
-        height: 1.55,
-        color: colorScheme.onSurface.withValues(alpha: 0.92),
-      ),
-      h1: AppType.serif(
-        size: 21,
-        weight: FontWeight.w600,
-        height: 1.3,
-        color: colorScheme.onSurface,
-      ),
-      h2: AppType.serif(
-        size: 18,
-        weight: FontWeight.w600,
-        height: 1.3,
-        color: colorScheme.onSurface,
-      ),
-      h3: AppType.serif(
-        size: 15.5,
-        weight: FontWeight.w600,
-        height: 1.3,
-        color: colorScheme.onSurface,
-      ),
+  MarkdownStyle _buildMarkdownStyle(ColorScheme colorScheme) {
+    final body = TextStyle(
+      fontFamily: 'PlexSans',
+      fontSize: 13.5,
+      height: 1.55,
+      color: colorScheme.onSurface.withValues(alpha: 0.92),
+    );
+    TextStyle heading(double size) => AppType.serif(
+      size: size,
+      weight: FontWeight.w600,
+      height: 1.3,
+      color: colorScheme.onSurface,
+    );
+    return MarkdownStyle(
+      p: body,
+      h1: heading(21),
+      h2: heading(18),
+      h3: heading(15.5),
       code: TextStyle(
         fontFamily: 'PlexMono',
         fontSize: 12.5,
@@ -299,32 +283,22 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
         ),
         color: colorScheme.onSurface,
       ),
-      codeblockDecoration: BoxDecoration(
-        color: Colors.transparent, // CodeBlock widget handles background
-        borderRadius: BorderRadius.circular(8),
-      ),
-      listBullet: TextStyle(
-        fontFamily: 'PlexSans',
-        fontSize: 13.5,
-        color: colorScheme.onSurface.withValues(alpha: 0.8),
-      ),
       strong: TextStyle(
-        fontFamily: 'PlexSans',
         fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
       ),
       em: TextStyle(
-        fontFamily: 'PlexSans',
         fontStyle: FontStyle.italic,
         color: colorScheme.onSurface.withValues(alpha: 0.8),
       ),
-      a: TextStyle(
-        fontFamily: 'PlexSans',
+      link: TextStyle(
         color: colorScheme.primary,
         decoration: TextDecoration.underline,
         decorationColor: colorScheme.primary.withValues(alpha: 0.3),
       ),
-      blockSpacing: 10.0,
+      // A hairline, not a slab.
+      rule: colorScheme.onSurface.withValues(alpha: 0.12),
+      quoteBar: colorScheme.onSurface.withValues(alpha: 0.2),
     );
   }
 
@@ -396,45 +370,6 @@ class _ActionButton extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Custom code block builder with copy button
-class CodeBlockBuilder extends MarkdownElementBuilder {
-  final ColorScheme colorScheme;
-  final String? workingDirectory;
-
-  CodeBlockBuilder({required this.colorScheme, this.workingDirectory});
-
-  @override
-  Widget? visitElementAfter(element, preferredStyle) {
-    final code = element.textContent;
-    final hasClass = element.attributes['class'] != null;
-
-    // Inline `code` spans should stay inline using MarkdownStyleSheet.code
-    if (!hasClass && !code.contains('\n')) {
-      return null;
-    }
-
-    var language = '';
-    String? filename;
-
-    if (hasClass) {
-      final lg = element.attributes['class']!.replaceFirst('language-', '');
-      final parts = lg.split(':');
-      language = parts[0];
-      if (parts.length > 1) {
-        filename = parts.sublist(1).join(':');
-      }
-    }
-
-    return CodeBlock(
-      code: code,
-      language: language,
-      filename: filename,
-      workingDirectory: workingDirectory,
-      colorScheme: colorScheme,
     );
   }
 }

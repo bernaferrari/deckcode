@@ -4,10 +4,9 @@ import 'package:deckcode/card_mode/card_deck.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:deckcode/card_mode/playing_card.dart';
 import 'package:deckcode/theme/app_type.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:deckcode/app/settings_provider.dart';
 import 'package:deckcode/app/layout_provider.dart';
 import 'package:acp_client/acp_client.dart';
@@ -274,16 +273,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       padding: const EdgeInsets.all(28),
       itemCount: 5,
       itemBuilder: (context, index) {
-        return Container(
-          height: 52,
-          margin: const EdgeInsets.only(bottom: 8),
-          decoration: BoxDecoration(
-            color: Theme.of(
-              context,
-            ).colorScheme.surfaceContainer.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(8),
+        return _Pulse(
+          child: Container(
+            height: 52,
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(
+                context,
+              ).colorScheme.surfaceContainer.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
-        ).animate(onPlay: (c) => c.repeat()).shimmer(duration: 1200.ms);
+        );
       },
     );
   }
@@ -1223,4 +1224,35 @@ class _ClothSwatchState extends State<_ClothSwatch> {
       ),
     );
   }
+}
+
+/// A placeholder that breathes while the real rows load.
+class _Pulse extends StatefulWidget {
+  final Widget child;
+  const _Pulse({required this.child});
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween(
+      begin: 0.45,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
+    child: widget.child,
+  );
 }

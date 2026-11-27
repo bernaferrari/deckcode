@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/projects/projects_provider.dart';
 import 'package:deckcode/theme/app_type.dart';

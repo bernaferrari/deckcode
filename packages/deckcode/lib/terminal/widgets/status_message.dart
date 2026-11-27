@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum StatusType { info, success, warning, error }
 
@@ -48,11 +47,14 @@ class EphemeralStatusWidget extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 16,
-              color: color.withValues(alpha: 0.9),
-            ).animate().scale(duration: 200.ms, curve: Curves.easeOutBack),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutBack,
+              builder: (context, t, child) =>
+                  Transform.scale(scale: t, child: child),
+              child: Icon(icon, size: 16, color: color.withValues(alpha: 0.9)),
+            ),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
@@ -65,79 +67,6 @@ class EphemeralStatusWidget extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class ThinkingIndicator extends StatelessWidget {
-  const ThinkingIndicator({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(
-            16,
-          ).copyWith(topLeft: Radius.zero),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Animated dots
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(3, (index) {
-                return Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    )
-                    .animate(onPlay: (controller) => controller.repeat())
-                    .scale(
-                      delay: (index * 200).ms,
-                      duration: 600.ms,
-                      begin: const Offset(0.5, 0.5),
-                      end: const Offset(1.2, 1.2),
-                      curve: Curves.easeInOut,
-                    )
-                    .then()
-                    .scale(
-                      duration: 600.ms,
-                      begin: const Offset(1.2, 1.2),
-                      end: const Offset(0.5, 0.5),
-                      curve: Curves.easeInOut,
-                    );
-              }),
-            ),
-            const SizedBox(width: 12),
-            Text(
-                  'Thinking...',
-                  style: TextStyle(
-                    fontFamily: 'PlexSans',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                )
-                .animate(onPlay: (c) => c.repeat())
-                .shimmer(
-                  duration: 2.seconds,
-                  color: colorScheme.primary.withValues(alpha: 0.5),
-                ),
           ],
         ),
       ),

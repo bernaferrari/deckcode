@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:acp_client/acp_client.dart';

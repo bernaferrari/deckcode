@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/card_mode/permission_slip.dart' show DiffText;
 import 'package:deckcode/terminal/models/chat_message.dart';
 

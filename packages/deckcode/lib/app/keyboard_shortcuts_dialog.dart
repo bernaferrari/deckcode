@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:flutter/services.dart';
 import 'package:deckcode/app/keyboard_shortcuts.dart';

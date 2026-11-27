@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/models/session.dart' as session;
 import 'package:deckcode/terminal/widgets/thought_block.dart';

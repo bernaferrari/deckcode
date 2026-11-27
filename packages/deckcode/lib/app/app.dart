@@ -2,8 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:deckcode/app/router/app_router.dart';
 import 'package:deckcode/app/settings_provider.dart';
 
-import 'package:flex_color_scheme/flex_color_scheme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -207,36 +206,29 @@ class AppView extends ConsumerWidget {
           onSecondaryContainer: chalk,
         );
 
-    const subThemes = FlexSubThemesData(
-      defaultRadius: 6,
-      buttonMinSize: Size(40, 40),
+    // Controls share one corner and a comfortable minimum target.
+    const radius = BorderRadius.all(Radius.circular(6));
+    const shape = RoundedRectangleBorder(borderRadius: radius);
+    final buttonStyle = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(40, 40)),
+      shape: const WidgetStatePropertyAll(shape),
     );
-
-    final base = brightness == Brightness.light
-        ? FlexThemeData.light(
-            colors: FlexSchemeColor(
-              primary: colorScheme.primary,
-              secondary: colorScheme.secondary,
-              error: colorScheme.error,
-            ),
-            subThemesData: subThemes,
-            surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
-            visualDensity: VisualDensity.standard,
-            fontFamily: 'PlexSans',
-            textTheme: textTheme,
-          )
-        : FlexThemeData.dark(
-            colors: FlexSchemeColor(
-              primary: colorScheme.primary,
-              secondary: colorScheme.secondary,
-              error: colorScheme.error,
-            ),
-            subThemesData: subThemes,
-            surfaceMode: FlexSurfaceMode.highBackgroundLowScaffold,
-            visualDensity: VisualDensity.standard,
-            fontFamily: 'PlexSans',
-            textTheme: textTheme,
-          );
+    final base = ThemeData(
+      brightness: brightness,
+      colorScheme: colorScheme,
+      fontFamily: 'PlexSans',
+      textTheme: textTheme,
+      visualDensity: VisualDensity.standard,
+      filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
+      textButtonTheme: TextButtonThemeData(style: buttonStyle),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: buttonStyle),
+      inputDecorationTheme: const InputDecorationThemeData(
+        border: OutlineInputBorder(borderRadius: radius),
+      ),
+      popupMenuTheme: const PopupMenuThemeData(shape: shape),
+      chipTheme: const ChipThemeData(shape: shape),
+    );
 
     return base.copyWith(
       colorScheme: colorScheme,

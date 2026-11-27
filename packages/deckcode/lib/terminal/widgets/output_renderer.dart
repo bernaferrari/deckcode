@@ -1,13 +1,12 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/terminal_provider.dart';
 import 'package:deckcode/terminal/widgets/rich_message.dart';
 import 'package:deckcode/terminal/widgets/status_message.dart';
-import 'package:deckcode/terminal/widgets/tool_call_widget.dart'
-    hide ThinkingIndicator;
+import 'package:deckcode/terminal/widgets/tool_call_widget.dart';
 import 'package:deckcode/terminal/widgets/plan_widget.dart';
 import 'package:deckcode/terminal/widgets/thought_block.dart';
 import 'package:deckcode/terminal/widgets/welcome_screen.dart';

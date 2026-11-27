@@ -4,7 +4,7 @@ import 'dart:math' as math;
 
 import 'package:acp_client/acp_client.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/app/settings_provider.dart';
@@ -18,8 +18,7 @@ import 'package:deckcode/terminal/widgets/plan_widget.dart';
 import 'package:deckcode/terminal/widgets/rich_message.dart';
 import 'package:deckcode/terminal/widgets/status_message.dart';
 import 'package:deckcode/terminal/widgets/thought_block.dart';
-import 'package:deckcode/terminal/widgets/tool_call_widget.dart'
-    hide ThinkingIndicator;
+import 'package:deckcode/terminal/widgets/tool_call_widget.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'package:deckcode/theme/deck_icons.dart';
 import 'card_deck.dart';

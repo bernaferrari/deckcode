@@ -1,6 +1,6 @@
 import 'package:acp_client/acp_client.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/app/settings_provider.dart';
 import 'package:deckcode/theme/app_type.dart';

@@ -1,5 +1,5 @@
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/home/home_panel.dart';
 import 'package:deckcode/details/details_screen.dart';
 import 'package:deckcode/terminal/terminal_panel.dart';
