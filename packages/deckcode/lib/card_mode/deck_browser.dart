@@ -160,11 +160,15 @@ class _DeckLayerState extends State<_DeckLayer>
 
 enum _Filter { all, context, code, verify, craft, skills }
 
-String _countLine(List<PromptCard> catalog) {
+/// "19 cards · 13 in the pile": the same count the pile shows on the table.
+String _countLine(List<PromptCard> catalog, Set<String> out) {
   final skills = catalog.where((c) => c.source == CardSource.skill).length;
   final cards = catalog.length - skills;
+  final left = catalog
+      .where((c) => c.source != CardSource.skill && !out.contains(c.id))
+      .length;
   return [
-    '$cards cards',
+    left == cards ? '$cards cards' : '$cards cards · $left in the pile',
     if (skills > 0) '$skills ${skills == 1 ? 'skill' : 'skills'}',
   ].join(' and ');
 }
@@ -346,7 +350,10 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
-                        '${_countLine(widget.catalog)}  ·  pick one to play it',
+                        _countLine(widget.catalog, {
+                          ...widget.inHand,
+                          ...widget.discarded,
+                        }),
                         style: AppType.sans(
                           size: 12,
                           color: CardVisuals.chalkFaint,
@@ -404,7 +411,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
               _Footer(
                 card: reader ? null : _hovered,
                 hint: reader
-                    ? 'Click a card to play it, or drag it onto the table'
+                    ? 'Click to play · drag onto the table'
                     : 'Hover a card to read what it tells the agent',
                 query: query,
                 hasResults: results.isNotEmpty,
@@ -1096,7 +1103,7 @@ class _Reader extends StatelessWidget {
     final status = inHand
         ? 'In your hand'
         : discarded
-        ? 'Discarded, back at the reshuffle'
+        ? 'Discarded'
         : 'In the deck';
     return Column(
       key: ValueKey(card.id),
@@ -1159,7 +1166,7 @@ class _Reader extends StatelessWidget {
         Container(height: 1, color: CardVisuals.rule),
         const SizedBox(height: 12),
         Text(
-          'WHAT IT TELLS THE AGENT',
+          'PROMPT',
           style: AppType.sans(
             size: 9.5,
             weight: FontWeight.w700,
@@ -1226,21 +1233,11 @@ class _ReaderEmpty extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'Hover a card to read it',
+            'Hover a card to see its prompt',
             style: AppType.serif(
               size: 16,
               weight: FontWeight.w600,
               color: CardVisuals.chalkMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Its whole prompt shows here,\nword for word.',
-            textAlign: TextAlign.center,
-            style: AppType.sans(
-              size: 12,
-              color: CardVisuals.chalkFaint,
-              height: 1.4,
             ),
           ),
         ],

@@ -19,6 +19,11 @@ void main() {
     CardBack.current.addListener(count);
     addTearDown(() => CardBack.current.removeListener(count));
 
+    // Let the saved settings load first, or they land after the change.
+    while (container.read(settingsProvider).isLoading) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    repaints = 0;
     container.read(settingsProvider.notifier).setCardBack(CardBack.deco);
     await Future<void>.delayed(Duration.zero);
 

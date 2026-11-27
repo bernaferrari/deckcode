@@ -446,8 +446,8 @@ class _SuggestedGoalState extends State<SuggestedGoal> {
       children: [
         Tooltip(
           message:
-              '${goal.why}\n$steps\n\nStart hands it to the agent, which keeps '
-              'going until every check clears.',
+              '${goal.why}\n$steps\nThe agent keeps working until every check '
+              'passes.',
           waitDuration: const Duration(milliseconds: 400),
           child: MouseRegion(
             cursor: SystemMouseCursors.click,

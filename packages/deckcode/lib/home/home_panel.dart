@@ -105,7 +105,9 @@ class _WideSidebar extends ConsumerWidget {
     final projects = ref.watch(projectsProvider);
     final groups = groupSessionsByProject([
       for (final s in terminal.sessions)
-        if (!s.isBlank) s,
+        // The open session always shows, even before its first prompt:
+        // the sidebar says where you are.
+        if (!s.isBlank || s.id == terminal.activeSessionId) s,
     ], projects);
 
     return Column(
@@ -196,41 +198,26 @@ class _WideSidebar extends ConsumerWidget {
                   sessions: sessions,
                   activeSessionId: terminal.activeSessionId,
                 ),
-              // Nothing yet: say what goes here and how to start.
+              // Nothing yet: one plain way in.
               if (groups.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-                  child: Text.rich(
-                    TextSpan(
-                      style: AppType.sans(
-                        size: 12.5,
-                        color: colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.75,
+                _SidebarRow(
+                  onTap: () => addProjectAndStart(ref),
+                  child: Row(
+                    children: [
+                      DeckIcon(
+                        DeckGlyph.folderPlus,
+                        size: 15,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Open a folder',
+                        style: AppType.sans(
+                          size: 13,
+                          color: colorScheme.onSurfaceVariant,
                         ),
-                      ).copyWith(height: 1.45),
-                      children: [
-                        const TextSpan(text: 'No sessions yet. '),
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.baseline,
-                          baseline: TextBaseline.alphabetic,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: GestureDetector(
-                              onTap: () => addProjectAndStart(ref),
-                              child: Text(
-                                'Add a folder',
-                                style: AppType.sans(
-                                  size: 12.5,
-                                  weight: FontWeight.w600,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const TextSpan(text: ' to play in another project.'),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -580,7 +567,9 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
                         onTapOutside: (_) => _finishRename(),
                       )
                     : Text(
-                        session.displayTitle,
+                        // Matches the title bar until the first prompt
+                        // names it.
+                        session.isBlank ? 'New hand' : session.displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppType.sans(

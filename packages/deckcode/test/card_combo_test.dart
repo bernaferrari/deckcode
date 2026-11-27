@@ -150,7 +150,7 @@ void main() {
 
         expect(find.text('New hand'), findsOneWidget);
         expect(find.text('House rules'), findsOneWidget);
-        expect(find.text('deal a sample hand'), findsOneWidget);
+        expect(find.text('Deal a sample hand'), findsOneWidget);
 
         // Select 3 cards programmatically via notifier to verify live Combo HUD
         final notifier = container.read(cardTableProvider.notifier);

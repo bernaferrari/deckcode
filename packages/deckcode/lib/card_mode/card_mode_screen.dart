@@ -1072,6 +1072,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 slots: table.slotCards,
                 inHand: {for (final c in table.hand) c.id},
                 combo: combo,
+                upgrade: table.currentUpgrade,
                 enabled: true,
                 armed: _dragOverTable,
                 onPlace: (id, index) =>
@@ -1098,7 +1099,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            'Drag cards up or press 1–${table.handInReach.length.clamp(1, 9)} to pick, or',
+                            'Drag a card up, or press 1–${table.handInReach.length.clamp(1, 9)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppType.sans(
@@ -1107,14 +1108,16 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                             ),
                           ),
                         ),
-                        // The link's hover pill pads it; pull it in so the
-                        // gap reads as one space.
-                        Transform.translate(
-                          offset: const Offset(-6, 0),
-                          child: TableLink(
-                            label: 'deal a sample hand',
-                            onTap: _selectSampleHand,
+                        Text(
+                          '  ·',
+                          style: AppType.sans(
+                            size: 12.5,
+                            color: CardVisuals.chalkFaint,
                           ),
+                        ),
+                        TableLink(
+                          label: 'Deal a sample hand',
+                          onTap: _selectSampleHand,
                         ),
                       ],
                     ),
@@ -1458,7 +1461,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                           )
                         else if (end.chipsOnly && end.score.total > 0)
                           Tooltip(
-                            message: 'Chips this turn added to the session',
+                            message: 'Chips earned this turn',
                             child: ChipBadge(
                               value: end.score.total,
                               size: 11.5,
@@ -2376,7 +2379,7 @@ class _WorkFoldViewState extends State<_WorkFoldView> {
                         ),
                       ),
                       Tooltip(
-                        message: 'Chips this turn added to the session',
+                        message: 'Chips earned this turn',
                         child: Opacity(
                           opacity: 0.8,
                           child: ChipBadge(
@@ -2795,6 +2798,10 @@ class _PlaySlots extends StatefulWidget {
   /// Cards still in the hand; only those fly back when taken off a slot.
   final Set<String> inHand;
   final HandCombo combo;
+
+  /// The suit that would most improve the hand, hinted on the next open
+  /// slot.
+  final ComboUpgrade? upgrade;
   final bool enabled;
   final void Function(String cardId, int index) onPlace;
   final ValueChanged<String> onReturn;
@@ -2806,16 +2813,18 @@ class _PlaySlots extends StatefulWidget {
     required this.slots,
     required this.inHand,
     required this.combo,
+    this.upgrade,
     required this.onPlace,
     required this.onReturn,
     this.enabled = true,
     this.armed = false,
   });
 
-  static const double slotWidth = 104;
+  // The size cards are in the hand, so a played card doesn't shrink.
+  static const double slotWidth = PlayingCard.standardWidth;
   static const double slotHeight =
       slotWidth * PlayingCard.standardHeight / PlayingCard.standardWidth;
-  static const double gap = 16;
+  static const double gap = 18;
 
   @override
   State<_PlaySlots> createState() => _PlaySlotsState();
@@ -2887,6 +2896,16 @@ class _PlaySlotsState extends State<_PlaySlots> {
     const h = _PlaySlots.slotHeight;
     final count = slots.length;
 
+    // What the next open slot suggests: context to open a hand, since
+    // every step shares it; after that, the suit that would improve it.
+    CardSuit? hintFor(int i) {
+      if (i != _firstOpen) return null;
+      if (placed == 0) return CardSuit.clubs;
+      final next = widget.upgrade;
+      if (next == null || next.anySuit) return null;
+      return next.suit;
+    }
+
     return SizedBox(
       width: _x(count - 1) + w,
       height: h + 8 + 14,
@@ -2925,16 +2944,33 @@ class _PlaySlotsState extends State<_PlaySlots> {
                           child: AnimatedOpacity(
                             opacity: open ? 1 : 0,
                             duration: Duration(milliseconds: open ? 140 : 90),
-                            child: Text(
-                              '${i + 1}',
-                              style: AppType.serif(
-                                size: 24,
-                                color: widget.armed && i == _firstOpen
-                                    ? CardVisuals.chalk.withValues(alpha: 0.6)
-                                    : CardVisuals.chalk.withValues(
-                                        alpha: _over == i ? 0.5 : 0.2,
-                                      ),
-                              ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${i + 1}',
+                                  style: AppType.serif(
+                                    size: 24,
+                                    color: widget.armed && i == _firstOpen
+                                        ? CardVisuals.chalk.withValues(
+                                            alpha: 0.6,
+                                          )
+                                        : CardVisuals.chalk.withValues(
+                                            alpha: _over == i ? 0.5 : 0.2,
+                                          ),
+                                  ),
+                                ),
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 200),
+                                  child: switch (hintFor(i)) {
+                                    final suit? => _SlotHint(
+                                      key: ValueKey(suit),
+                                      suit: suit,
+                                    ),
+                                    null => const SizedBox(height: 30),
+                                  },
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -3034,6 +3070,37 @@ class _PlaySlotsState extends State<_PlaySlots> {
                 builder: (context, _, _) => const SizedBox.expand(),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A faint suit and the role it plays, printed on an empty slot like the
+/// markings on a card table.
+class _SlotHint extends StatelessWidget {
+  final CardSuit suit;
+  const _SlotHint({super.key, required this.suit});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = CardVisuals.chalk.withValues(alpha: 0.34);
+    return SizedBox(
+      height: 30,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          SuitPip(suit: suit, size: 10, color: color),
+          const SizedBox(height: 4),
+          Text(
+            CardVisuals.suitRole(suit).toUpperCase(),
+            style: AppType.sans(
+              size: 9,
+              weight: FontWeight.w700,
+              letterSpacing: 1.3,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
