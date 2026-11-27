@@ -1,5 +1,3 @@
-import 'dart:ui' show FontVariation;
-
 import 'package:flutter/painting.dart';
 
 /// Bundled typefaces: Libre Caslon for cards and headings, IBM Plex for

@@ -102,11 +102,9 @@ class CardQueue extends _$CardQueue {
   }
 
   /// Reorder cards in the queue
+  /// [newIndex] is where the item ends up once removed from [oldIndex].
   void reorder(int oldIndex, int newIndex) {
     final items = List<QueuedCard>.from(state.items);
-    if (oldIndex < newIndex) {
-      newIndex -= 1;
-    }
     final item = items.removeAt(oldIndex);
     items.insert(newIndex, item);
     state = state.copyWith(items: items);

@@ -21,10 +21,10 @@ class QueueBuilder extends ConsumerWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
+        border: Border.all(color: colorScheme.outline.withValues(alpha: 0.2)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withValues(alpha: 0.15),
             blurRadius: 20,
             offset: const Offset(0, 4),
           ),
@@ -111,7 +111,7 @@ class QueueBuilder extends ConsumerWidget {
                   Icon(
                     Icons.inbox_outlined,
                     size: 48,
-                    color: colorScheme.outline.withOpacity(0.5),
+                    color: colorScheme.outline.withValues(alpha: 0.5),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -136,7 +136,7 @@ class QueueBuilder extends ConsumerWidget {
                 shrinkWrap: true,
                 buildDefaultDragHandles: false,
                 itemCount: queueState.items.length,
-                onReorder: (oldIndex, newIndex) {
+                onReorderItem: (oldIndex, newIndex) {
                   ref
                       .read(cardQueueProvider.notifier)
                       .reorder(oldIndex, newIndex);
@@ -166,7 +166,9 @@ class QueueBuilder extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: colorScheme.outline.withOpacity(0.2)),
+                  top: BorderSide(
+                    color: colorScheme.outline.withValues(alpha: 0.2),
+                  ),
                 ),
               ),
               child: Row(
@@ -299,11 +301,11 @@ class _QueueItem extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: isRunning
-            ? colorScheme.primaryContainer.withOpacity(0.3)
+            ? colorScheme.primaryContainer.withValues(alpha: 0.3)
             : isCompleted
             ? colorScheme.surfaceContainerLow
             : isFailed
-            ? colorScheme.errorContainer.withOpacity(0.3)
+            ? colorScheme.errorContainer.withValues(alpha: 0.3)
             : colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(10),
         border: isRunning
@@ -320,7 +322,7 @@ class _QueueItem extends StatelessWidget {
               child: Icon(
                 Icons.drag_indicator,
                 size: 20,
-                color: colorScheme.outline.withOpacity(0.5),
+                color: colorScheme.outline.withValues(alpha: 0.5),
               ),
             ),
           ),
