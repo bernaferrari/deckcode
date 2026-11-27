@@ -414,6 +414,133 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => false;
 }
 
+/// A goal the table suggests but nobody has started, as a quiet line in
+/// the composer's toolbar rather than a strip of its own. Once started it
+/// becomes the [GoalBar] docked above.
+class SuggestedGoal extends StatefulWidget {
+  final TableGoal goal;
+  final VoidCallback onStart;
+  final VoidCallback onSwap;
+  const SuggestedGoal({
+    super.key,
+    required this.goal,
+    required this.onStart,
+    required this.onSwap,
+  });
+
+  @override
+  State<SuggestedGoal> createState() => _SuggestedGoalState();
+}
+
+class _SuggestedGoalState extends State<SuggestedGoal> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final goal = widget.goal;
+    final ink = CardVisuals.inkBlack;
+    final muted = CardVisuals.inkMutedOnStock;
+    final steps = goal.checks.map((c) => c.label).join('  →  ');
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Tooltip(
+          message:
+              '${goal.why}\n$steps\n\nStart hands it to the agent, which keeps '
+              'going until every check clears.',
+          waitDuration: const Duration(milliseconds: 400),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                widget.onStart();
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                height: 28,
+                padding: const EdgeInsets.fromLTRB(9, 0, 4, 0),
+                decoration: BoxDecoration(
+                  color: ink.withValues(alpha: _hovered ? 0.07 : 0.035),
+                  borderRadius: BorderRadius.circular(
+                    CardVisuals.controlRadius,
+                  ),
+                  border: Border.all(color: CardVisuals.stockEdge),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DeckIcon(DeckGlyph.flag, size: 14, color: muted),
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 220),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: Text(
+                          key: ValueKey(goal.id),
+                          goal.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.sans(size: 12.5, color: ink),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      padding: const EdgeInsets.fromLTRB(5, 2, 8, 2),
+                      decoration: BoxDecoration(
+                        color: _hovered ? ink : ink.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DeckIcon(
+                            DeckGlyph.play,
+                            size: 12,
+                            color: _hovered ? CardVisuals.stock : ink,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            'Start goal',
+                            style: AppType.sans(
+                              size: 11.5,
+                              weight: FontWeight.w600,
+                              color: _hovered ? CardVisuals.stock : ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        Tooltip(
+          message: 'Suggest a different goal',
+          waitDuration: const Duration(milliseconds: 400),
+          child: IconButton(
+            onPressed: widget.onSwap,
+            visualDensity: VisualDensity.compact,
+            iconSize: 15,
+            style: IconButton.styleFrom(
+              minimumSize: const Size(28, 28),
+              padding: EdgeInsets.zero,
+            ),
+            icon: DeckIcon(DeckGlyph.sync, size: 15, color: muted),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _BarAction extends StatefulWidget {
   final DeckGlyph icon;
   final String tooltip;
@@ -1001,8 +1128,8 @@ class _JokerOfferCardState extends State<JokerOfferCard>
         width: 336,
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
         decoration: BoxDecoration(
-          color: Color.lerp(CardVisuals.feltDeep, Colors.black, 0.25),
-          borderRadius: BorderRadius.circular(14),
+          color: CardVisuals.panel,
+          borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
           border: Border.all(color: accent.withValues(alpha: 0.45)),
           boxShadow: [
             BoxShadow(
@@ -1086,8 +1213,8 @@ class _JokerOfferCardState extends State<JokerOfferCard>
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            Icon(
-                              Icons.auto_awesome_rounded,
+                            DeckIcon(
+                              DeckGlyph.bulb,
                               size: 12,
                               color: accent.withValues(alpha: 0.9),
                             ),

@@ -75,9 +75,7 @@ class _RepoChipState extends State<RepoChip> {
       controller: _controller,
       alignmentOffset: const Offset(-200, 10),
       style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(
-          Color.lerp(CardVisuals.feltDeep, Colors.black, 0.35),
-        ),
+        backgroundColor: WidgetStatePropertyAll(CardVisuals.panel),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(8),
         shadowColor: WidgetStatePropertyAll(
@@ -86,8 +84,8 @@ class _RepoChipState extends State<RepoChip> {
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: CardVisuals.chalk.withValues(alpha: 0.1)),
+            borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
+            side: BorderSide(color: CardVisuals.panelEdge),
           ),
         ),
       ),
@@ -285,17 +283,11 @@ class _Summary extends StatelessWidget {
     this.compact = false,
   });
 
-  static String _short(int n) {
-    if (n < 1000) return '$n';
-    final k = n / 1000;
-    return '${k >= 100 ? k.round() : k.toStringAsFixed(1)}k';
-  }
-
   @override
   Widget build(BuildContext context) {
     final branch = repo.branch ?? 'detached';
     final label = compact ? branch : [?repo.name, branch].join(' · ');
-    final count = compact ? _short : (int n) => '$n';
+    final count = compact ? RepoSnapshot.shortCount : (int n) => '$n';
     return Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       children: [

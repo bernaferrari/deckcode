@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:flutter/services.dart';
 import 'package:deckcode/app/keyboard_shortcuts.dart';
 
@@ -19,7 +20,10 @@ class KeyboardShortcutsDialog extends StatelessWidget {
 
     return Dialog(
       backgroundColor: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CardVisuals.dialogRadius),
+        side: BorderSide(color: CardVisuals.panelEdge),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400, maxHeight: 500),
         child: Padding(
@@ -167,7 +171,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: colorScheme.outlineVariant.withValues(alpha: 0.5),
               ),

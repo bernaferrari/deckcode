@@ -22,7 +22,7 @@ IconData jokerIcon(JokerCard joker) => switch (joker.iconId) {
   'crown' => Icons.workspace_premium_outlined,
   'shield_check' => Icons.verified_user_outlined,
   'check_circle' => Icons.task_alt_rounded,
-  _ => Icons.auto_awesome_outlined,
+  _ => Icons.style_outlined,
 };
 
 /// A rule printed as a small card: an accent band, its emblem, and a corner
@@ -61,7 +61,7 @@ class JokerArt extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: !up
-            ? const CustomPaint(painter: CardBackPainter())
+            ? CustomPaint(painter: CardBackPainter())
             : Stack(
                 children: [
                   // A printed frame in the rule's colour.
@@ -429,7 +429,9 @@ class _RulesPanel extends StatelessWidget {
                   color: CardVisuals.stock,
                   elevation: 12,
                   shadowColor: Colors.black,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(
+                    CardVisuals.popoverRadius,
+                  ),
                   child: SizedBox(
                     width: 340,
                     child: Padding(
@@ -659,8 +661,7 @@ class _LockedRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              '$count more to earn. Clearing a goal wins one, and the table '
-              'offers rules for what you keep asking for.',
+              '$count more to unlock. Finish a suggested goal to win one.',
               style: AppType.sans(
                 size: 11.5,
                 color: CardVisuals.inkMutedOnStock,

@@ -77,7 +77,7 @@ void main() {
         jokers: defaultJokers,
       );
 
-      expect(yaml, contains('name: "Ship-Safe Deck"'));
+      expect(yaml, contains('name: "Balanced Deck"'));
       expect(yaml, contains('jokers:'));
       expect(yaml, contains('id: joker_tdd'));
       expect(yaml, contains('cards:'));

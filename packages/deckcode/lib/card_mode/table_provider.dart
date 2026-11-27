@@ -629,6 +629,51 @@ class CardTableNotifier extends Notifier<CardTableState> {
     _setGoal(goal);
   }
 
+  /// Suggested cards are printed with a fixed rank, so three of them could
+  /// all be K♦. No two cards of a suit share a rank in a real hand: a live
+  /// card that collides takes the next free one down (and keeps it after).
+  List<PromptCard> _distinctRanks(
+    List<PromptCard> hand,
+    Map<String, PromptCard> before,
+  ) {
+    const order = [
+      CardRank.king,
+      CardRank.queen,
+      CardRank.jack,
+      CardRank.ten,
+      CardRank.nine,
+      CardRank.eight,
+      CardRank.seven,
+      CardRank.six,
+      CardRank.five,
+      CardRank.four,
+      CardRank.three,
+      CardRank.two,
+    ];
+    final taken = <(CardSuit, CardRank)>{
+      for (final c in hand)
+        if (!_isLive(c)) (c.suit, c.rank),
+    };
+    return [
+      for (final c in hand)
+        if (!_isLive(c))
+          c
+        else
+          () {
+            final kept = before[c.id]?.rank ?? c.rank;
+            var rank = kept;
+            if (taken.contains((c.suit, rank))) {
+              rank = order.firstWhere(
+                (r) => !taken.contains((c.suit, r)),
+                orElse: () => kept,
+              );
+            }
+            taken.add((c.suit, rank));
+            return rank == c.rank ? c : c.copyWith(rank: rank);
+          }(),
+    ];
+  }
+
   /// Puts the current loot and repo cards at the front of the hand.
   void _dealLive() {
     final repoCards = Dealer.repoCards(
@@ -665,6 +710,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     if (hand.length < Dealer.handSize) {
       hand = [...hand, ..._draw(Dealer.handSize - hand.length, hand)];
     }
+    hand = _distinctRanks(hand, before);
 
     final changed =
         hand.length != state.hand.length ||
@@ -955,7 +1001,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     required String title,
     required String prompt,
     required CardSuit suit,
-    String subtitle = 'Custom forged move',
+    String subtitle = 'Custom move',
   }) {
     final custom = PromptCard.custom(
       title: title.trim(),
@@ -1427,6 +1473,22 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
     final terminal = ref.read(terminalProvider.notifier);
     final shell = _connectedAgentId == 'local';
+    // A hand of several cards is named for all of them, as the table showed
+    // it, not just for its first step.
+    final named = [...combo.contextCards, ...combo.actionCards];
+    if (named.length > 1) {
+      final session = ref
+          .read(terminalProvider)
+          .sessions
+          .where((s) => s.id == _activeSessionId)
+          .firstOrNull;
+      if (session != null && session.title == null) {
+        terminal.renameSession(
+          session.id,
+          named.map((c) => c.title).join(' → '),
+        );
+      }
+    }
 
     for (int i = 0; i < stepsToRun.length; i++) {
       if (!current()) return false;

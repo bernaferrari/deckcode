@@ -128,8 +128,10 @@ class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
     // 3. Build markdown response reflecting active Jokers
     final buffer = StringBuffer(scenario.responseMarkdown);
     if (activeJokers.isNotEmpty) {
+      // A blank line first: `---` right under a paragraph would make that
+      // paragraph a heading.
       buffer.writeln();
-      buffer.writeln('---');
+      buffer.writeln();
       buffer.writeln(
         '**House rules:** ${activeJokers.map((j) => '`$j`').join(' · ')}',
       );
@@ -191,7 +193,42 @@ class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
         .trim()
         .split('\n\n')
         .last;
-    final kind = kindOf(ask);
+    var kind = kindOf(ask);
+    // Looking for bugs is not fixing them: a hunt reports what it found and
+    // leaves the patch to the step that asks for one.
+    if (kind == 'bug' &&
+        !ask.contains('fix') &&
+        (ask.contains('subtle bugs') ||
+            ask.contains('race') ||
+            ask.contains('hunt'))) {
+      kind = 'hunt';
+    }
+
+    if (kind == 'hunt') {
+      return const _DemoScenario(
+        planSteps: [
+          '- [x] Read the changed files around session state',
+          '- [x] Trace how streaming updates reach listeners',
+          '- [x] Rank what could break, worst first',
+        ],
+        tools: [
+          _DemoTool(
+            title: 'run_command · git diff --stat',
+            output: ' 3 files changed, 64 insertions(+), 18 deletions(-)',
+          ),
+          _DemoTool(
+            title: 'read_file · lib/terminal/models/session.dart',
+            output: 'Read 212 lines · props compare history.length',
+          ),
+        ],
+        responseMarkdown: '''### Two Bugs Found
+
+1. **Missed streaming updates.** `Session.props` compares `history.length`, so a reply that grows in place looks unchanged and `select()` listeners never rebuild.
+2. **Stale status line.** `statusMessage` is not in `props` either, so "Thinking…" can stick after a turn ends.
+
+Nothing is patched yet. Both live in `session.dart`; a fix is a one-line change to `props`.''',
+      );
+    }
 
     if (kind == 'test') {
       return const _DemoScenario(
@@ -281,7 +318,7 @@ Found a subtle state-equality bug where in-place token streaming kept `history.l
 + List<Object?> get props => [id, name, connectionState, history, statusMessage];
 ```
 
-Verified with analyzer and streaming playback — updates now trigger immediately on every chunk.''',
+Checked with the analyzer and a streaming replay: every chunk now triggers an update.''',
       );
     }
 

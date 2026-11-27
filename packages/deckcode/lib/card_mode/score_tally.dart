@@ -189,10 +189,10 @@ class _HandTallyState extends State<HandTally>
   Widget build(BuildContext context) {
     final operand = AppType.mono(
       size: 12.5,
-      weight: FontWeight.w500,
-      color: CardVisuals.chalkMuted,
+      weight: FontWeight.w600,
+      color: CardVisuals.chalk,
     );
-    final sign = AppType.mono(size: 12.5, color: CardVisuals.chalkFaint);
+    final sign = AppType.mono(size: 12.5, color: CardVisuals.chalkMuted);
     return Tooltip(
       message: _why,
       child: AnimatedBuilder(
@@ -202,16 +202,20 @@ class _HandTallyState extends State<HandTally>
           final chips = (widget.chips * _seg(t, 0, 0.4)).round();
           final mult = 1 + (widget.mult - 1) * _seg(t, 0.3, 0.6);
           final land = _seg(t, 0.62, 1, Curves.easeOutBack);
-          final total = (widget.chips * widget.mult).round();
+          final exact = widget.chips * widget.mult;
+          final total = exact.round();
           // Reads as a sum: what the work earned, times how well the hand
-          // was played, equals the chips won.
+          // was played, equals the chips won. Rounded payouts say so.
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text('$chips', style: operand),
               Text(' × ', style: sign),
-              Text(mult.toStringAsFixed(1), style: operand),
-              Text(' = ', style: sign),
+              Text(
+                mult.toStringAsFixed(_decimals(widget.mult)),
+                style: operand,
+              ),
+              Text(exact == total ? ' = ' : ' ≈ ', style: sign),
               Opacity(
                 opacity: land.clamp(0.0, 1.0),
                 child: Transform.scale(
@@ -232,7 +236,16 @@ class _HandTallyState extends State<HandTally>
 class ChipBadge extends StatelessWidget {
   final int value;
   final double size;
-  const ChipBadge({super.key, required this.value, this.size = 13});
+
+  /// Writes the value as a gain, "+100": chips a turn added to the pot,
+  /// as opposed to a running total.
+  final bool gain;
+  const ChipBadge({
+    super.key,
+    required this.value,
+    this.size = 13,
+    this.gain = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -252,7 +265,7 @@ class ChipBadge extends StatelessWidget {
           ),
           SizedBox(width: size * 0.45),
           Text(
-            '$value',
+            gain ? '+$value' : '$value',
             style: AppType.mono(
               size: size,
               weight: FontWeight.w700,
@@ -300,4 +313,12 @@ class _GoldChipPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GoldChipPainter old) => false;
+}
+
+/// How many decimals a multiplier needs, up to two: 4, 3.5, 2.25. The
+/// count-up uses the same, so the line keeps its width.
+int _decimals(double m) {
+  final two = m.toStringAsFixed(2);
+  if (two.endsWith('00')) return 0;
+  return two.endsWith('0') ? 1 : 2;
 }

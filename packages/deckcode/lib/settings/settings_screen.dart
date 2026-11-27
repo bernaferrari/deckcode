@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:deckcode/services/settings_service.dart';
 import 'package:deckcode/card_mode/card_deck.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:deckcode/card_mode/playing_card.dart';
@@ -8,6 +9,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:deckcode/app/settings_provider.dart';
+import 'package:deckcode/app/layout_provider.dart';
 import 'package:acp_client/acp_client.dart';
 import 'package:deckcode/settings/registry_browser.dart';
 import 'package:deckcode/theme/agent_mark.dart';
@@ -49,7 +51,7 @@ class _SettingsDialog extends StatelessWidget {
             shadowColor: Colors.black,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(CardVisuals.dialogRadius),
               side: BorderSide(color: colorScheme.outlineVariant),
             ),
             child: const SettingsScreen(inDialog: true),
@@ -73,6 +75,12 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   _Section _section = _Section.agents;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(settingsProvider.notifier).checkInstalled();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,13 +110,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               _NavRow(
-                glyph: DeckGlyph.sparkle,
+                glyph: DeckGlyph.cpu,
                 label: 'Agents',
                 selected: _section == _Section.agents,
                 onTap: () => setState(() => _section = _Section.agents),
               ),
               _NavRow(
-                glyph: DeckGlyph.sliders,
+                glyph: DeckGlyph.cards,
                 label: 'Appearance',
                 selected: _section == _Section.appearance,
                 onTap: () => setState(() => _section = _Section.appearance),
@@ -132,8 +140,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       child: switch (_section) {
                         _Section.agents => _title(
                           'Agents',
-                          'Switch on the ones you use. Hover one to see '
-                              'the command it runs.',
+                          'Switch on the ones you use. The Demo agent and '
+                              'Local shell are always there.',
                           colorScheme,
                         ),
                         _Section.appearance => _title(
@@ -171,6 +179,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             _Section.agents => _agents(settings, colorScheme),
                             _Section.appearance => [
                               _buildColorPicker(context, ref),
+                              const SizedBox(height: 26),
+                              _buildCardBacks(context, ref),
+                              const SizedBox(height: 26),
+                              _buildSidebarChoice(context, ref),
                             ],
                           },
                         ),
@@ -224,6 +236,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             if (i > 0) const SizedBox(height: 2),
             _AgentRow(
               agent: agent,
+              installed: settings.installed[agent.id],
               first: i == 0,
               last: i == all.length - 1,
               onToggle: (on) =>
@@ -288,13 +301,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           backgroundColor: Theme.of(
             context,
           ).colorScheme.surface.withValues(alpha: 0.9),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(CardVisuals.dialogRadius),
+          ),
           title: Text(
             'Add by command',
-            style: TextStyle(
-              fontFamily: 'PlexSans',
-              fontWeight: FontWeight.w600,
-            ),
+            style: AppType.sans(size: 16, weight: FontWeight.w600),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -302,7 +314,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               TextField(
                 controller: nameController,
                 decoration: InputDecoration(
-                  labelText: 'Agent Name',
+                  labelText: 'Name',
                   hintText: 'e.g., My Agent',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
@@ -380,24 +392,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildColorPicker(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(settingsProvider).selectedColorIndex;
-    final cs = Theme.of(context).colorScheme;
+  Widget _buildCardBacks(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(settingsProvider).cardBack;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Table cloth',
-          style: AppType.sans(
-            size: 13,
-            weight: FontWeight.w600,
-            color: cs.onSurface,
+        const _SectionHeader(
+          title: 'Card backs',
+          subtitle:
+              'Printed on the deck, the cards being dealt and the jokers.',
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            for (final (i, back) in CardBack.values.indexed) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: _BackChoice(
+                  back: back,
+                  selected: back == selected,
+                  onTap: () =>
+                      ref.read(settingsProvider.notifier).setCardBack(back),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSidebarChoice(BuildContext context, WidgetRef ref) {
+    final compact = ref.watch(layoutProvider);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        const Expanded(
+          child: _SectionHeader(
+            title: 'Sidebar',
+            subtitle: 'Icons only, or with your sessions listed.',
+            keys: '⌘B',
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          'Sets the felt and the colour of every surface around it.',
-          style: AppType.sans(size: 12, color: cs.onSurfaceVariant),
+        const SizedBox(width: 16),
+        _Segmented(
+          options: const ['Icons', 'Full'],
+          selected: compact ? 0 : 1,
+          onSelect: (i) => ref.read(layoutProvider.notifier).setCompact(i == 0),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildColorPicker(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(settingsProvider).selectedColorIndex;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionHeader(
+          title: 'Table cloth',
+          subtitle: 'Sets the felt and the colour of every surface around it.',
         ),
         const SizedBox(height: 16),
         _ClothPreview(cloth: TableCloth.all[selected]),
@@ -416,6 +470,221 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// A setting's name and what it does.
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+
+  /// A shortcut that does the same, shown after the subtitle.
+  final String? keys;
+  const _SectionHeader({
+    required this.title,
+    required this.subtitle,
+    this.keys,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: AppType.sans(
+            size: 13,
+            weight: FontWeight.w600,
+            color: cs.onSurface,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                subtitle,
+                style: AppType.sans(size: 12, color: cs.onSurfaceVariant),
+              ),
+            ),
+            if (keys case final k?) ...[
+              const SizedBox(width: 8),
+              KeyCaps(k, color: cs.onSurfaceVariant, size: 15),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One card back to pick: a small card printed with it, and its name.
+class _BackChoice extends StatefulWidget {
+  final CardBack back;
+  final bool selected;
+  final VoidCallback onTap;
+  const _BackChoice({
+    required this.back,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_BackChoice> createState() => _BackChoiceState();
+}
+
+class _BackChoiceState extends State<_BackChoice> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final on = widget.selected;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: cs.onSurface.withValues(
+              alpha: on ? 0.07 : (_hovered ? 0.05 : 0.03),
+            ),
+            borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
+            border: Border.all(
+              width: 1.5,
+              color: on
+                  ? cs.onSurface.withValues(alpha: 0.7)
+                  : Colors.transparent,
+            ),
+          ),
+          child: Row(
+            children: [
+              AnimatedRotation(
+                turns: _hovered && !on ? -0.012 : 0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutBack,
+                child: Container(
+                  width: 40,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: CardVisuals.stock,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: CardVisuals.stockEdge,
+                      width: 0.6,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: CustomPaint(
+                      painter: CardBackPainter(design: widget.back),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.back.label,
+                      style: AppType.sans(
+                        size: 13,
+                        weight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.back.blurb,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.sans(
+                        size: 11.5,
+                        color: cs.onSurfaceVariant,
+                      ).copyWith(height: 1.35),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Two or three words to choose between, in one rounded track.
+class _Segmented extends StatelessWidget {
+  final List<String> options;
+  final int selected;
+  final ValueChanged<int> onSelect;
+  const _Segmented({
+    required this.options,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: cs.onSurface.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(CardVisuals.controlRadius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, label) in options.indexed)
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => onSelect(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: i == selected
+                        ? cs.onSurface.withValues(alpha: 0.12)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(
+                      CardVisuals.controlRadius - 2,
+                    ),
+                  ),
+                  child: Text(
+                    label,
+                    style: AppType.sans(
+                      size: 12.5,
+                      weight: i == selected ? FontWeight.w600 : FontWeight.w400,
+                      color: i == selected ? cs.onSurface : cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -486,6 +755,9 @@ class _NavRowState extends State<_NavRow> {
 
 class _AgentRow extends StatefulWidget {
   final AgentConfig agent;
+
+  /// Whether its command was found; null until checked.
+  final bool? installed;
   final ValueChanged<bool> onToggle;
   final VoidCallback? onDelete;
 
@@ -495,6 +767,7 @@ class _AgentRow extends StatefulWidget {
 
   const _AgentRow({
     required this.agent,
+    this.installed,
     required this.onToggle,
     this.onDelete,
     this.first = false,
@@ -547,13 +820,28 @@ class _AgentRowState extends State<_AgentRow> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        agent.name,
-                        style: AppType.sans(
-                          size: 13.5,
-                          weight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              agent.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.sans(
+                                size: 13.5,
+                                weight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ),
+                          if (widget.installed case final found?) ...[
+                            const SizedBox(width: 8),
+                            _InstallTag(
+                              found: found,
+                              command: SettingsService.signatureCommand(agent),
+                            ),
+                          ],
+                        ],
                       ),
                       if (agent.description.isNotEmpty)
                         Text(
@@ -588,6 +876,47 @@ class _AgentRowState extends State<_AgentRow> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Whether an agent's command is on this machine: a small dot and a word,
+/// with the command it looked for on hover.
+class _InstallTag extends StatelessWidget {
+  final bool found;
+  final String command;
+  const _InstallTag({required this.found, required this.command});
+
+  static const _green = Color(0xFF7DBE8C);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final color = found ? _green : cs.onSurfaceVariant.withValues(alpha: 0.75);
+    return Tooltip(
+      message: found
+          ? '`$command` is on your PATH'
+          : 'No `$command` command on your PATH yet',
+      waitDuration: const Duration(milliseconds: 400),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: found ? _green : null,
+              border: found ? null : Border.all(color: color, width: 1.2),
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            found ? 'Installed' : 'Not installed',
+            style: AppType.sans(size: 11, color: color),
+          ),
+        ],
       ),
     );
   }
@@ -718,7 +1047,7 @@ class _ClothPreview extends StatelessWidget {
       duration: const Duration(milliseconds: 360),
       curve: Curves.easeOutCubic,
       builder: (context, felt, _) => Container(
-        height: 168,
+        height: 150,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: cs.outlineVariant),
@@ -871,7 +1200,7 @@ class _ClothSwatchState extends State<_ClothSwatch> {
                 shape: BoxShape.circle,
                 border: Border.all(
                   width: 2,
-                  color: on ? CardVisuals.gold : Colors.transparent,
+                  color: on ? CardVisuals.chalk : Colors.transparent,
                 ),
               ),
               child: DecoratedBox(

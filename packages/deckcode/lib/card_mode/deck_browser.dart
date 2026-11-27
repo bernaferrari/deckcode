@@ -10,6 +10,7 @@ import 'card_deck.dart';
 import 'card_hand.dart';
 import 'card_visuals.dart';
 import 'playing_card.dart';
+import 'score_tally.dart';
 
 /// Opens the whole deck spread out on the felt. Picking a card pulls it into
 /// the hand.
@@ -294,19 +295,21 @@ class _DeckBrowserState extends State<_DeckBrowser> {
     final size = MediaQuery.sizeOf(context);
     final results = _results;
     final query = _search.text.trim();
+    final width = math.min(1040.0, size.width - 64);
+    // Wide enough for the grid and a reading pane beside it: the pane
+    // takes the space five-card suits would leave empty.
+    final reader = width >= 860;
 
     return Center(
       child: Material(
         type: MaterialType.transparency,
         child: Container(
-          width: math.min(1040, size.width - 64),
+          width: width,
           height: math.min(720, size.height - 64),
           decoration: BoxDecoration(
-            color: CardVisuals.feltDeep,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: CardVisuals.chalk.withValues(alpha: 0.12),
-            ),
+            color: CardVisuals.panel,
+            borderRadius: BorderRadius.circular(CardVisuals.dialogRadius),
+            border: Border.all(color: CardVisuals.panelEdge),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.45),
@@ -318,8 +321,8 @@ class _DeckBrowserState extends State<_DeckBrowser> {
               center: const Alignment(0, -0.6),
               radius: 1.2,
               colors: [
-                Color.lerp(CardVisuals.feltDeep, Colors.white, 0.05)!,
-                CardVisuals.feltDeep,
+                Color.lerp(CardVisuals.panel, Colors.white, 0.05)!,
+                CardVisuals.panel,
               ],
             ),
           ),
@@ -351,7 +354,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                       ),
                     ),
                     const Spacer(),
-                    _CloseButton(onTap: () => widget.onClose()),
+                    TableCloseButton(onTap: () => widget.onClose()),
                   ],
                 ),
               ),
@@ -381,31 +384,28 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                 ),
               ),
               Expanded(
-                child: results.isEmpty
-                    ? _Empty(
-                        query: query,
-                        onForge: () {
-                          widget.onClose();
-                          widget.onForge(query);
-                        },
-                      )
-                    : _Grid(
-                        query: _search.text
-                            .toLowerCase()
-                            .split(RegExp(r'\s+'))
-                            .where((w) => w.isNotEmpty)
-                            .toList(),
-                        cards: results,
-                        grouped: query.isEmpty && _filter == _Filter.all,
-                        inHand: widget.inHand,
-                        discarded: widget.discarded,
-                        onPull: _pull,
-                        onDragOut: widget.onDragOut == null ? null : _dragOut,
-                        onHover: (c) => setState(() => _hovered = c),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _body(results, query)),
+                    if (reader)
+                      _Reader(
+                        card: _hovered,
+                        inHand:
+                            _hovered != null &&
+                            widget.inHand.contains(_hovered!.id),
+                        discarded:
+                            _hovered != null &&
+                            widget.discarded.contains(_hovered!.id),
                       ),
+                  ],
+                ),
               ),
               _Footer(
-                card: _hovered,
+                card: reader ? null : _hovered,
+                hint: reader
+                    ? 'Click a card to play it, or drag it onto the table'
+                    : 'Hover a card to read what it tells the agent',
                 query: query,
                 hasResults: results.isNotEmpty,
               ),
@@ -415,6 +415,33 @@ class _DeckBrowserState extends State<_DeckBrowser> {
       ),
     );
   }
+
+  Widget _body(List<PromptCard> results, String query) => results.isEmpty
+      ? _Empty(
+          query: query,
+          onForge: () {
+            widget.onClose();
+            widget.onForge(query);
+          },
+        )
+      : _Grid(
+          query: _search.text
+              .toLowerCase()
+              .split(RegExp(r'\s+'))
+              .where((w) => w.isNotEmpty)
+              .toList(),
+          cards: results,
+          grouped: query.isEmpty && _filter == _Filter.all,
+          inHand: widget.inHand,
+          discarded: widget.discarded,
+          onPull: _pull,
+          onDragOut: widget.onDragOut == null ? null : _dragOut,
+          // Sticky: the pane keeps the last card read rather
+          // than blanking between cards.
+          onHover: (c) {
+            if (c != null) setState(() => _hovered = c);
+          },
+        );
 }
 
 class _Grid extends StatelessWidget {
@@ -731,7 +758,7 @@ class _SearchField extends StatelessWidget {
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
-                hintText: 'Search cards: tests, review, diff, refactor…',
+                hintText: 'Search the deck',
                 hintStyle: AppType.sans(
                   size: 14,
                   color: CardVisuals.inkMutedOnStock.withValues(alpha: 0.8),
@@ -865,8 +892,10 @@ class _Footer extends StatelessWidget {
   final PromptCard? card;
   final String query;
   final bool hasResults;
+  final String hint;
   const _Footer({
     required this.card,
+    required this.hint,
     required this.query,
     required this.hasResults,
   });
@@ -875,7 +904,7 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = this.card;
     return Container(
-      height: 64,
+      height: card == null ? 48 : 64,
       padding: const EdgeInsets.symmetric(horizontal: 28),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.12),
@@ -893,7 +922,7 @@ class _Footer extends StatelessWidget {
               child: card == null
                   ? Text(
                       key: const ValueKey('hint'),
-                      'Hover a card to read what it tells the agent',
+                      hint,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.sans(
@@ -1031,39 +1060,190 @@ class _Empty extends StatelessWidget {
   }
 }
 
-class _CloseButton extends StatefulWidget {
-  final VoidCallback onTap;
-  const _CloseButton({required this.onTap});
+/// The card under the pointer, read in full: what it is, where it sits,
+/// and the whole prompt it hands the agent.
+class _Reader extends StatelessWidget {
+  final PromptCard? card;
+  final bool inHand;
+  final bool discarded;
+  const _Reader({
+    required this.card,
+    required this.inHand,
+    required this.discarded,
+  });
 
-  @override
-  State<_CloseButton> createState() => _CloseButtonState();
-}
-
-class _CloseButtonState extends State<_CloseButton> {
-  bool _hovered = false;
+  static const width = 292.0;
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: CardVisuals.chalk.withValues(alpha: _hovered ? 0.1 : 0),
-          ),
-          child: Icon(
-            Icons.close_rounded,
-            size: 18,
-            color: _hovered ? CardVisuals.chalk : CardVisuals.chalkFaint,
+    final card = this.card;
+    return Container(
+      width: width,
+      margin: const EdgeInsets.fromLTRB(0, 14, 20, 20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
+        border: Border.all(color: CardVisuals.panelEdge),
+      ),
+      child: card == null ? const _ReaderEmpty() : _content(card),
+    );
+  }
+
+  Widget _content(PromptCard card) {
+    final skill = card.source == CardSource.skill;
+    final red = card.suit == CardSuit.diamonds || card.suit == CardSuit.hearts;
+    final status = inHand
+        ? 'In your hand'
+        : discarded
+        ? 'Discarded, back at the reshuffle'
+        : 'In the deck';
+    return Column(
+      key: ValueKey(card.id),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            if (card.suit != CardSuit.special) ...[
+              SuitPip(
+                suit: card.suit,
+                size: 11,
+                color: red ? CardVisuals.alarm : CardVisuals.chalk,
+              ),
+              const SizedBox(width: 7),
+            ],
+            Text(
+              (skill ? 'Skill' : CardVisuals.suitRole(card.suit)).toUpperCase(),
+              style: AppType.sans(
+                size: 10,
+                weight: FontWeight.w700,
+                letterSpacing: 1.5,
+                color: CardVisuals.chalkMuted,
+              ),
+            ),
+            const Spacer(),
+            ChipBadge(value: card.chips, size: 11),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          card.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.serif(
+            size: 21,
+            weight: FontWeight.w600,
+            color: CardVisuals.chalk,
+            height: 1.15,
           ),
         ),
+        if (card.subtitle.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            card.subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.sans(size: 12.5, color: CardVisuals.chalkMuted),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Text(
+          status,
+          style: AppType.sans(
+            size: 11.5,
+            weight: inHand ? FontWeight.w600 : FontWeight.w400,
+            color: inHand ? CardVisuals.gold : CardVisuals.chalkFaint,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(height: 1, color: CardVisuals.rule),
+        const SizedBox(height: 12),
+        Text(
+          'WHAT IT TELLS THE AGENT',
+          style: AppType.sans(
+            size: 9.5,
+            weight: FontWeight.w700,
+            letterSpacing: 1.4,
+            color: CardVisuals.chalkFaint,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: ShaderMask(
+            // Fade the last lines rather than cutting a sentence in half.
+            shaderCallback: (r) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.85, 1],
+              colors: [Colors.white, Colors.transparent],
+            ).createShader(r),
+            blendMode: BlendMode.dstIn,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: SelectableText(
+                card.prompt.trim(),
+                style: AppType.mono(
+                  size: 11.5,
+                  color: CardVisuals.chalk.withValues(alpha: 0.8),
+                  height: 1.55,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReaderEmpty extends StatelessWidget {
+  const _ReaderEmpty();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(
+            angle: -0.08,
+            child: Container(
+              width: 58,
+              height: 82,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(CardVisuals.cardRadius),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: CustomPaint(painter: CardBackPainter()),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Hover a card to read it',
+            style: AppType.serif(
+              size: 16,
+              weight: FontWeight.w600,
+              color: CardVisuals.chalkMuted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Its whole prompt shows here,\nword for word.',
+            textAlign: TextAlign.center,
+            style: AppType.sans(
+              size: 12,
+              color: CardVisuals.chalkFaint,
+              height: 1.4,
+            ),
+          ),
+        ],
       ),
     );
   }

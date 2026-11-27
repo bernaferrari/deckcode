@@ -29,6 +29,9 @@ class Composer extends StatelessWidget {
 
   /// Pickers for the agent, its model, and its other settings.
   final List<Widget> settings;
+
+  /// A suggested goal, offered in the toolbar beside the send chip.
+  final Widget? goal;
   final void Function({required bool steer}) onSubmit;
   final VoidCallback onStop;
   final void Function(String cardId) onRemoveCard;
@@ -65,6 +68,7 @@ class Composer extends StatelessWidget {
     required this.busy,
     required this.agentLabel,
     this.settings = const [],
+    this.goal,
     required this.onSubmit,
     required this.onStop,
     required this.onRemoveCard,
@@ -251,6 +255,11 @@ class Composer extends StatelessWidget {
                               child: Row(children: settings),
                             ),
                           ),
+                          if (goal case final goal? when !busy) ...[
+                            const SizedBox(width: 8),
+                            goal,
+                            const SizedBox(width: 10),
+                          ],
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 160),
                             child: busy && hasContent

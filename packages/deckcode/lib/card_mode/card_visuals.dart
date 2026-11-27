@@ -122,8 +122,20 @@ abstract final class CardVisuals {
   /// Brass: rewards, fresh cards, cleared goals.
   static const Color gold = Color(0xFFE2B04A);
 
+  /// The one dark surface for anything that floats over the table: menus,
+  /// popovers and dialogs. Cream card stock is the other, for things you
+  /// hold (a card, the forge, the model picker).
+  static Color get panel => Color.lerp(feltDeep, Colors.black, 0.36)!;
+  static Color get panelEdge => chalk.withValues(alpha: 0.1);
+
   static const double cardRadius = 7;
   static const double controlRadius = 8;
+
+  /// Menus and popovers that hang off a control.
+  static const double popoverRadius = 12;
+
+  /// Dialogs that sit over the whole table.
+  static const double dialogRadius = 16;
 
   /// Black for spades and clubs, red for hearts and diamonds.
   static Color ink(CardSuit suit) => switch (suit) {
@@ -260,12 +272,36 @@ class _SuitPipPainter extends CustomPainter {
       oldDelegate.suit != suit || oldDelegate.color != color;
 }
 
-/// Printed card back: cream margin around a red diamond lattice.
+/// The printed backs a deck can have (Settings, Appearance). Saved by
+/// position, so new ones go at the end.
+enum CardBack {
+  lattice('Lattice', 'The classic red'),
+  harbour('Harbour', 'Lattice in navy ink'),
+  deco('Deco', 'Black and brass');
+
+  final String label;
+  final String blurb;
+  const CardBack(this.label, this.blurb);
+
+  /// The back every deck on the table is printed with right now.
+  static final current = ValueNotifier<CardBack>(CardBack.lattice);
+}
+
+/// Printed card back: a cream margin around the chosen design. Repaints
+/// when the design changes, wherever the card is.
 class CardBackPainter extends CustomPainter {
-  const CardBackPainter();
+  /// A fixed design, for previews; otherwise the deck's current one.
+  final CardBack? design;
+
+  CardBackPainter({this.design})
+    : super(repaint: design == null ? CardBack.current : null);
+
+  static const _navy = Color(0xFF233A5E);
+  static const _ebony = Color(0xFF1E1C1A);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final back = design ?? CardBack.current.value;
     final margin = math.max(3.0, size.width * 0.07);
     final inner = RRect.fromRectAndRadius(
       Rect.fromLTWH(
@@ -277,32 +313,71 @@ class CardBackPainter extends CustomPainter {
       const Radius.circular(3),
     );
 
-    canvas.drawRRect(inner, Paint()..color = CardVisuals.backRed);
-
-    canvas.save();
-    canvas.clipRRect(inner);
-    final line = Paint()
-      ..color = CardVisuals.stock.withValues(alpha: 0.38)
-      ..strokeWidth = 0.8;
-    const step = 6.0;
-    final span = size.width + size.height;
-    for (double d = -span; d < span; d += step) {
-      canvas.drawLine(Offset(d, 0), Offset(d + size.height, size.height), line);
-      canvas.drawLine(Offset(d, size.height), Offset(d + size.height, 0), line);
+    switch (back) {
+      case CardBack.lattice || CardBack.harbour:
+        canvas.drawRRect(
+          inner,
+          Paint()
+            ..color = back == CardBack.lattice ? CardVisuals.backRed : _navy,
+        );
+        canvas.save();
+        canvas.clipRRect(inner);
+        final line = Paint()
+          ..color = CardVisuals.stock.withValues(alpha: 0.38)
+          ..strokeWidth = 0.8;
+        const step = 6.0;
+        final span = size.width + size.height;
+        for (double d = -span; d < span; d += step) {
+          canvas.drawLine(
+            Offset(d, 0),
+            Offset(d + size.height, size.height),
+            line,
+          );
+          canvas.drawLine(
+            Offset(d, size.height),
+            Offset(d + size.height, 0),
+            line,
+          );
+        }
+        canvas.restore();
+        canvas.drawRRect(
+          inner.deflate(2),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = CardVisuals.stock.withValues(alpha: 0.7),
+        );
+      case CardBack.deco:
+        canvas.drawRRect(inner, Paint()..color = _ebony);
+        // Frames stepping in toward the middle, brass fading as they go.
+        final frame = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8;
+        final gap = math.max(2.5, inner.width * 0.07);
+        for (var i = 0; i < 4; i++) {
+          final r = inner.deflate(2 + gap * i);
+          if (r.width < 8 || r.height < 8) break;
+          frame.color = CardVisuals.gold.withValues(alpha: 0.75 - i * 0.15);
+          canvas.drawRRect(r, frame);
+        }
+        // A brass diamond at the centre.
+        final c = inner.center;
+        final d = math.min(inner.width, inner.height) * 0.16;
+        canvas.drawPath(
+          Path()
+            ..moveTo(c.dx, c.dy - d * 1.3)
+            ..lineTo(c.dx + d, c.dy)
+            ..lineTo(c.dx, c.dy + d * 1.3)
+            ..lineTo(c.dx - d, c.dy)
+            ..close(),
+          Paint()..color = CardVisuals.gold.withValues(alpha: 0.85),
+        );
     }
-    canvas.restore();
-
-    canvas.drawRRect(
-      inner.deflate(2),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8
-        ..color = CardVisuals.stock.withValues(alpha: 0.7),
-    );
   }
 
   @override
-  bool shouldRepaint(covariant CardBackPainter oldDelegate) => false;
+  bool shouldRepaint(covariant CardBackPainter oldDelegate) =>
+      oldDelegate.design != design;
 }
 
 /// Keyboard keys drawn as small caps. ⌘, ⇧, ⌥ and ⏎ are icons, so they never

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:acp_client/acp_client.dart';
 import 'package:deckcode/services/settings_service.dart';
@@ -13,7 +14,16 @@ class SettingsState {
   final int selectedColorIndex;
   final ThemeMode themeMode;
 
+  /// The printed back on every deck.
+  final CardBack cardBack;
+
+  /// Whether each agent's command was found on this machine, by agent id.
+  /// Missing until the check has run.
+  final Map<String, bool> installed;
+
   const SettingsState({
+    this.installed = const {},
+    this.cardBack = CardBack.lattice,
     this.agents = const [],
     this.isLoading = true,
     this.selectedColorIndex = 0,
@@ -31,8 +41,12 @@ class SettingsState {
     bool? isLoading,
     int? selectedColorIndex,
     ThemeMode? themeMode,
+    Map<String, bool>? installed,
+    CardBack? cardBack,
   }) {
     return SettingsState(
+      cardBack: cardBack ?? this.cardBack,
+      installed: installed ?? this.installed,
       agents: agents ?? this.agents,
       isLoading: isLoading ?? this.isLoading,
       selectedColorIndex: selectedColorIndex ?? this.selectedColorIndex,
@@ -56,6 +70,9 @@ class Settings extends _$Settings {
 
     final prefs = await SharedPreferences.getInstance();
     final colorIdx = prefs.getInt('settings_color_index') ?? 0;
+    final backIdx = prefs.getInt('settings_card_back') ?? 0;
+    final back = CardBack.values[backIdx.clamp(0, CardBack.values.length - 1)];
+    CardBack.current.value = back;
     final themeIdx =
         prefs.getInt('settings_theme_mode') ?? 2; // 0=system, 1=light, 2=dark
 
@@ -63,8 +80,24 @@ class Settings extends _$Settings {
       agents: agents,
       isLoading: false,
       selectedColorIndex: colorIdx,
+      cardBack: back,
       themeMode: ThemeMode.values[themeIdx.clamp(0, 2)],
     );
+  }
+
+  /// Looks up every agent's command, so Settings can say which are there.
+  /// Run when Settings opens, not at launch: it may start a login shell.
+  Future<void> checkInstalled() async {
+    while (state.isLoading) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (!ref.mounted) return;
+    }
+    final found = <String, bool>{};
+    for (final agent in state.agents) {
+      found[agent.id] = await _service.isInstalled(agent);
+    }
+    if (!ref.mounted) return;
+    state = state.copyWith(installed: found);
   }
 
   Future<void> toggleAgent(String id, bool enabled) async {
@@ -99,6 +132,7 @@ class Settings extends _$Settings {
     );
     state = state.copyWith(agents: [...state.agents, newAgent]);
     await _service.addAgent(newAgent);
+    await checkInstalled();
   }
 
   /// Adds an agent from the ACP Registry, downloading it first if needed.
@@ -157,12 +191,20 @@ class Settings extends _$Settings {
     }
     state = state.copyWith(agents: updatedAgents);
     await _service.saveAgents(updatedAgents);
+    await checkInstalled();
   }
 
   void setColorIndex(int index) async {
     state = state.copyWith(selectedColorIndex: index);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('settings_color_index', index);
+  }
+
+  void setCardBack(CardBack back) async {
+    CardBack.current.value = back;
+    state = state.copyWith(cardBack: back);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('settings_card_back', back.index);
   }
 
   void setThemeMode(ThemeMode mode) async {

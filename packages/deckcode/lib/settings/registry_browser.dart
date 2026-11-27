@@ -1,4 +1,5 @@
 import 'package:acp_client/acp_client.dart';
+import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/app/settings_provider.dart';
@@ -59,8 +60,11 @@ class _RegistryBrowserState extends ConsumerState<RegistryBrowser> {
     };
 
     return Dialog(
-      backgroundColor: scheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      backgroundColor: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CardVisuals.dialogRadius),
+        side: BorderSide(color: CardVisuals.panelEdge),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620, maxHeight: 640),
         child: Column(

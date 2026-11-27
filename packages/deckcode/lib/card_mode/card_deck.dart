@@ -519,7 +519,7 @@ final List<PromptCard> fullDeck = [
     suit: CardSuit.clubs,
     rank: CardRank.queen,
     title: 'Lib Tree',
-    subtitle: 'Attach lib/ snapshot',
+    subtitle: 'Map the source tree',
     prompt: '@folder:lib',
     emoji: '📁',
     iconId: 'folder_open',
@@ -586,7 +586,7 @@ final List<PromptCard> fullDeck = [
     suit: CardSuit.spades,
     rank: CardRank.ten,
     title: 'Extract Module',
-    subtitle: 'Clean seam',
+    subtitle: 'Split at a clean seam',
     prompt:
         'Identify tightly coupled logic and propose a cleaner module boundary with a small, testable interface.',
     emoji: '🏗️',
@@ -615,7 +615,7 @@ final List<PromptCard> fullDeck = [
     suit: CardSuit.diamonds,
     rank: CardRank.king,
     title: 'Find Bugs',
-    subtitle: 'Hunt races & edge',
+    subtitle: 'Races & edge cases',
     prompt:
         'Review the code for subtle bugs, race conditions, state desyncs, and unhandled edge cases.',
     emoji: '🐛',
@@ -695,7 +695,7 @@ final List<PromptCard> fullDeck = [
     suit: CardSuit.hearts,
     rank: CardRank.eight,
     title: 'Sharpen Names',
-    subtitle: 'Cleaner APIs & symbols',
+    subtitle: 'Clearer names',
     prompt:
         'Suggest clearer, more idiomatic names for confusing functions, classes, and state fields.',
     emoji: '🏷️',
@@ -721,7 +721,7 @@ final List<PromptCard> fullDeck = [
 const List<StarterDeck> starterDecks = [
   StarterDeck(
     id: 'ship_safe',
-    name: 'Ship-Safe Deck',
+    name: 'Balanced Deck',
     subtitle: 'Balanced context, patching, tests & staff review',
     iconId: 'rocket',
     cardIds: [
@@ -962,7 +962,7 @@ class ComboDetector {
     if (hasContext && hasCode && hasVerify) {
       return HandCombo(
         name: 'Safe Ship',
-        description: 'Reads the code, makes the change, then proves it works',
+        description: 'Context, a change and a check in one hand',
         baseMultiplier: 3.0,
         jokerBonus: jokerBonus,
         chips: baseChips + 30,

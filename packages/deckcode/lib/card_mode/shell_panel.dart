@@ -111,7 +111,7 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
     return Container(
       decoration: BoxDecoration(
         color: CardVisuals.pocket,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,8 +123,8 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
                 Text(
                   'Terminal',
                   style: AppType.serif(
-                    size: 15,
-                    italic: true,
+                    size: 16,
+                    weight: FontWeight.w600,
                     color: CardVisuals.chalk,
                   ),
                 ),
@@ -143,8 +143,9 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
                     label: 'Clear',
                     onTap: ref.read(shellProvider.notifier).clear,
                   ),
-                TableLink(
-                  label: 'Close',
+                const SizedBox(width: 4),
+                TableCloseButton(
+                  size: 28,
                   onTap: ref.read(shellProvider.notifier).close,
                 ),
               ],

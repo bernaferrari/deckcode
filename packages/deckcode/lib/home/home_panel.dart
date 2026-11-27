@@ -209,11 +209,7 @@ class _WideSidebar extends ConsumerWidget {
                         ),
                       ).copyWith(height: 1.45),
                       children: [
-                        const TextSpan(
-                          text:
-                              'Sessions you play show up here, under '
-                              'their project. ',
-                        ),
+                        const TextSpan(text: 'No sessions yet. '),
                         WidgetSpan(
                           alignment: PlaceholderAlignment.baseline,
                           baseline: TextBaseline.alphabetic,
@@ -232,7 +228,7 @@ class _WideSidebar extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        const TextSpan(text: ' to work somewhere else.'),
+                        const TextSpan(text: ' to play in another project.'),
                       ],
                     ),
                   ),
@@ -651,7 +647,7 @@ class _Footer extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      profile?.name ?? 'No profile',
+                      profile?.name ?? 'Default profile',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.sans(
@@ -671,12 +667,12 @@ class _Footer extends ConsumerWidget {
           ),
           _IconAction(
             icon: DeckGlyph.keyboard,
-            tooltip: 'Keyboard shortcuts (Cmd ?)',
+            tooltip: 'Keyboard shortcuts  ⌘?',
             onTap: () => KeyboardShortcutsDialog.show(context),
           ),
           _IconAction(
             icon: DeckGlyph.sliders,
-            tooltip: 'Settings (Cmd ,)',
+            tooltip: 'Settings  ⌘,',
             onTap: () => showSettingsDialog(context),
           ),
         ],
@@ -707,7 +703,7 @@ class _Rail extends ConsumerWidget {
         const SizedBox(height: 6),
         _IconAction(
           icon: DeckGlyph.plus,
-          tooltip: 'New session (Cmd N)',
+          tooltip: 'New session  ⌘N',
           onTap: () =>
               ref.read(terminalProvider.notifier).createSession('New session'),
         ),
@@ -918,7 +914,7 @@ void showProfileSheet(BuildContext context, WidgetRef ref) {
           ),
           const SizedBox(height: 8),
           for (final (id, name, prompt) in [
-            (null, 'No profile', null),
+            (null, 'Default', null),
             for (final p in profileState.profiles)
               (p.id, p.name, p.systemPrompt),
           ])

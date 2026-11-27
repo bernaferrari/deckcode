@@ -107,16 +107,16 @@ class _ScorePanel extends StatelessWidget {
     final faint = AppType.sans(size: 12, color: CardVisuals.chalkFaint);
 
     return Material(
-      color: Color.lerp(CardVisuals.feltDeep, Colors.black, 0.35),
+      color: CardVisuals.panel,
       elevation: 14,
       shadowColor: Colors.black,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
       child: Container(
         width: 360,
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: CardVisuals.chalk.withValues(alpha: 0.1)),
+          borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
+          border: Border.all(color: CardVisuals.panelEdge),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

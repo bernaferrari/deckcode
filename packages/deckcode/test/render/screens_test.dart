@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +45,12 @@ void main() {
     await tester.tap(find.textContaining(' left').first);
     await settle(tester, 12);
     await shoot(tester, 'deck');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('Patch Bug').last));
+    await settle(tester, 6);
+    await shoot(tester, 'deck-read');
+    await mouse.removePointer();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester, 6);
 

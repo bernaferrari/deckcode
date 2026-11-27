@@ -68,7 +68,15 @@ class RepoSnapshot {
 
   bool get hasChanges => changedFileCount > 0 || stagedFileCount > 0;
 
-  String get diffStat => '+$insertions −$deletions';
+  /// "+1.1k −305": the same short counts the branch chip shows.
+  String get diffStat => '+${shortCount(insertions)} −${shortCount(deletions)}';
+
+  /// 940, 1.1k, 12.4k, 130k.
+  static String shortCount(int n) {
+    if (n < 1000) return '$n';
+    final k = n / 1000;
+    return '${k >= 100 ? k.round() : k.toStringAsFixed(1)}k';
+  }
 
   String get shortSummary {
     if (!isGitRepo) return 'No git repo';

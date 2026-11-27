@@ -418,7 +418,7 @@ class _PanelState extends State<_Panel> {
         child: Container(
           decoration: BoxDecoration(
             color: CardVisuals.stock,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
             border: Border.all(color: CardVisuals.stockEdge),
             boxShadow: [
               BoxShadow(
@@ -440,50 +440,56 @@ class _PanelState extends State<_Panel> {
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
             alignment: Alignment.bottomCenter,
-            child: SizedBox(
-              height: model == null
-                  ? (widget.agents.length * 44.0 + 24).clamp(
-                      200.0,
-                      _panelHeight,
-                    )
-                  : _panelHeight,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _Rail(
+            child: model == null && !hasSide
+                ? _AgentList(
                     agents: widget.agents,
                     selectedId: widget.agent.id,
+                    link: widget.link,
+                    error: widget.linkError,
+                    onRetry: widget.onRetry,
                     onSelect: (id) {
                       if (id != widget.agent.id) widget.onSelectAgent(id);
-                      _searchFocus.requestFocus();
                     },
-                  ),
-                  const VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: CardVisuals.stockEdge,
-                  ),
-                  SizedBox(width: 272, child: _buildModels(model, shown)),
-                  if (hasSide) ...[
-                    const VerticalDivider(
-                      width: 1,
-                      thickness: 1,
-                      color: CardVisuals.stockEdge,
+                  )
+                : SizedBox(
+                    height: _panelHeight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _Rail(
+                          agents: widget.agents,
+                          selectedId: widget.agent.id,
+                          onSelect: (id) {
+                            if (id != widget.agent.id) widget.onSelectAgent(id);
+                            _searchFocus.requestFocus();
+                          },
+                        ),
+                        const VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: CardVisuals.stockEdge,
+                        ),
+                        SizedBox(width: 272, child: _buildModels(model, shown)),
+                        if (hasSide) ...[
+                          const VerticalDivider(
+                            width: 1,
+                            thickness: 1,
+                            color: CardVisuals.stockEdge,
+                          ),
+                          SizedBox(
+                            width: 196,
+                            child: _Side(
+                              model: model,
+                              effort: effort,
+                              others: others,
+                              onSetOption: widget.onSetOption,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    SizedBox(
-                      width: 196,
-                      child: _Side(
-                        model: model,
-                        effort: effort,
-                        others: others,
-                        onSetOption: widget.onSetOption,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+                  ),
           ),
         ),
       ),
@@ -587,6 +593,168 @@ class _PanelState extends State<_Panel> {
   }
 }
 
+/// Agents with no models to pick: just the agents, as a list of rows. The
+/// one in play wears a check; while it starts, or if it fails, its row says
+/// so in place of its subtitle.
+class _AgentList extends StatelessWidget {
+  final List<PickerAgent> agents;
+  final String selectedId;
+  final PickerLink link;
+  final String? error;
+  final VoidCallback? onRetry;
+  final ValueChanged<String> onSelect;
+
+  const _AgentList({
+    required this.agents,
+    required this.selectedId,
+    required this.link,
+    required this.onSelect,
+    this.error,
+    this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 300,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: _PanelState._panelHeight),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final a in agents)
+                _AgentRow(
+                  agent: a,
+                  selected: a.id == selectedId,
+                  link: a.id == selectedId ? link : PickerLink.none,
+                  error: error,
+                  onRetry: onRetry,
+                  onTap: () => onSelect(a.id),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AgentRow extends StatefulWidget {
+  final PickerAgent agent;
+  final bool selected;
+  final PickerLink link;
+  final String? error;
+  final VoidCallback? onRetry;
+  final VoidCallback onTap;
+
+  const _AgentRow({
+    required this.agent,
+    required this.selected,
+    required this.link,
+    required this.onTap,
+    this.error,
+    this.onRetry,
+  });
+
+  @override
+  State<_AgentRow> createState() => _AgentRowState();
+}
+
+class _AgentRowState extends State<_AgentRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.agent;
+    final muted = AppType.sans(size: 12, color: CardVisuals.inkMutedOnStock);
+    final String? line = switch (widget.link) {
+      PickerLink.connecting => 'Connecting…',
+      PickerLink.failed => widget.error ?? 'Did not start',
+      _ => a.subtitle,
+    };
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: widget.selected || _hovered
+                ? CardVisuals.inkBlack.withValues(
+                    alpha: widget.selected ? 0.06 : 0.04,
+                  )
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(CardVisuals.controlRadius),
+          ),
+          child: Row(
+            children: [
+              AgentMark(id: a.id, name: a.name, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      a.name,
+                      style: AppType.sans(
+                        size: 13,
+                        weight: FontWeight.w600,
+                        color: CardVisuals.inkBlack,
+                      ),
+                    ),
+                    if (line != null && line.isNotEmpty)
+                      Text(
+                        line,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: widget.link == PickerLink.failed
+                            ? muted.copyWith(color: CardVisuals.inkRed)
+                            : muted,
+                      ),
+                  ],
+                ),
+              ),
+              if (widget.link == PickerLink.connecting)
+                const SizedBox.square(
+                  dimension: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.6,
+                    color: CardVisuals.inkMutedOnStock,
+                  ),
+                )
+              else if (widget.link == PickerLink.failed &&
+                  widget.onRetry != null)
+                TextButton(
+                  onPressed: widget.onRetry,
+                  style: TextButton.styleFrom(
+                    foregroundColor: CardVisuals.inkBlack,
+                    visualDensity: VisualDensity.compact,
+                    textStyle: AppType.sans(size: 12, weight: FontWeight.w600),
+                  ),
+                  child: const Text('Try again'),
+                )
+              else if (widget.selected)
+                const Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: CardVisuals.inkBlack,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The agents, as their marks down the left edge. The selected one wears a
 /// red ink tab.
 class _Rail extends StatelessWidget {
@@ -681,7 +849,7 @@ class _RailItemState extends State<_RailItem> {
                   ),
                 ),
                 Positioned(
-                  right: 0,
+                  left: 0,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
                     curve: Curves.easeOutCubic,
@@ -690,7 +858,7 @@ class _RailItemState extends State<_RailItem> {
                     decoration: BoxDecoration(
                       color: CardVisuals.inkRed,
                       borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(2),
+                        right: Radius.circular(2),
                       ),
                     ),
                   ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 import 'package:flutter/material.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -76,7 +77,7 @@ class CardHand extends StatefulWidget {
 
   /// Room to leave under content that a [peek] hand overlaps, sunk or not.
   static const sunkReserve = 96.0;
-  static const restReserve = 200.0;
+  static const restReserve = 248.0;
 
   /// How far a [peek] hand reaches down behind the dock it rests on, so the
   /// cards read as tucked under it rather than floating above it.
@@ -155,9 +156,14 @@ class _CardHandState extends State<CardHand>
   /// How much of a resting card shows in [CardHand.peek] mode.
   static const peekHeight = 78.0;
 
-  /// Piles are drawn smaller than hand cards; a little larger on the dock,
-  /// where they are the only way to see the deck.
-  double get pileScale => widget.peek ? 0.92 : 0.56;
+  /// The deck pile is one size in every state, so it never jumps when the
+  /// table turns into the dock: a scale of whichever card the hand uses.
+  static const pileWidth = 84.0;
+  double get pileScale =>
+      pileWidth /
+      (widget.isCompactDock
+          ? PlayingCard.compactWidth
+          : PlayingCard.standardWidth);
   static const pileInset = 18.0;
 
   static const pileBottom = 34.0;
@@ -389,7 +395,10 @@ class _CardHandState extends State<CardHand>
               fanAngle: fanAngle,
               cardCount: cardCount,
               piles: piles,
-              deck: Offset(pileInset + pileW / 2, pileBottom + pileH / 2),
+              deck: Offset(
+                pileInset + (widget.peek ? 16 : 0) + pileW / 2,
+                pileBottom + (widget.peek ? 28 : 0) + pileH / 2,
+              ),
               // Where tossed cards went: off the bottom, past the hand.
               discard: Offset(maxWidth / 2 + 120, -pileH),
             );
@@ -406,9 +415,12 @@ class _CardHandState extends State<CardHand>
                 clipBehavior: Clip.none,
                 children: [
                   if (piles) ...[
+                    // The dock's stage sits lower and further left on the
+                    // screen than the table's; these offsets put the pile on
+                    // the same spot of felt in both.
                     Positioned(
-                      left: pileInset,
-                      bottom: pileBottom,
+                      left: pileInset + (widget.peek ? 16 : 0),
+                      bottom: pileBottom + (widget.peek ? 28 : 0),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -509,11 +521,13 @@ class _CardHandState extends State<CardHand>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (card != null) ...[
+        // Always there, so the row never shifts: it wakes up while a card
+        // is under the pointer and acts on that card.
+        if (widget.onDiscard != null) ...[
           TableLink(
-            label: 'Discard ${card.title}',
+            label: 'Discard',
             shortcut: 'D',
-            onTap: widget.isDisabled
+            onTap: widget.isDisabled || card == null
                 ? null
                 : () {
                     _linkCardId = null;
@@ -927,7 +941,7 @@ class _CardBack extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(CardVisuals.cardRadius),
-        child: const CustomPaint(painter: CardBackPainter()),
+        child: CustomPaint(painter: CardBackPainter()),
       ),
     );
   }
@@ -2183,6 +2197,52 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const SizedBox(width: 2);
+}
+
+/// The × that closes a panel on the table: chalk, with a soft round wash
+/// on hover. Every panel on the felt closes with this one.
+class TableCloseButton extends StatefulWidget {
+  final VoidCallback onTap;
+  final double size;
+  const TableCloseButton({super.key, required this.onTap, this.size = 32});
+
+  @override
+  State<TableCloseButton> createState() => _TableCloseButtonState();
+}
+
+class _TableCloseButtonState extends State<TableCloseButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Close',
+      waitDuration: const Duration(milliseconds: 500),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            width: widget.size,
+            height: widget.size,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: CardVisuals.chalk.withValues(alpha: _hovered ? 0.1 : 0),
+            ),
+            child: DeckIcon(
+              DeckGlyph.close,
+              size: widget.size * 0.5,
+              color: _hovered ? CardVisuals.chalk : CardVisuals.chalkFaint,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Low-emphasis text action printed on the felt.

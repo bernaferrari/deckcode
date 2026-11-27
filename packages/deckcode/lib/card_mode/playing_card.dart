@@ -303,40 +303,40 @@ class CardFace extends StatelessWidget {
         // One index, top left. A second, upside-down one at the foot
         // doubled every rank and pip without telling you anything new.
         Positioned(top: 7, left: 7, child: index),
-        if (!minimal && (showRole || card.source != CardSource.deck))
+        // The corner names the suit's role, and under it, in its own ink,
+        // where a suggested card came from.
+        if (!minimal && (showRole || sourceTag(card.source) != null))
           Positioned(
             top: 9,
             right: 9,
-            child: switch (sourceTag(card.source)) {
-              (final label, final color) => Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 1.5,
-                ),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(
-                  label,
-                  style: AppType.sans(
-                    size: 7,
-                    weight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                    color: color,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (showRole)
+                  Text(
+                    CardVisuals.suitRole(card.suit).toUpperCase(),
+                    style: AppType.sans(
+                      size: 7.5,
+                      weight: FontWeight.w600,
+                      letterSpacing: 1.1,
+                      color: CardVisuals.inkMutedOnStock,
+                    ),
                   ),
-                ),
-              ),
-              null => Text(
-                CardVisuals.suitRole(card.suit).toUpperCase(),
-                style: AppType.sans(
-                  size: 7.5,
-                  weight: FontWeight.w600,
-                  letterSpacing: 1.1,
-                  color: CardVisuals.inkMutedOnStock,
-                ),
-              ),
-            },
+                if (sourceTag(card.source) case (final label, final color))
+                  Padding(
+                    padding: EdgeInsets.only(top: showRole ? 3 : 0),
+                    child: Text(
+                      label,
+                      style: AppType.sans(
+                        size: 7,
+                        weight: FontWeight.w700,
+                        letterSpacing: 1.1,
+                        color: color,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         Positioned.fill(
           child: Padding(

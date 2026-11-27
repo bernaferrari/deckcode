@@ -424,7 +424,12 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         onForge: (title, prompt, suit) {
           ref
               .read(cardTableProvider.notifier)
-              .forgeCustomCard(title: title, prompt: prompt, suit: suit);
+              .forgeCustomCard(
+                title: title,
+                prompt: prompt,
+                suit: suit,
+                subtitle: forgedSubtitle(prompt),
+              );
         },
       ),
     );
@@ -541,15 +546,29 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              // The composer belongs to the table's column, so
+                              // with the terminal open it stays centred under
+                              // the cards instead of running under the panel.
                               Expanded(
-                                child: _buildPlayfield(
-                                  table: table,
-                                  enabledAgents: enabledAgents,
-                                  history: history,
-                                  statusMessage: sessionData.status,
-                                  workingDirectory:
-                                      sessionData.workingDirectory,
-                                  hasRun: hasRun,
+                                child: Column(
+                                  children: [
+                                    Expanded(
+                                      child: _buildPlayfield(
+                                        table: table,
+                                        enabledAgents: enabledAgents,
+                                        history: history,
+                                        statusMessage: sessionData.status,
+                                        workingDirectory:
+                                            sessionData.workingDirectory,
+                                        hasRun: hasRun,
+                                      ),
+                                    ),
+                                    _buildComposer(
+                                      table,
+                                      enabledAgents,
+                                      hasRun: hasRun,
+                                    ),
+                                  ],
                                 ),
                               ),
                               AnimatedContainer(
@@ -563,11 +582,13 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                                     maxWidth: 460,
                                     child: shellOpen
                                         ? Padding(
+                                            // Its foot lines up with the
+                                            // composer's.
                                             padding: const EdgeInsets.fromLTRB(
                                               0,
                                               16,
                                               24,
-                                              8,
+                                              14,
                                             ),
                                             child: ShellPanel(
                                               focusNode: _shellFocus,
@@ -585,7 +606,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                             ],
                           ),
                         ),
-                        _buildComposer(table, enabledAgents, hasRun: hasRun),
                       ],
                     ),
                   ),
@@ -725,6 +745,29 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   ],
                 ),
               ),
+              // Loads a moment after the table; it grows in from the left
+              // of the house rules, so nothing to its right moves.
+              if (repo.isGitRepo) ...[
+                const SizedBox(width: 12),
+                RepoChip(
+                  repo: repo,
+                  onCommit: () => _ask(
+                    'Commit the current changes. Group them into sensible '
+                    'commits if they cover more than one thing, and write clear '
+                    'commit messages. Do not push.',
+                  ),
+                  onReview: () => _ask(
+                    'Review the uncommitted changes: point out bugs, risky edits '
+                    'and anything left unfinished, most important first.',
+                  ),
+                  onShowStatus: () =>
+                      _runInShell('git status --short --branch'),
+                  loadBranches: () =>
+                      ref.read(cardTableProvider.notifier).listBranches(),
+                  onSwitch: (branch) =>
+                      ref.read(cardTableProvider.notifier).switchBranch(branch),
+                ),
+              ],
               const SizedBox(width: 12),
               HouseRules(
                 jokers: table.jokers,
@@ -747,27 +790,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 onToggle: (joker) =>
                     ref.read(cardTableProvider.notifier).toggleJoker(joker.id),
               ),
-              if (repo.isGitRepo) ...[
-                const SizedBox(width: 14),
-                RepoChip(
-                  repo: repo,
-                  onCommit: () => _ask(
-                    'Commit the current changes. Group them into sensible '
-                    'commits if they cover more than one thing, and write clear '
-                    'commit messages. Do not push.',
-                  ),
-                  onReview: () => _ask(
-                    'Review the uncommitted changes: point out bugs, risky edits '
-                    'and anything left unfinished, most important first.',
-                  ),
-                  onShowStatus: () =>
-                      _runInShell('git status --short --branch'),
-                  loadBranches: () =>
-                      ref.read(cardTableProvider.notifier).listBranches(),
-                  onSwitch: (branch) =>
-                      ref.read(cardTableProvider.notifier).switchBranch(branch),
-                ),
-              ],
               const SizedBox(width: 10),
               Tooltip(
                 message: 'Terminal  `',
@@ -1060,24 +1082,39 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               const SizedBox(height: 26),
               _hoverLine(
                 table,
-                fallback: AnimatedOpacity(
-                  opacity: selected.isEmpty ? 1 : 0,
-                  duration: const Duration(milliseconds: 160),
+                // Out of the way while a card is lifted, too: it would show
+                // through under the card in flight.
+                fallback: ValueListenableBuilder<String?>(
+                  valueListenable: CardAnchors.lifted,
+                  builder: (context, lifted, child) => AnimatedOpacity(
+                    opacity: selected.isEmpty && lifted == null ? 1 : 0,
+                    duration: const Duration(milliseconds: 160),
+                    child: child,
+                  ),
                   child: IgnorePointer(
                     ignoring: selected.isNotEmpty,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Drag cards up, press 1–${table.handInReach.length.clamp(1, 9)}, or',
-                          style: AppType.sans(
-                            size: 12,
-                            color: CardVisuals.chalkFaint,
+                        Flexible(
+                          child: Text(
+                            'Drag cards up or press 1–${table.handInReach.length.clamp(1, 9)} to pick, or',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.sans(
+                              size: 12.5,
+                              color: CardVisuals.chalkMuted,
+                            ),
                           ),
                         ),
-                        TableLink(
-                          label: 'deal a sample hand',
-                          onTap: _selectSampleHand,
+                        // The link's hover pill pads it; pull it in so the
+                        // gap reads as one space.
+                        Transform.translate(
+                          offset: const Offset(-6, 0),
+                          child: TableLink(
+                            label: 'deal a sample hand',
+                            onTap: _selectSampleHand,
+                          ),
                         ),
                       ],
                     ),
@@ -1420,7 +1457,14 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                             animate: end.id == _liveTurnId,
                           )
                         else if (end.chipsOnly && end.score.total > 0)
-                          ChipBadge(value: end.score.total, size: 11.5),
+                          Tooltip(
+                            message: 'Chips this turn added to the session',
+                            child: ChipBadge(
+                              value: end.score.total,
+                              size: 11.5,
+                              gain: true,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -1649,7 +1693,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             key: CardAnchors.dockKey,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (table.goal case final goal?)
+              // A started goal docks above; a suggested one waits in the
+              // toolbar, so the hand, a strip and the composer don't stack.
+              if (table.goal case final goal?
+                  when table.goalRun?.goalId == goal.id)
                 GoalBar(
                   goal: goal,
                   run: table.goalRun,
@@ -1680,6 +1727,20 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     busy: table.isExecuting,
                     agentLabel: _agentLabel(table, enabledAgents),
                     settings: _buildComposerSettings(table, enabledAgents),
+                    goal: switch (table.goal) {
+                      final goal? when table.goalRun?.goalId != goal.id =>
+                        SuggestedGoal(
+                          goal: goal,
+                          onStart: () => notifier.startGoal(
+                            resolvedAgent: _resolveSelectedAgent(
+                              table.selectedAgentId,
+                              enabledAgents,
+                            ),
+                          ),
+                          onSwap: notifier.swapGoal,
+                        ),
+                      _ => null,
+                    },
                     onSubmit: ({required bool steer}) =>
                         _submitComposer(steer: steer),
                     onStop: notifier.cancelExecution,
@@ -1787,6 +1848,7 @@ class _DragSlots extends StatelessWidget {
                         child: _DragSlot(
                           number: i + 1,
                           card: card,
+                          next: i == slots.indexWhere((c) => c == null),
                           onPlace: (id) => onPlace(id, i),
                         ),
                       ),
@@ -1979,7 +2041,15 @@ class _DragSlot extends StatelessWidget {
   final PromptCard? card;
   final ValueChanged<String> onPlace;
 
-  const _DragSlot({this.number = 0, this.card, required this.onPlace});
+  /// The first open slot: where the card lands if it simply plays next.
+  final bool next;
+
+  const _DragSlot({
+    this.number = 0,
+    this.card,
+    this.next = false,
+    required this.onPlace,
+  });
 
   static const w = 96.0;
   static const h = 134.0;
@@ -2003,11 +2073,15 @@ class _DragSlot extends StatelessWidget {
             decoration: BoxDecoration(
               color: over
                   ? CardVisuals.gold.withValues(alpha: 0.2)
+                  : next
+                  ? CardVisuals.chalk.withValues(alpha: 0.08)
                   : Colors.black.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(CardVisuals.cardRadius + 2),
               border: Border.all(
                 color: over
                     ? CardVisuals.gold
+                    : next
+                    ? CardVisuals.chalk.withValues(alpha: 0.75)
                     : CardVisuals.chalk.withValues(alpha: 0.35),
                 width: over ? 2 : 1.2,
               ),
@@ -2021,17 +2095,34 @@ class _DragSlot extends StatelessWidget {
                   : null,
             ),
             child: card == null
-                ? Center(
-                    child: Text(
-                      '$number',
-                      style: AppType.serif(
-                        size: 34,
-                        weight: FontWeight.w600,
-                        color: over
-                            ? CardVisuals.gold
-                            : CardVisuals.chalk.withValues(alpha: 0.5),
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$number',
+                        style: AppType.serif(
+                          size: 34,
+                          weight: FontWeight.w600,
+                          color: over
+                              ? CardVisuals.gold
+                              : next
+                              ? CardVisuals.chalk
+                              : CardVisuals.chalk.withValues(alpha: 0.5),
+                        ),
                       ),
-                    ),
+                      if (next) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'PLAYS NEXT',
+                          style: AppType.sans(
+                            size: 9,
+                            weight: FontWeight.w700,
+                            letterSpacing: 1.2,
+                            color: CardVisuals.chalkMuted,
+                          ),
+                        ),
+                      ],
+                    ],
                   )
                 : Stack(
                     alignment: Alignment.center,
@@ -2284,9 +2375,16 @@ class _WorkFoldViewState extends State<_WorkFoldView> {
                           color: CardVisuals.chalk.withValues(alpha: 0.32),
                         ),
                       ),
-                      Opacity(
-                        opacity: 0.8,
-                        child: ChipBadge(value: fold.score.total, size: 11),
+                      Tooltip(
+                        message: 'Chips this turn added to the session',
+                        child: Opacity(
+                          opacity: 0.8,
+                          child: ChipBadge(
+                            value: fold.score.total,
+                            size: 11,
+                            gain: true,
+                          ),
+                        ),
                       ),
                     ],
                     if (fold.tools > 0)
@@ -2368,7 +2466,7 @@ class _FeedFade extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: raised,
       builder: (context, up, child) => TweenAnimationBuilder<double>(
-        tween: Tween(end: up || !sunk ? 190 : 92),
+        tween: Tween(end: up || !sunk ? 240 : 92),
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         builder: (context, fade, child) => ShaderMask(
@@ -2378,7 +2476,7 @@ class _FeedFade extends StatelessWidget {
             final top = (14 / h).clamp(0.0, 0.2);
             // A long, gentle fade that ends just where the cards begin.
             final solid = (1 - (fade - 60) / h).clamp(top, 1.0);
-            final bottom = (solid - 64 / h).clamp(top, solid);
+            final bottom = (solid - 48 / h).clamp(top, solid);
             return LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -2726,6 +2824,8 @@ class _PlaySlots extends StatefulWidget {
 class _PlaySlotsState extends State<_PlaySlots> {
   int? _over;
 
+  int get _firstOpen => widget.slots.indexWhere((c) => c == null);
+
   /// A card taken off the table flies back to its place in the hand from
   /// wherever it is right now, mid-animation or not.
   @override
@@ -2774,7 +2874,10 @@ class _PlaySlotsState extends State<_PlaySlots> {
     final shareContext =
         combo.contextCards.isNotEmpty && combo.actionCards.isNotEmpty;
 
+    // One card is just a card: no "step 1" under it.
+    final placed = slots.whereType<PromptCard>().length;
     String captionFor(PromptCard card) {
+      if (placed < 2) return '';
       if (shareContext && card.role == CardRole.context) return 'shared';
       final stepIndex = combo.actionCards.indexOf(card);
       return stepIndex >= 0 ? 'step ${stepIndex + 1}' : 'step';
@@ -2801,8 +2904,14 @@ class _PlaySlotsState extends State<_PlaySlots> {
                 duration: const Duration(milliseconds: 160),
                 curve: Curves.easeOutBack,
                 child: CustomPaint(
+                  // While a card is up, the first open slot is drawn
+                  // brightest: dropped anywhere on the felt, it lands there.
                   painter: _SlotOutlinePainter(
-                    strength: _over == i ? 1 : (widget.armed ? 0.6 : 0),
+                    strength: _over == i
+                        ? 1
+                        : widget.armed
+                        ? (i == _firstOpen ? 1 : 0.6)
+                        : 0,
                   ),
                   child: Center(
                     child: ValueListenableBuilder<String?>(
@@ -2820,9 +2929,11 @@ class _PlaySlotsState extends State<_PlaySlots> {
                               '${i + 1}',
                               style: AppType.serif(
                                 size: 24,
-                                color: CardVisuals.chalk.withValues(
-                                  alpha: _over == i ? 0.5 : 0.2,
-                                ),
+                                color: widget.armed && i == _firstOpen
+                                    ? CardVisuals.chalk.withValues(alpha: 0.6)
+                                    : CardVisuals.chalk.withValues(
+                                        alpha: _over == i ? 0.5 : 0.2,
+                                      ),
                               ),
                             ),
                           ),
@@ -2885,9 +2996,11 @@ class _PlaySlotsState extends State<_PlaySlots> {
                     SizedBox(
                       height: 14,
                       child: Text(
-                        captionFor(card),
-                        style: AppType.mono(
-                          size: 10.5,
+                        captionFor(card).toUpperCase(),
+                        style: AppType.sans(
+                          size: 10,
+                          weight: FontWeight.w600,
+                          letterSpacing: 1.1,
                           color: CardVisuals.chalkFaint,
                         ),
                       ),
@@ -3006,8 +3119,24 @@ class _ComboLine extends StatelessWidget {
           ),
           // One card, or cards that don't combine, aren't a hand: say
           // nothing rather than name a "hand" worth ×1.
+          // A lone card says what it does instead, so the line isn't a gap.
           child: combo.baseMultiplier <= 1
-              ? const SizedBox(key: ValueKey('none'), height: 20)
+              ? SizedBox(
+                  key: const ValueKey('none'),
+                  height: 20,
+                  child: cards.length == 1
+                      ? Text(
+                          cards.first.subtitle,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.sans(
+                            size: 12.5,
+                            color: CardVisuals.chalkMuted,
+                          ),
+                        )
+                      : null,
+                )
               : Row(
                   key: ValueKey(combo.name),
                   mainAxisSize: MainAxisSize.min,
@@ -3235,7 +3364,7 @@ class _ForgeCardDialogState extends State<_ForgeCardDialog> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       border: edge(CardVisuals.stockEdge),
       enabledBorder: edge(CardVisuals.stockEdge),
-      focusedBorder: edge(CardVisuals.inkBlack, 1.4),
+      focusedBorder: edge(CardVisuals.inkMutedOnStock, 1.4),
     );
   }
 
@@ -3265,17 +3394,13 @@ class _ForgeCardDialogState extends State<_ForgeCardDialog> {
   @override
   Widget build(BuildContext context) {
     final title = _titleController.text.trim();
-    final firstLine = _promptController.text.trim().split('\n').first;
+    final firstLine = _promptController.text;
     final preview = PromptCard(
       id: 'forge_preview',
       suit: _suit,
       rank: CardRank.queen,
       title: title.isEmpty ? 'Untitled' : title,
-      subtitle: firstLine.isEmpty
-          ? 'Custom move'
-          : (firstLine.length > 34
-                ? '${firstLine.substring(0, 33)}…'
-                : firstLine),
+      subtitle: forgedSubtitle(firstLine),
       prompt: _promptController.text,
       emoji: '',
     );
@@ -3283,7 +3408,9 @@ class _ForgeCardDialogState extends State<_ForgeCardDialog> {
     return Dialog(
       backgroundColor: CardVisuals.stock,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CardVisuals.dialogRadius),
+      ),
       child: SizedBox(
         width: 580,
         child: Padding(
@@ -3538,4 +3665,12 @@ class _HeaderIconState extends State<_HeaderIcon> {
       ),
     );
   }
+}
+
+/// What a forged card prints under its title: its prompt's first line, as
+/// the forge's preview shows it.
+String forgedSubtitle(String prompt) {
+  final line = prompt.trim().split('\n').first;
+  if (line.isEmpty) return 'Custom move';
+  return line.length > 34 ? '${line.substring(0, 33)}…' : line;
 }

@@ -355,7 +355,7 @@ class Dealer {
           suit: CardSuit.diamonds,
           rank: CardRank.king,
           title: 'Review my change',
-          subtitle: repo.shortSummary,
+          subtitle: repo.shortSummary.replaceFirst(' · ', '\n'),
           prompt:
               'Review my uncommitted changes (`git diff HEAD`) like a strict '
               'reviewer: correctness, edge cases, naming, anything missing. '
@@ -377,7 +377,11 @@ class Dealer {
           suit: CardSuit.hearts,
           rank: CardRank.jack,
           title: 'Split a big file',
-          subtitle: '${_clip(_base(big.path), 26)} · ${big.lines} lines',
+          // The file on one line, its size on the next: a long name never
+          // breaks mid-word.
+          subtitle:
+              '${_clip(_base(big.path).replaceFirst(RegExp(r'\.\w+$'), ''), 16)}'
+              '\n${big.lines} lines',
           prompt:
               '`${big.path}` is ${big.lines} lines. Split it into cohesive '
               'pieces without changing behavior, and keep the public API the '
@@ -495,7 +499,9 @@ class Dealer {
           'review',
           suit: CardSuit.diamonds,
           title: 'Second look',
-          subtitle: repo.hasChanges ? repo.shortSummary : 'Fresh eyes on it',
+          subtitle: repo.hasChanges
+              ? repo.shortSummary.replaceFirst(' · ', '\n')
+              : 'Fresh eyes on it',
           prompt:
               'Review the change you just made as if someone else wrote it. '
               'Look for bugs, missed cases, and anything you would push back '
@@ -589,7 +595,7 @@ class Dealer {
       out.add(
         TableGoal(
           id: 'goal_land',
-          title: 'Land this change',
+          title: 'Review, check and commit',
           why: repo.shortSummary,
           startHead: head,
           checks: const [

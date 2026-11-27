@@ -75,8 +75,12 @@ class SettingsService {
     'qwen': 'qwen',
   };
 
+  /// The command whose presence says an agent is installed.
+  static String signatureCommand(AgentConfig agent) =>
+      _signatureCommands[agent.id] ?? agent.command;
+
   Future<bool> isInstalled(AgentConfig agent) =>
-      checkAgentAvailable(_signatureCommands[agent.id] ?? agent.command);
+      checkAgentAvailable(signatureCommand(agent));
 
   Future<bool> checkAgentAvailable(String command) async {
     try {

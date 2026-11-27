@@ -175,7 +175,8 @@ class HandScore {
     ];
     final multItems = <(String, double)>[
       if (hand != null && hand.mult > 1) (hand.name, hand.mult - 1),
-      if (activeRules > 0)
+      // A played hand's mult already counts the rules that were on.
+      if (activeRules > 0 && hand == null)
         (
           activeRules == 1 ? '1 house rule' : '$activeRules house rules',
           0.5 * activeRules,

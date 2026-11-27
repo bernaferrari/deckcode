@@ -46,12 +46,9 @@ void main() {
     await g.moveTo(at);
     await tester.pump(const Duration(milliseconds: 400));
 
-    // Hovering a card names it in the row of hand actions; the link stays
-    // while the pointer travels to it.
-    final link = find.textContaining(
-      'Discard ${victim.title}',
-      findRichText: true,
-    );
+    // Hovering a card wakes the Discard link in the row of hand actions;
+    // it keeps that card while the pointer travels to it.
+    final link = find.textContaining('Discard', findRichText: true);
     expect(link, findsWidgets);
     final target = tester.getCenter(link.last);
     await g.moveTo(target);
