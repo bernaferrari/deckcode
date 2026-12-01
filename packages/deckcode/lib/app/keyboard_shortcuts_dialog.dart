@@ -67,7 +67,12 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                     _buildSection(context, 'Deckcode Table', [
                       (
                         'Play Hand',
-                        'Execute selected 1–4 card combo',
+                        'Send the selected cards or typed prompt',
+                        const SingleActivator(LogicalKeyboardKey.enter),
+                      ),
+                      (
+                        'Steer',
+                        'Interrupt the current turn with this prompt',
                         const SingleActivator(
                           LogicalKeyboardKey.enter,
                           meta: true,

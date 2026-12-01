@@ -82,10 +82,11 @@ class HistoryScreen extends ConsumerWidget {
                             ],
                           ),
                         );
-                        if (confirmed == true && context.mounted)
+                        if (confirmed == true && context.mounted) {
                           ref
                               .read(terminalProvider.notifier)
                               .deleteClosedSession(session.id);
+                        }
                       },
                     ),
                     onTap: () {

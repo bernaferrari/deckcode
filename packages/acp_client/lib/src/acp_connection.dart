@@ -138,7 +138,8 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
   Process? _process;
   int _nextId = 0;
   final _pending = <int, Completer<dynamic>>{};
-  final _updates = StreamController<Map<String, dynamic>>.broadcast();
+  // Notifications preceding an RPC response must reach the transcript first.
+  final _updates = StreamController<Map<String, dynamic>>.broadcast(sync: true);
   final _stderr = <String>[];
   String _buffer = '';
   bool _closed = false;
@@ -393,7 +394,8 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
   /// Opens a session. If the agent requires a sign-in it can run itself, this
   /// signs in and retries once; otherwise it throws [AcpAuthRequired].
   @override
-  Future<String?> createSession({String? cwd}) => _withAuthentication(() => _newSession(cwd));
+  Future<String?> createSession({String? cwd}) =>
+      _withAuthentication(() => _newSession(cwd));
 
   Future<T> _withAuthentication<T>(Future<T> Function() open) async {
     try {
@@ -415,11 +417,13 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
     if ((_initResult['agentCapabilities'] as Map?)?['loadSession'] != true)
       return false;
     try {
-      final result = await _withAuthentication(() => sendRequest('session/load', {
-        'sessionId': id,
-        'cwd': cwd,
-        'mcpServers': const [],
-      }));
+      final result = await _withAuthentication(
+        () => sendRequest('session/load', {
+          'sessionId': id,
+          'cwd': cwd,
+          'mcpServers': const [],
+        }),
+      );
       _sessionId = id;
       _readSessionSettings(
         (result as Map?)?.cast<String, dynamic>() ?? const {},

@@ -35,13 +35,23 @@ class Terminal extends _$Terminal {
 
   @override
   TerminalState build() {
+    ref.onDispose(() {
+      _saveDebouncer?.cancel();
+      for (final sub in _subscriptions.values) {
+        unawaited(sub.cancel());
+      }
+      for (final adapter in _adapters.values) {
+        unawaited(adapter.close());
+      }
+      _adapters.clear();
+    });
     // Load on the next frame, so state isn't modified during build.
     Future.microtask(() => _load());
 
     // A fresh start has one session and nothing connected: whichever agent
     // is picked connects on first use. (It used to connect the local shell
     // here, and that could land after the picked agent and take its place.)
-    const defaultSessionId = 'local_session';
+    final defaultSessionId = const Uuid().v4();
 
     return TerminalState(
       sessions: [
@@ -248,6 +258,16 @@ class Terminal extends _$Terminal {
     _save(immediate: true);
   }
 
+  void nameFirstPlay(String sessionId, String label) {
+    final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (session != null && session.title == null) {
+      _applySessionUpdate(
+        sessionId,
+        (s) => s.copyWith(title: _titleFrom(label)),
+      );
+    }
+  }
+
   void selectAgent(String sessionId, String agentId) {
     _applySessionUpdate(sessionId, (s) => s.copyWith(selectedAgentId: agentId));
   }
@@ -333,8 +353,9 @@ class Terminal extends _$Terminal {
           (s) =>
               s.id == targetId &&
               s.workingDirectory == session.workingDirectory,
-        ))
+        )) {
       return;
+    }
 
     final AcpAgentClient adapter;
     if (command == 'local') {
@@ -369,10 +390,12 @@ class Terminal extends _$Terminal {
             'tool_call',
             'tool_call_update',
             'plan',
-          }.contains(update['sessionUpdate']))
+          }.contains(update['sessionUpdate'])) {
         return;
-      if (ref.mounted && identical(_adapters[targetId], adapter))
+      }
+      if (ref.mounted && identical(_adapters[targetId], adapter)) {
         _onAgentMessage(targetId, message);
+      }
     });
 
     try {
@@ -422,6 +445,7 @@ class Terminal extends _$Terminal {
           connectionState: ConnectionState.connected,
           name: agentName,
           selectedAgentId:
+              s.selectedAgentId ??
               agentKey ??
               (command == 'demo' || command == 'local' ? command : null),
           acpAgentKey: backendKey,
@@ -724,11 +748,16 @@ class Terminal extends _$Terminal {
     return lines.isEmpty ? null : lines.last;
   }
 
-  SystemMessage _system(String text, StatusType type) => SystemMessage(
+  SystemMessage _system(
+    String text,
+    StatusType type, {
+    bool endsTurnEarly = false,
+  }) => SystemMessage(
     id: const Uuid().v4(),
     timestamp: DateTime.now(),
     text: text,
     type: type,
+    endsTurnEarly: endsTurnEarly,
   );
 
   Future<void> cancelActive({String? sessionId}) async {
@@ -739,8 +768,20 @@ class Terminal extends _$Terminal {
       if (m.isPending) resolvePermission(m.id, null);
     }
     _promptGeneration.update(currentId, (n) => n + 1, ifAbsent: () => 1);
+    final interrupted = _commandStartTimes.remove(currentId) != null;
+    _applySessionUpdate(
+      currentId,
+      (s) => s.copyWith(
+        clearStatus: true,
+        history: interrupted
+            ? [
+                ...s.history,
+                _system('Stopped.', StatusType.warning, endsTurnEarly: true),
+              ]
+            : s.history,
+      ),
+    );
     await _adapters[currentId]?.cancel();
-    _applySessionUpdate(currentId, (s) => s.copyWith(clearStatus: true));
   }
 
   /// Returns `false` when the turn could not run or ended in an error.
@@ -1211,6 +1252,8 @@ class Terminal extends _$Terminal {
 
         // Inject system prompt from active profile
         var finalPrompt = promptText;
+        await ref.read(profileProvider.notifier).ready;
+        if (!current()) return false;
         final activeProfile = ref.read(profileProvider).activeProfile;
         if (adapter is! LocalShellAdapter &&
             activeProfile != null &&
@@ -1222,9 +1265,10 @@ class Terminal extends _$Terminal {
 
         if (!current()) return false;
         final context = _previousConversation[currentId];
-        if (context != null)
+        if (context != null) {
           finalPrompt =
               'Previous conversation in this session:\n$context\n\nCurrent request:\n$finalPrompt';
+        }
         final result = await adapter.prompt(finalPrompt, images: images);
         if (!current()) return false;
         _previousConversation.remove(currentId);
@@ -1262,6 +1306,7 @@ class Terminal extends _$Terminal {
                   timestamp: DateTime.now(),
                   text: 'Error: ${result['error']}',
                   type: StatusType.error,
+                  endsTurnEarly: true,
                 ),
               ],
             ),
@@ -1278,11 +1323,15 @@ class Terminal extends _$Terminal {
           _applySessionUpdate(
             currentId,
             (s) => s.copyWith(
-              history: [...s.history, _system(reason, StatusType.warning)],
+              history: [
+                ...s.history,
+                _system(reason, StatusType.warning, endsTurnEarly: true),
+              ],
             ),
           );
         }
       } on AcpError catch (e) {
+        if (!current()) return false;
         ok = false;
         final name = session.activeAgentName ?? 'The agent';
         final text = e.code == AcpError.authRequired
@@ -1292,15 +1341,22 @@ class Terminal extends _$Terminal {
         _applySessionUpdate(
           currentId,
           (s) => s.copyWith(
-            history: [...s.history, _system(text, StatusType.error)],
+            history: [
+              ...s.history,
+              _system(text, StatusType.error, endsTurnEarly: true),
+            ],
           ),
         );
       } catch (e) {
+        if (!current()) return false;
         ok = false;
         _applySessionUpdate(
           currentId,
           (s) => s.copyWith(
-            history: [...s.history, _system('$e', StatusType.error)],
+            history: [
+              ...s.history,
+              _system('$e', StatusType.error, endsTurnEarly: true),
+            ],
           ),
         );
       } finally {
@@ -1321,7 +1377,8 @@ class Terminal extends _$Terminal {
               timestamp: DateTime.now(),
               text:
                   'Not connected to an agent. Use the sidebar to start a session.',
-              type: StatusType.info,
+              type: StatusType.error,
+              endsTurnEarly: true,
             ),
           ],
         ),

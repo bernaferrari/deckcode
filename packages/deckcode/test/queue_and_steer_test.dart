@@ -185,13 +185,13 @@ void main() {
     await table.reload();
     expect(state().goal, isNotNull);
 
-    unawaited(table.startGoal());
+    final firstTurn = table.startGoal();
     await settle();
     expect(terminal.prompts.single, contains('Goal: '));
     expect(state().goalRun?.running, isTrue);
 
     terminal.finishTurn();
-    await settle();
+    await firstTurn;
     await settle();
     expect(terminal.prompts, hasLength(2));
     expect(terminal.prompts.last, contains('Keep going on the goal'));

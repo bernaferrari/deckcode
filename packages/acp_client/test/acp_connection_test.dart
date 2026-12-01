@@ -88,6 +88,22 @@ void main() {
     await conn.close();
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  test(
+    'restores a supported session and reports a missing saved session',
+    () async {
+      final conn = connect(
+        onPermission: (_) async => null,
+        env: {'FAKE_RESTORE': '1'},
+      );
+      addTearDown(conn.close);
+      await conn.initialize();
+      expect(await conn.restoreSession('missing', cwd: tmp.path), isFalse);
+      expect(await conn.restoreSession('previous', cwd: tmp.path), isTrue);
+      expect(conn.sessionId, 'previous');
+      expect(conn.currentModeId, 'code');
+    },
+  );
+
   test('reports a missing executable clearly', () async {
     final conn = AcpConnection(
       command: 'definitely-not-an-agent-xyz',

@@ -47,6 +47,7 @@ Future<void> main() async {
             'protocolVersion': 1,
             'agentInfo': {'name': 'fake', 'title': 'Fake Agent'},
             'agentCapabilities': {
+              'loadSession': Platform.environment['FAKE_RESTORE'] == '1',
               'promptCapabilities': {'image': false},
             },
             'authMethods': [
@@ -81,9 +82,43 @@ Future<void> main() async {
             'echoCwd': msg['params']['cwd'],
           },
         });
+      case 'session/load':
+        if (msg['params']['sessionId'] == 'previous') {
+          send({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': {
+              'modes': {
+                'currentModeId': 'code',
+                'availableModes': [
+                  {'id': 'code', 'name': 'Code'},
+                ],
+              },
+            },
+          });
+        } else {
+          send({
+            'jsonrpc': '2.0',
+            'id': id,
+            'error': {'code': -32002, 'message': 'Unknown session'},
+          });
+        }
       case 'session/set_mode':
         send({'jsonrpc': '2.0', 'id': id, 'result': {}});
       case 'session/prompt':
+        if (Platform.environment['FAKE_STOP_REASON'] case final reason?) {
+          final params = msg['params'] as Map;
+          update(params['sessionId'] as String, {
+            'sessionUpdate': 'agent_message_chunk',
+            'content': params['prompt'][0],
+          });
+          send({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': {'stopReason': reason},
+          });
+          break;
+        }
         unawaited(_runTurn(id, msg['params'] as Map<String, dynamic>));
     }
   }

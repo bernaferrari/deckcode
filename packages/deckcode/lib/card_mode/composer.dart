@@ -150,7 +150,7 @@ class Composer extends StatelessWidget {
                   final mode = busy && !hasContent
                       ? ChipMode.stop
                       : hasContent
-                      ? (busy ? ChipMode.queue : ChipMode.send)
+                      ? (busy || queuePaused ? ChipMode.queue : ChipMode.send)
                       : ChipMode.idle;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,7 +255,8 @@ class Composer extends StatelessWidget {
                               child: Row(children: settings),
                             ),
                           ),
-                          if (goal case final goal? when !busy) ...[
+                          if (goal case final goal?
+                              when !busy && !hasContent) ...[
                             const SizedBox(width: 8),
                             goal,
                             const SizedBox(width: 10),
@@ -276,13 +277,28 @@ class Composer extends StatelessWidget {
                                   )
                                 : const SizedBox.shrink(),
                           ),
-                          PokerChipButton(
-                            mode: mode,
-                            spinning: busy,
-                            onTap: mode == ChipMode.stop
-                                ? onStop
-                                : () => onSubmit(steer: false),
-                          ),
+                          if (mode == ChipMode.send && cards.isNotEmpty)
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: CardVisuals.inkRed,
+                                foregroundColor: CardVisuals.stock,
+                                minimumSize: const Size(0, 36),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                              ),
+                              onPressed: () => onSubmit(steer: false),
+                              icon: const DeckIcon(DeckGlyph.play, size: 14),
+                              label: const Text('Play hand'),
+                            )
+                          else
+                            PokerChipButton(
+                              mode: mode,
+                              spinning: busy,
+                              onTap: mode == ChipMode.stop
+                                  ? onStop
+                                  : () => onSubmit(steer: false),
+                            ),
                         ],
                       ),
                     ],

@@ -38,9 +38,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
   static const _storageKey = 'agent_profiles_v1';
   static const _activeKey = 'active_profile_id';
 
+  late final Future<void> ready;
   @override
   ProfileState build() {
-    _load();
+    ready = _load();
+    ref.onDispose(() => _saveDebouncer?.cancel());
     return ProfileState(profiles: defaultProfiles.toList());
   }
 
@@ -66,10 +68,10 @@ class ProfileNotifier extends Notifier<ProfileState> {
         ];
       }
 
+      if (!ref.mounted) return;
       state = ProfileState(profiles: profiles, activeProfileId: activeId);
     } catch (e) {
-      // Start with defaults on error
-      state = ProfileState(profiles: defaultProfiles.toList());
+      // The initial state already contains the built-in profiles.
     }
   }
 
@@ -82,7 +84,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
         final prefs = await SharedPreferences.getInstance();
         // Only save non-default profiles
         final custom = state.profiles
-            .where((p) => !defaultProfiles.any((d) => d.id == p.id))
+            .where((p) => !defaultProfiles.contains(p))
             .toList();
         await prefs.setString(
           _storageKey,

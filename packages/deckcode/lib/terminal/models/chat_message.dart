@@ -408,12 +408,14 @@ class PermissionMessage extends ChatMessage {
 class SystemMessage extends ChatMessage {
   final String text;
   final StatusType type;
+  final bool endsTurnEarly;
 
   const SystemMessage({
     required super.id,
     required super.timestamp,
     required this.text,
     this.type = StatusType.info,
+    this.endsTurnEarly = false,
   });
 
   @override
@@ -423,6 +425,7 @@ class SystemMessage extends ChatMessage {
     'timestamp': timestamp.toIso8601String(),
     'text': text,
     'statusType': type.index,
+    if (endsTurnEarly) 'endsTurnEarly': true,
   };
 
   factory SystemMessage.fromJson(Map<String, dynamic> json) {
@@ -431,6 +434,7 @@ class SystemMessage extends ChatMessage {
       timestamp: DateTime.parse(json['timestamp'] as String),
       text: json['text'] as String,
       type: StatusType.values[json['statusType'] as int],
+      endsTurnEarly: json['endsTurnEarly'] == true,
     );
   }
 
@@ -440,6 +444,7 @@ class SystemMessage extends ChatMessage {
       timestamp: timestamp,
       text: text ?? this.text,
       type: type ?? this.type,
+      endsTurnEarly: endsTurnEarly,
     );
   }
 }

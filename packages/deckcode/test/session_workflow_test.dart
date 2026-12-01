@@ -1,0 +1,217 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:deckcode/card_mode/dealer.dart';
+import 'package:deckcode/card_mode/repo_radar.dart';
+import 'package:deckcode/card_mode/shell_provider.dart';
+import 'package:deckcode/card_mode/table_provider.dart';
+import 'package:deckcode/card_mode/turn_state.dart';
+import 'package:deckcode/terminal/models/chat_message.dart';
+import 'package:deckcode/terminal/terminal_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'switching projects isolates shells, drafts and an already queued turn',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final root = await Directory.systemTemp.createTemp('deckcode_sessions');
+      addTearDown(() => root.delete(recursive: true));
+      final a = await Directory('${root.path}/a').create();
+      final b = await Directory('${root.path}/b').create();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.listen(terminalProvider, (_, _) {});
+      c.listen(cardTableProvider, (_, _) {});
+      final terminal = c.read(terminalProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      await terminal.createSession('A', workingDirectory: a.path);
+      final first = terminal.activeSession.id;
+      terminal.renameSession(first, 'Project A');
+      final table = c.read(cardTableControllerProvider);
+      table.draft = 'A draft';
+      table.selectAgent('local');
+      await terminal.connect('local', sessionId: first);
+      final gate = File('${a.path}/release');
+      final firstTurn = table.playCustomPrompt(
+        'while [ ! -f release ]; do sleep 0.05; done',
+      );
+      await table.playCustomPrompt('pwd');
+      expect(c.read(cardTableProvider).queue, hasLength(1));
+
+      await terminal.createSession('B', workingDirectory: b.path);
+      expect(c.read(cardTableControllerProvider).draft, isEmpty);
+      expect(c.read(cardTableProvider).queue, isEmpty);
+      final bResult = await c.read(shellControllerProvider).run('pwd');
+      expect(bResult?.output.trim(), b.resolveSymbolicLinksSync());
+      await gate.create();
+      await firstTurn;
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (!c
+          .read(terminalProvider)
+          .sessions
+          .firstWhere((s) => s.id == first)
+          .history
+          .whereType<AgentMessage>()
+          .any((m) => m.text.contains(a.resolveSymbolicLinksSync()))) {
+        if (DateTime.now().isAfter(deadline)) {
+          fail('Queued pwd did not finish in A');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      expect(terminal.activeSession.history.whereType<UserMessage>(), isEmpty);
+      terminal.switchSession(first);
+      expect(c.read(cardTableControllerProvider).draft, 'A draft');
+      expect(c.read(shellProvider).entries, isEmpty);
+    },
+  );
+
+  test(
+    'closed conversation survives restart and reopens with its title',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final c = ProviderContainer();
+      c.listen(terminalProvider, (_, _) {});
+      final terminal = c.read(terminalProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      final first = terminal.activeSession.id;
+      terminal.renameSession(first, 'Keep this conversation');
+      await terminal.createSession('Next');
+      terminal.closeSession(first);
+      await Future<void>.delayed(Duration.zero);
+      final prefs = await SharedPreferences.getInstance();
+      final saved = jsonDecode(prefs.getString('sessions_v2')!) as List;
+      expect(saved.single['closed'], isTrue);
+      c.dispose();
+      final reopened = ProviderContainer();
+      addTearDown(reopened.dispose);
+      reopened.listen(terminalProvider, (_, _) {});
+      final next = reopened.read(terminalProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      next.reopenSession(first);
+      expect(next.activeSession.displayTitle, 'Keep this conversation');
+      expect(reopened.read(terminalProvider).closedSessions, isEmpty);
+    },
+  );
+
+  test(
+    'the first wire prompt includes the saved profile, and refusal fails the turn',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'active_profile_id': 'architect',
+      });
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.listen(terminalProvider, (_, _) {});
+      final terminal = c.read(terminalProvider.notifier);
+      await terminal.connect(
+        'dart',
+        args: [File('../acp_client/test/fake_agent.dart').absolute.path],
+        env: {'FAKE_STOP_REASON': 'refusal'},
+        displayName: 'Fixture',
+      );
+      expect(await terminal.submitCommand('inspect this'), isFalse);
+      final reply = terminal.activeSession.history
+          .whereType<AgentMessage>()
+          .single
+          .text;
+      expect(reply, contains('You are a software architect.'));
+      expect(reply, contains('inspect this'));
+      expect(HandScore.of(terminal.activeSession.history).total, 0);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test('saved Minimal Diff preference survives a new table', () async {
+    SharedPreferences.setMockInitialValues({
+      'deckcode.progress.v1': jsonEncode({
+        'ownedJokers': ['joker_min_diff'],
+        'offJokers': ['joker_min_diff'],
+      }),
+    });
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    await c.read(cardTableControllerProvider).reload();
+    expect(c.read(cardTableProvider).activeJokers, isEmpty);
+  });
+
+  test('a non-check command earns no verification bonus', () {
+    final time = DateTime.now();
+    final score = HandScore.ofTurn([
+      for (final name in ['Edit source.dart', 'Run pwd'])
+        ToolCallMessage(
+          id: name,
+          timestamp: time,
+          toolName: name,
+          callId: name,
+          status: ToolCallStatus.completed,
+        ),
+    ]);
+    expect(score.multItems, isEmpty);
+    expect(
+      score.chipItems.map((item) => item.$1),
+      isNot(contains('Ran a check')),
+    );
+  });
+
+  test(
+    'an automatic review goal clears from review findings, checks and a commit',
+    () {
+      const repo = RepoSnapshot(
+        isGitRepo: true,
+        head: 'before',
+        changedFileCount: 1,
+      );
+      final goal = Dealer.goalOptions(repo).first;
+      final reviewed = Dealer.checkTurn(
+        goal,
+        const TurnReport(
+          verified: true,
+          lastAgentText: 'Review completed: Found no issues in the diff.',
+        ),
+        played: [],
+        ok: true,
+        goalTurn: true,
+      );
+      expect(
+        Dealer.checkRepo(
+          reviewed,
+          const RepoSnapshot(isGitRepo: true, head: 'after'),
+        ).cleared,
+        isTrue,
+      );
+      expect(
+        Dealer.checkTurn(
+          goal,
+          const TurnReport(lastAgentText: 'I will review this later.'),
+          played: [],
+          ok: true,
+          goalTurn: true,
+        ).needs(GoalCheckKind.review),
+        isTrue,
+      );
+    },
+  );
+
+  test('an unborn git branch reports its name and staged lines', () async {
+    final root = await Directory.systemTemp.createTemp('deckcode_repo');
+    addTearDown(() => root.delete(recursive: true));
+    await Process.run('git', [
+      'init',
+      '-q',
+      '-b',
+      'main',
+    ], workingDirectory: root.path);
+    await File('${root.path}/a').writeAsString('one\n');
+    await Process.run('git', ['add', 'a'], workingDirectory: root.path);
+    final snapshot = await RepoRadar.inspect(root.path);
+    expect(snapshot.isGitRepo, isTrue);
+    expect(snapshot.branch, 'main');
+    expect(snapshot.stagedFileCount, 1);
+    expect(snapshot.insertions, 1);
+  });
+}

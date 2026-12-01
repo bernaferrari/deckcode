@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:deckcode/app/app.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,29 @@ import 'package:deckcode/card_mode/table_provider.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('terminal fits the minimum window beside an expanded sidebar', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'sidebar_compact': false});
+    tester.view.physicalSize = const Size(1040, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const App());
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppScreen)),
+    );
+    container.read(shellControllerProvider).open();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.bySemanticsLabel('Close terminal'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
 
   group('ShellNotifier', () {
     test('runs a command and captures output and exit code', () async {

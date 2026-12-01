@@ -34,7 +34,6 @@ class TurnState {
     required bool isWorking,
     String? statusMessage,
     bool stopped = false,
-    int activeRules = 0,
   }) {
     final userIndex = history.lastIndexWhere((m) => m is UserMessage);
     if (userIndex == -1) {
@@ -116,7 +115,7 @@ class HandScore {
   static const none = HandScore([], []);
 
   /// Scores the turn after the last prompt in [history].
-  static HandScore of(List<ChatMessage> history, {int activeRules = 0}) {
+  static HandScore of(List<ChatMessage> history) {
     final start = history.lastIndexWhere((m) => m is UserMessage);
     if (start == -1) return none;
     return ofTurn(
@@ -133,6 +132,11 @@ class HandScore {
     int activeRules = 0,
     PlayedHand? hand,
   }) {
+    if (turn.whereType<SystemMessage>().any(
+      (message) => message.endsTurnEarly,
+    )) {
+      return none;
+    }
     var edits = 0;
     var runs = 0;
     var failed = 0;
@@ -189,10 +193,7 @@ class HandScore {
   }
 
   /// Every turn in [history], in order, with its prompt.
-  static List<(UserMessage, HandScore)> perTurn(
-    List<ChatMessage> history, {
-    int activeRules = 0,
-  }) {
+  static List<(UserMessage, HandScore)> perTurn(List<ChatMessage> history) {
     final out = <(UserMessage, HandScore)>[];
     var start = -1;
     for (var i = 0; i <= history.length; i++) {
@@ -215,7 +216,7 @@ class HandScore {
   }
 
   /// Every turn in [history], added up.
-  static int sessionTotal(List<ChatMessage> history, {int activeRules = 0}) {
+  static int sessionTotal(List<ChatMessage> history) {
     var total = 0;
     var start = -1;
     for (var i = 0; i <= history.length; i++) {

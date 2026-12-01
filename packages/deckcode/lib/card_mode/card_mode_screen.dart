@@ -161,7 +161,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     final previous = _wildcardController.text;
     _wildcardController.text = prompt;
     _submitComposer(steer: false).whenComplete(() {
-      if (previous.isNotEmpty && _wildcardController.text.isEmpty) {
+      if (mounted && previous.isNotEmpty && _wildcardController.text.isEmpty) {
         _wildcardController.text = previous;
       }
     });
@@ -805,7 +805,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                                 .history,
                           ),
                         ),
-                        activeRules: table.activeJokers.length,
                       ),
                     ),
                   ],
@@ -1166,7 +1165,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            'Drag a card up, or press 1–${table.handInReach.length.clamp(1, 9)}',
+                            'Pick a card or press 1–${table.handInReach.length.clamp(1, 9)}, then Enter to play',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppType.sans(
@@ -1442,17 +1441,12 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       _liveTurnId = history.whereType<UserMessage>().lastOrNull?.id;
     }
     final items = foldToolRuns(history);
-    final entries = _foldFinishedTurns(
-      items,
-      isWorking: isWorking,
-      activeRules: table.activeJokers.length,
-    );
+    final entries = _foldFinishedTurns(items, isWorking: isWorking);
     final turn = TurnState.from(
       history: history,
       isWorking: isWorking,
       statusMessage: statusMessage,
       stopped: table.playedSteps.any((s) => s.resultBadge == 'STOPPED'),
-      activeRules: table.activeJokers.length,
     );
 
     if (history.isEmpty) {
@@ -1567,7 +1561,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   List<Object> _foldFinishedTurns(
     List<Object> items, {
     required bool isWorking,
-    required int activeRules,
   }) {
     final out = <Object>[];
     final starts = [
@@ -1586,6 +1579,30 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         out
           ..add(user)
           ..addAll(body);
+        continue;
+      }
+      final interrupted = body
+          .whereType<SystemMessage>()
+          .where((m) => m.endsTurnEarly)
+          .lastOrNull;
+      if (interrupted != null) {
+        out.add(user);
+        final activity = body.where((m) => m != interrupted).toList();
+        if (activity.isNotEmpty) {
+          out.add(
+            _WorkFold(
+              id: user.id,
+              items: activity,
+              took: interrupted.timestamp.difference(user.timestamp),
+              tools: activity.whereType<ToolRun>().fold(
+                0,
+                (n, run) => n + run.calls.length,
+              ),
+              score: HandScore.none,
+            ),
+          );
+        }
+        out.add(interrupted);
         continue;
       }
       var cut = body.length;
