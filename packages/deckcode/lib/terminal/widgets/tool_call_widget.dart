@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:deckcode/card_mode/permission_slip.dart' show DiffText;
 import 'package:deckcode/terminal/models/chat_message.dart';
 
@@ -105,12 +106,12 @@ class _ToolCallCardState extends State<ToolCallCard>
                             ),
                           )
                         else
-                          Icon(
+                          DeckIcon(
                             isCompleted
-                                ? Icons.check_circle_outline_rounded
+                                ? DeckGlyph.check
                                 : (isFailed
-                                      ? Icons.error_outline_rounded
-                                      : Icons.circle_outlined),
+                                      ? DeckGlyph.alert
+                                      : DeckGlyph.circle),
                             size: 16,
                             color: isFailed
                                 ? colorScheme.error
@@ -156,10 +157,10 @@ class _ToolCallCardState extends State<ToolCallCard>
                         // Output Indicator / Chevron
                         if (widget.output != null &&
                             widget.output!.isNotEmpty) ...[
-                          Icon(
+                          DeckIcon(
                             _isExpanded
-                                ? Icons.keyboard_arrow_down_rounded
-                                : Icons.keyboard_arrow_right_rounded,
+                                ? DeckGlyph.chevronDown
+                                : DeckGlyph.chevronRight,
                             size: 18,
                             color: colorScheme.onSurface.withValues(alpha: 0.4),
                           ),

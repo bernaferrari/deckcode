@@ -170,7 +170,7 @@ String _countLine(List<PromptCard> catalog, Set<String> out) {
   return [
     left == cards ? '$cards cards' : '$cards cards · $left in the pile',
     if (skills > 0) '$skills ${skills == 1 ? 'skill' : 'skills'}',
-  ].join(' and ');
+  ].join(' · ');
 }
 
 class _DeckBrowser extends StatefulWidget {
@@ -749,8 +749,8 @@ class _SearchField extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.search_rounded,
+          const DeckIcon(
+            DeckGlyph.search,
             size: 18,
             color: CardVisuals.inkMutedOnStock,
           ),
@@ -778,8 +778,8 @@ class _SearchField extends StatelessWidget {
               onTap: controller.clear,
               child: const MouseRegion(
                 cursor: SystemMouseCursors.click,
-                child: Icon(
-                  Icons.close_rounded,
+                child: DeckIcon(
+                  DeckGlyph.close,
                   size: 16,
                   color: CardVisuals.inkMutedOnStock,
                 ),
@@ -1048,7 +1048,7 @@ class _Empty extends StatelessWidget {
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: onForge,
-            icon: const Icon(Icons.add_rounded, size: 16),
+            icon: const DeckIcon(DeckGlyph.plus, size: 16),
             label: Text(
               'Forge “$query”',
               style: AppType.sans(size: 13, weight: FontWeight.w600),

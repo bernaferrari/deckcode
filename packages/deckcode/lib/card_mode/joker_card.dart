@@ -16,13 +16,13 @@ import 'table_provider.dart' show JokerOffer;
 Color jokerAccent(JokerCard joker) =>
     Color.lerp(Color(joker.accentColorValue), CardVisuals.inkBlack, 0.18)!;
 
-IconData jokerIcon(JokerCard joker) => switch (joker.iconId) {
-  'flask' => Icons.science_outlined,
-  'scissors' => Icons.content_cut_rounded,
-  'crown' => Icons.workspace_premium_outlined,
-  'shield_check' => Icons.verified_user_outlined,
-  'check_circle' => Icons.task_alt_rounded,
-  _ => Icons.style_outlined,
+DeckGlyph jokerIcon(JokerCard joker) => switch (joker.iconId) {
+  'flask' => DeckGlyph.flask,
+  'scissors' => DeckGlyph.scissors,
+  'crown' => DeckGlyph.trophy,
+  'shield_check' => DeckGlyph.shield,
+  'check_circle' => DeckGlyph.check,
+  _ => DeckGlyph.cards,
 };
 
 /// A rule printed as a small card: an accent band, its emblem, and a corner
@@ -81,7 +81,7 @@ class JokerArt extends StatelessWidget {
                     ),
                   ),
                   Center(
-                    child: Icon(
+                    child: DeckIcon(
                       jokerIcon(joker),
                       size: width * 0.46,
                       color: accent,
@@ -152,7 +152,6 @@ class HouseRules extends StatefulWidget {
 class _HouseRulesState extends State<HouseRules>
     with SingleTickerProviderStateMixin {
   final _portal = OverlayPortalController();
-  final _link = LayerLink();
   bool _hovered = false;
   late final _hop = AnimationController(
     vsync: this,
@@ -192,82 +191,85 @@ class _HouseRulesState extends State<HouseRules>
     final active = widget.jokers.where((j) => j.isActive).toList();
     final open = _portal.isShowing;
 
-    return CompositedTransformTarget(
-      link: _link,
-      child: OverlayPortal(
-        controller: _portal,
-        overlayChildBuilder: (context) => _RulesPanel(
-          link: _link,
-          jokers: widget.jokers,
-          locked: widget.locked,
-          offer: widget.offer,
-          onKeepOffer: widget.onKeepOffer,
-          onPassOffer: widget.onPassOffer,
-          onToggle: (j) {
-            widget.onToggle(j);
-          },
-          onClose: () {
-            setState(_portal.hide);
-            widget.onClosed?.call();
-          },
+    // Laid out from the button's own rect, not a follower layer: tooltips
+    // inside the panel need a paint transform that's known at layout.
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _portal,
+      overlayChildBuilder: (context, info) => _RulesPanel(
+        anchor: MatrixUtils.transformRect(
+          info.childPaintTransform,
+          Offset.zero & info.childSize,
         ),
-        child: Tooltip(
-          message: open ? '' : HouseRules.explanation,
-          waitDuration: const Duration(milliseconds: 600),
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggleOpen,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                height: 34,
-                padding: const EdgeInsets.fromLTRB(10, 0, 8, 0),
-                decoration: BoxDecoration(
-                  color: CardVisuals.chalk.withValues(
-                    alpha: open ? 0.1 : (_hovered ? 0.06 : 0),
+        overlaySize: info.overlaySize,
+        jokers: widget.jokers,
+        locked: widget.locked,
+        offer: widget.offer,
+        onKeepOffer: widget.onKeepOffer,
+        onPassOffer: widget.onPassOffer,
+        onToggle: (j) {
+          widget.onToggle(j);
+        },
+        onClose: () {
+          setState(_portal.hide);
+          widget.onClosed?.call();
+        },
+      ),
+      child: Tooltip(
+        message: open ? '' : HouseRules.explanation,
+        waitDuration: const Duration(milliseconds: 600),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggleOpen,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              height: 34,
+              padding: const EdgeInsets.fromLTRB(10, 0, 8, 0),
+              decoration: BoxDecoration(
+                color: CardVisuals.chalk.withValues(
+                  alpha: open ? 0.1 : (_hovered ? 0.06 : 0),
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _Fan(jokers: active, hop: _hop, spread: _hovered || open),
+                  const SizedBox(width: 9),
+                  Text(
+                    'House rules',
+                    style: AppType.sans(
+                      size: 12.5,
+                      weight: FontWeight.w500,
+                      color: _hovered || open
+                          ? CardVisuals.chalk
+                          : CardVisuals.chalkMuted,
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _Fan(jokers: active, hop: _hop, spread: _hovered || open),
-                    const SizedBox(width: 9),
-                    Text(
-                      'House rules',
-                      style: AppType.sans(
-                        size: 12.5,
-                        weight: FontWeight.w500,
-                        color: _hovered || open
-                            ? CardVisuals.chalk
-                            : CardVisuals.chalkMuted,
-                      ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${active.length}',
+                    style: AppType.mono(
+                      size: 11,
+                      color: active.isEmpty
+                          ? CardVisuals.chalkFaint
+                          : CardVisuals.gold,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${active.length}',
-                      style: AppType.mono(
-                        size: 11,
-                        color: active.isEmpty
-                            ? CardVisuals.chalkFaint
-                            : CardVisuals.gold,
-                      ),
-                    ),
-                    if (widget.offer != null) ...[
-                      const SizedBox(width: 7),
-                      const _NewDot(),
-                    ],
-                    const SizedBox(width: 4),
-                    DeckIcon(
-                      DeckGlyph.chevronDown,
-                      size: 13,
-                      color: CardVisuals.chalkFaint,
-                    ),
+                  ),
+                  if (widget.offer != null) ...[
+                    const SizedBox(width: 7),
+                    const _NewDot(),
                   ],
-                ),
+                  const SizedBox(width: 4),
+                  DeckIcon(
+                    DeckGlyph.chevronDown,
+                    size: 13,
+                    color: CardVisuals.chalkFaint,
+                  ),
+                ],
               ),
             ),
           ),
@@ -370,7 +372,8 @@ class _TakeFocusState extends State<_TakeFocus> {
 
 /// Every rule, what it does, and whether it is on.
 class _RulesPanel extends StatelessWidget {
-  final LayerLink link;
+  final Rect anchor;
+  final Size overlaySize;
   final List<JokerCard> jokers;
   final int locked;
   final ValueChanged<JokerCard> onToggle;
@@ -380,7 +383,8 @@ class _RulesPanel extends StatelessWidget {
   final VoidCallback? onPassOffer;
 
   const _RulesPanel({
-    required this.link,
+    required this.anchor,
+    required this.overlaySize,
     required this.jokers,
     required this.locked,
     required this.onToggle,
@@ -400,11 +404,9 @@ class _RulesPanel extends StatelessWidget {
             onTap: onClose,
           ),
         ),
-        CompositedTransformFollower(
-          link: link,
-          targetAnchor: Alignment.bottomRight,
-          followerAnchor: Alignment.topRight,
-          offset: const Offset(0, 8),
+        Positioned(
+          top: anchor.bottom + 8,
+          right: overlaySize.width - anchor.right,
           child: CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.escape): onClose,

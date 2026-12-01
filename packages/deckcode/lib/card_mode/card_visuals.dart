@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'card_deck.dart';
@@ -390,10 +391,10 @@ class KeyCaps extends StatelessWidget {
   const KeyCaps(this.keys, {super.key, required this.color, this.size = 15});
 
   static const _icons = {
-    '⌘': Icons.keyboard_command_key_rounded,
-    '⏎': Icons.keyboard_return_rounded,
-    '⇧': Icons.arrow_upward_rounded,
-    '⌥': Icons.keyboard_option_key_rounded,
+    '⌘': DeckGlyph.command,
+    '⏎': DeckGlyph.enter,
+    '⇧': DeckGlyph.shift,
+    '⌥': DeckGlyph.option,
   };
 
   /// "⌘⏎" is two keys, "esc" is one.
@@ -434,7 +435,7 @@ class KeyCaps extends StatelessWidget {
               border: Border.all(color: color.withValues(alpha: 0.45)),
             ),
             child: _icons[part] != null
-                ? Icon(_icons[part], size: size * 0.66, color: color)
+                ? DeckIcon(_icons[part]!, size: size * 0.66, color: color)
                 : Text(
                     part,
                     style: AppType.mono(

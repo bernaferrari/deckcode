@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:deckcode/theme/syntax.dart';
 import 'package:flutter/services.dart';
 import 'package:deckcode/terminal/widgets/markdown_view.dart';
@@ -312,7 +313,7 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
           mainAxisSize: MainAxisSize.min,
           children: [
             _ActionButton(
-              icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
+              icon: _copied ? DeckGlyph.check : DeckGlyph.copy,
               tooltip: _copied ? 'Copied!' : 'Copy',
               onTap: _handleCopy,
               isActive: _copied,
@@ -320,7 +321,7 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
             const SizedBox(width: 4),
             if (widget.onRegenerate != null)
               _ActionButton(
-                icon: Icons.refresh_rounded,
+                icon: DeckGlyph.refresh,
                 tooltip: 'Regenerate',
                 onTap: widget.onRegenerate,
               ),
@@ -332,7 +333,7 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
 }
 
 class _ActionButton extends StatelessWidget {
-  final IconData icon;
+  final DeckGlyph icon;
   final String tooltip;
   final VoidCallback? onTap;
   final bool isActive;
@@ -361,7 +362,7 @@ class _ActionButton extends StatelessWidget {
                 : colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(6),
           ),
-          child: Icon(
+          child: DeckIcon(
             icon,
             size: 14,
             color: isActive
@@ -496,8 +497,8 @@ class _CodeBlockState extends State<CodeBlock> {
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.description_outlined,
+                  DeckIcon(
+                    DeckGlyph.file,
                     size: 10,
                     color: widget.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
@@ -533,10 +534,8 @@ class _CodeBlockState extends State<CodeBlock> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            _applied
-                                ? Icons.check_circle_rounded
-                                : Icons.save_alt_rounded,
+                          DeckIcon(
+                            _applied ? DeckGlyph.check : DeckGlyph.save,
                             size: 12,
                             color: _applied
                                 ? Colors.green
@@ -580,8 +579,8 @@ class _CodeBlockState extends State<CodeBlock> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          _copied ? Icons.check_rounded : Icons.copy_rounded,
+                        DeckIcon(
+                          _copied ? DeckGlyph.check : DeckGlyph.copy,
                           size: 12,
                           color: _copied
                               ? Colors.green

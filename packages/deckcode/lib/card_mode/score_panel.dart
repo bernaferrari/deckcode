@@ -19,7 +19,6 @@ class ScoreButton extends StatefulWidget {
 
 class _ScoreButtonState extends State<ScoreButton> {
   final _portal = OverlayPortalController();
-  final _link = LayerLink();
   bool _hovered = false;
 
   int get _total => widget.hands.fold(0, (sum, h) => sum + h.$2.total);
@@ -33,11 +32,16 @@ class _ScoreButtonState extends State<ScoreButton> {
   Widget build(BuildContext context) {
     final total = _total;
     if (total == 0) return const SizedBox.shrink();
-    return CompositedTransformTarget(
-      link: _link,
-      child: OverlayPortal(
-        controller: _portal,
-        overlayChildBuilder: (context) => Stack(
+    // Laid out from the chip's own rect, not a follower layer, so tooltips
+    // in the panel can place themselves.
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _portal,
+      overlayChildBuilder: (context, info) {
+        final anchor = MatrixUtils.transformRect(
+          info.childPaintTransform,
+          Offset.zero & info.childSize,
+        );
+        return Stack(
           children: [
             Positioned.fill(
               child: GestureDetector(
@@ -45,11 +49,9 @@ class _ScoreButtonState extends State<ScoreButton> {
                 onTap: () => setState(_portal.hide),
               ),
             ),
-            CompositedTransformFollower(
-              link: _link,
-              targetAnchor: Alignment.bottomLeft,
-              followerAnchor: Alignment.topLeft,
-              offset: const Offset(-8, 10),
+            Positioned(
+              left: anchor.left - 8,
+              top: anchor.bottom + 10,
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
                 duration: const Duration(milliseconds: 180),
@@ -65,25 +67,25 @@ class _ScoreButtonState extends State<ScoreButton> {
               ),
             ),
           ],
-        ),
-        child: Tooltip(
-          message: _portal.isShowing ? '' : 'Chips won this session',
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            child: GestureDetector(
-              onTap: _toggle,
-              child: AnimatedScale(
-                scale: _hovered ? 1.05 : 1,
-                duration: const Duration(milliseconds: 120),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: total.toDouble()),
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, v, _) =>
-                      ChipBadge(value: v.round(), size: 12.5),
-                ),
+        );
+      },
+      child: Tooltip(
+        message: _portal.isShowing ? '' : 'Chips won this session',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            onTap: _toggle,
+            child: AnimatedScale(
+              scale: _hovered ? 1.05 : 1,
+              duration: const Duration(milliseconds: 120),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: total.toDouble()),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) =>
+                    ChipBadge(value: v.round(), size: 12.5),
               ),
             ),
           ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -83,12 +84,12 @@ String describeToolRun(List<ToolCallMessage> calls) {
   return text[0].toUpperCase() + text.substring(1);
 }
 
-IconData _iconFor(List<ToolCallMessage> calls) {
+DeckGlyph _iconFor(List<ToolCallMessage> calls) {
   final kinds = calls.map((c) => toolKindOf(c.toolName)).toSet();
-  if (kinds.contains(ToolKind.edit)) return Icons.edit_outlined;
-  if (kinds.contains(ToolKind.run)) return Icons.terminal_rounded;
-  if (kinds.contains(ToolKind.search)) return Icons.search_rounded;
-  return Icons.description_outlined;
+  if (kinds.contains(ToolKind.edit)) return DeckGlyph.edit;
+  if (kinds.contains(ToolKind.run)) return DeckGlyph.terminal;
+  if (kinds.contains(ToolKind.search)) return DeckGlyph.search;
+  return DeckGlyph.file;
 }
 
 /// What you asked, set to the right like a note passed across the table.
@@ -198,7 +199,7 @@ class _ActivityLineState extends State<ActivityLine> {
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(
                   children: [
-                    Icon(_iconFor(calls), size: 13, color: color),
+                    DeckIcon(_iconFor(calls), size: 13, color: color),
                     const SizedBox(width: 8),
                     Flexible(child: text),
                     if (failed > 0) ...[
@@ -215,8 +216,8 @@ class _ActivityLineState extends State<ActivityLine> {
                       child: AnimatedOpacity(
                         opacity: _hovered || _open ? 1 : 0,
                         duration: const Duration(milliseconds: 120),
-                        child: Icon(
-                          Icons.chevron_right_rounded,
+                        child: DeckIcon(
+                          DeckGlyph.chevronRight,
                           size: 15,
                           color: color,
                         ),

@@ -38,12 +38,41 @@ enum DeckGlyph {
   trophy,
   cards,
   clock,
+  minus,
+  enter,
+  folder,
+  alert,
+  info,
+  question,
+  code,
+  shield,
+  arrowRight,
+  arrowUpRight,
+  arrowDownLeft,
+  flask,
+  save,
+  laptop,
+  inbox,
+  grip,
+  scissors,
+  circle,
+  box,
+  boxChecked,
+  plug,
+  paperclip,
+  comment,
+  image,
+  command,
+  option,
+  shift,
 }
 
 class DeckIcon extends StatelessWidget {
   final DeckGlyph glyph;
   final double size;
-  final Color color;
+
+  /// Defaults to the surrounding [IconTheme]'s colour, as an [Icon] would.
+  final Color? color;
 
   /// Stroke weight in grid units (24 per side).
   final double weight;
@@ -57,7 +86,7 @@ class DeckIcon extends StatelessWidget {
     this.glyph, {
     super.key,
     this.size = 16,
-    required this.color,
+    this.color,
     this.weight = 1.7,
     this.fill = 0,
   });
@@ -66,7 +95,14 @@ class DeckIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: _GlyphPainter(glyph, color, weight, fill)),
+      child: CustomPaint(
+        painter: _GlyphPainter(
+          glyph,
+          color ?? IconTheme.of(context).color ?? const Color(0xFFEEE7D5),
+          weight,
+          fill,
+        ),
+      ),
     );
   }
 }
@@ -149,13 +185,15 @@ class _GlyphPainter extends CustomPainter {
 
     switch (glyph) {
       case DeckGlyph.terminal:
+        // A shell window: the prompt's chevron and a solid cursor block
+        // waiting beside it.
         _framed(
           canvas,
-          RRect.fromLTRBR(3, 4.5, 21, 19.5, const Radius.circular(3.2)),
+          RRect.fromLTRBR(2.8, 4.8, 21.2, 19.2, const Radius.circular(3.6)),
           stroke,
           () {
-            poly([7.5, 9.5, 10.5, 12, 7.5, 14.5]);
-            line(12.5, 15, 16.5, 15);
+            poly([7, 9.4, 10.2, 12, 7, 14.6]);
+            rrect(12.4, 11.6, 15.8, 15.2, 1, paint: fill);
           },
         );
       case DeckGlyph.sidebar:
@@ -290,14 +328,43 @@ class _GlyphPainter extends CustomPainter {
           ..close();
         canvas.drawPath(p, fill);
       case DeckGlyph.refresh:
+        // One clockwise sweep with a gap at the top, its solid head set on
+        // the arc's own tangent so it carries straight on into the gap.
+        const c = Offset(12, 12);
+        const r = 7.2;
+        const start = -math.pi / 2 + 0.62;
+        const sweep = math.pi * 2 - 1.24;
         canvas.drawArc(
-          Rect.fromCircle(center: const Offset(12, 12), radius: 7),
-          -math.pi * 0.35,
-          math.pi * 1.6,
+          Rect.fromCircle(center: c, radius: r),
+          start,
+          sweep,
           false,
           stroke,
         );
-        poly([18.6, 4.8, 18.4, 8.6, 14.6, 8.4]);
+        const a = start + sweep;
+        final out = Offset(math.cos(a), math.sin(a));
+        final along = Offset(-math.sin(a), math.cos(a));
+        final end = c + out * r;
+        final head = Path()
+          ..moveTo((end + along * 3.6).dx, (end + along * 3.6).dy)
+          ..lineTo(
+            (end + out * 3 - along * 0.5).dx,
+            (end + out * 3 - along * 0.5).dy,
+          )
+          ..lineTo(
+            (end - out * 3 - along * 0.5).dx,
+            (end - out * 3 - along * 0.5).dy,
+          )
+          ..close();
+        canvas.drawPath(head, fill);
+        canvas.drawPath(
+          head,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = weight * 0.5
+            ..strokeJoin = StrokeJoin.round,
+        );
       case DeckGlyph.sync:
         // Two arcs chasing each other clockwise, each ending in a solid
         // arrowhead that carries on past the end of its stroke.
@@ -416,6 +483,229 @@ class _GlyphPainter extends CustomPainter {
       case DeckGlyph.clock:
         canvas.drawCircle(const Offset(12, 12), 8, stroke);
         poly([12, 7.5, 12, 12, 15, 14]);
+      case DeckGlyph.minus:
+        line(5.5, 12, 18.5, 12);
+      case DeckGlyph.enter:
+        // The return key's hooked arrow.
+        final p = Path()
+          ..moveTo(18.5, 5.5)
+          ..lineTo(18.5, 11)
+          ..quadraticBezierTo(18.5, 14, 15.5, 14)
+          ..lineTo(5.5, 14);
+        canvas.drawPath(p, stroke);
+        poly([9.5, 10, 5.5, 14, 9.5, 18]);
+      case DeckGlyph.folder:
+        final p = Path()
+          ..moveTo(3, 7.5)
+          ..quadraticBezierTo(3, 5, 5.5, 5)
+          ..lineTo(9, 5)
+          ..lineTo(11, 7.2)
+          ..lineTo(18.5, 7.2)
+          ..quadraticBezierTo(21, 7.2, 21, 9.7)
+          ..lineTo(21, 16.5)
+          ..quadraticBezierTo(21, 19, 18.5, 19)
+          ..lineTo(5.5, 19)
+          ..quadraticBezierTo(3, 19, 3, 16.5)
+          ..close();
+        canvas.drawPath(p, stroke);
+      case DeckGlyph.alert:
+        canvas.drawCircle(const Offset(12, 12), 8.5, stroke);
+        line(12, 7.6, 12, 12.6);
+        dot(12, 16.2, 1.15);
+      case DeckGlyph.info:
+        canvas.drawCircle(const Offset(12, 12), 8.5, stroke);
+        line(12, 11, 12, 16.4);
+        dot(12, 7.9, 1.15);
+      case DeckGlyph.question:
+        canvas.drawCircle(const Offset(12, 12), 8.5, stroke);
+        final p = Path()
+          ..moveTo(9.4, 9.6)
+          ..quadraticBezierTo(9.6, 7.2, 12, 7.2)
+          ..quadraticBezierTo(14.6, 7.2, 14.6, 9.6)
+          ..quadraticBezierTo(14.6, 11.2, 12, 12.2)
+          ..lineTo(12, 13.4);
+        canvas.drawPath(p, stroke);
+        dot(12, 16.4, 1.1);
+      case DeckGlyph.code:
+        poly([8, 7.5, 3.5, 12, 8, 16.5]);
+        poly([16, 7.5, 20.5, 12, 16, 16.5]);
+        line(13.6, 5.5, 10.4, 18.5);
+      case DeckGlyph.shield:
+        final p = Path()
+          ..moveTo(12, 3.5)
+          ..lineTo(19, 6)
+          ..lineTo(19, 11.5)
+          ..quadraticBezierTo(19, 17.5, 12, 20.5)
+          ..quadraticBezierTo(5, 17.5, 5, 11.5)
+          ..lineTo(5, 6)
+          ..close();
+        canvas.drawPath(p, stroke);
+        poly([8.8, 12, 11.2, 14.4, 15.4, 9.6]);
+      case DeckGlyph.arrowRight:
+        line(5, 12, 18.5, 12);
+        poly([13, 6.5, 18.5, 12, 13, 17.5]);
+      case DeckGlyph.arrowUpRight:
+        line(7, 17, 17, 7);
+        poly([9.5, 7, 17, 7, 17, 14.5]);
+      case DeckGlyph.arrowDownLeft:
+        line(17, 7, 7, 17);
+        poly([7, 9.5, 7, 17, 14.5, 17]);
+      case DeckGlyph.flask:
+        final p = Path()
+          ..moveTo(9.5, 3.8)
+          ..lineTo(9.5, 9.5)
+          ..lineTo(4.8, 17.6)
+          ..quadraticBezierTo(4, 20, 6.6, 20)
+          ..lineTo(17.4, 20)
+          ..quadraticBezierTo(20, 20, 19.2, 17.6)
+          ..lineTo(14.5, 9.5)
+          ..lineTo(14.5, 3.8);
+        canvas.drawPath(p, stroke);
+        line(8, 3.8, 16, 3.8);
+        line(7.2, 14.5, 16.8, 14.5);
+      case DeckGlyph.save:
+        line(12, 4, 12, 14.5);
+        poly([7.5, 10, 12, 14.5, 16.5, 10]);
+        poly([4.5, 15, 4.5, 19.5, 19.5, 19.5, 19.5, 15]);
+      case DeckGlyph.laptop:
+        rrect(5, 5.5, 19, 15.5, 1.8);
+        final p = Path()
+          ..moveTo(2.5, 18.5)
+          ..lineTo(21.5, 18.5);
+        canvas.drawPath(p, stroke);
+      case DeckGlyph.inbox:
+        final p = Path()
+          ..moveTo(3.5, 13)
+          ..lineTo(6.5, 5.5)
+          ..lineTo(17.5, 5.5)
+          ..lineTo(20.5, 13)
+          ..lineTo(20.5, 17.5)
+          ..quadraticBezierTo(20.5, 19.5, 18.5, 19.5)
+          ..lineTo(5.5, 19.5)
+          ..quadraticBezierTo(3.5, 19.5, 3.5, 17.5)
+          ..close();
+        canvas.drawPath(p, stroke);
+        poly([3.5, 13, 8.5, 13, 9.8, 15.5, 14.2, 15.5, 15.5, 13, 20.5, 13]);
+      case DeckGlyph.grip:
+        for (final y in const <double>[7, 12, 17]) {
+          dot(9.2, y, 1.3);
+          dot(14.8, y, 1.3);
+        }
+      case DeckGlyph.scissors:
+        canvas.drawCircle(const Offset(7, 17), 2.6, stroke);
+        canvas.drawCircle(const Offset(17, 17), 2.6, stroke);
+        line(8.8, 15.1, 17.5, 4.5);
+        line(15.2, 15.1, 6.5, 4.5);
+      case DeckGlyph.circle:
+        canvas.drawCircle(const Offset(12, 12), 7.5, stroke);
+      case DeckGlyph.box:
+        rrect(4.5, 4.5, 19.5, 19.5, 3.2);
+      case DeckGlyph.boxChecked:
+        // The tick is cut out of the box, so it shows what's behind.
+        canvas.saveLayer(const Rect.fromLTRB(3, 3, 21, 21), Paint());
+        rrect(4.5, 4.5, 19.5, 19.5, 3.2, paint: fill);
+        canvas.drawPath(
+          Path()
+            ..moveTo(8, 12.3)
+            ..lineTo(10.8, 15)
+            ..lineTo(16.2, 9.2),
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = weight * 1.1
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..blendMode = BlendMode.clear,
+        );
+        canvas.restore();
+      case DeckGlyph.plug:
+        line(9.5, 3.5, 9.5, 7.5);
+        line(14.5, 3.5, 14.5, 7.5);
+        final p = Path()
+          ..moveTo(6.5, 7.5)
+          ..lineTo(17.5, 7.5)
+          ..lineTo(17.5, 11)
+          ..quadraticBezierTo(17.5, 15.5, 12, 15.5)
+          ..quadraticBezierTo(6.5, 15.5, 6.5, 11)
+          ..close();
+        canvas.drawPath(p, stroke);
+        line(12, 15.5, 12, 20.5);
+      case DeckGlyph.paperclip:
+        final p = Path()
+          ..moveTo(15.5, 8)
+          ..lineTo(15.5, 16)
+          ..quadraticBezierTo(15.5, 20, 11.5, 20)
+          ..quadraticBezierTo(7.5, 20, 7.5, 16)
+          ..lineTo(7.5, 6.5)
+          ..quadraticBezierTo(7.5, 3.8, 10.2, 3.8)
+          ..quadraticBezierTo(12.8, 3.8, 12.8, 6.5)
+          ..lineTo(12.8, 15.5)
+          ..quadraticBezierTo(12.8, 16.8, 11.5, 16.8)
+          ..quadraticBezierTo(10.2, 16.8, 10.2, 15.5)
+          ..lineTo(10.2, 8);
+        canvas.drawPath(p, stroke);
+      case DeckGlyph.comment:
+        final p = Path()
+          ..moveTo(7, 4.5)
+          ..lineTo(17, 4.5)
+          ..quadraticBezierTo(20, 4.5, 20, 7.5)
+          ..lineTo(20, 13.5)
+          ..quadraticBezierTo(20, 16.5, 17, 16.5)
+          ..lineTo(11, 16.5)
+          ..lineTo(7, 20)
+          ..lineTo(7, 16.5)
+          ..quadraticBezierTo(4, 16.5, 4, 13.5)
+          ..lineTo(4, 7.5)
+          ..quadraticBezierTo(4, 4.5, 7, 4.5)
+          ..close();
+        canvas.drawPath(p, stroke);
+      case DeckGlyph.image:
+        rrect(3.5, 5, 20.5, 19, 2.8);
+        canvas.drawCircle(const Offset(9, 10), 1.6, stroke);
+        poly([3.8, 17.2, 9.5, 12.8, 13, 15.5, 16, 13, 20.2, 16.4]);
+      case DeckGlyph.command:
+        // ⌘: four sides run out into a loop at each corner; each loop opens
+        // toward the middle, where its two sides meet it.
+        line(9.5, 7, 9.5, 17);
+        line(14.5, 7, 14.5, 17);
+        line(7, 9.5, 17, 9.5);
+        line(7, 14.5, 17, 14.5);
+        for (final (c, start) in const [
+          (Offset(7, 7), math.pi / 2),
+          (Offset(17, 7), math.pi),
+          (Offset(17, 17), math.pi * 1.5),
+          (Offset(7, 17), 0.0),
+        ]) {
+          canvas.drawArc(
+            Rect.fromCircle(center: c, radius: 2.5),
+            start,
+            math.pi * 1.5,
+            false,
+            stroke,
+          );
+        }
+      case DeckGlyph.option:
+        // ⌥
+        poly([4.5, 7, 9, 7, 15, 17, 19.5, 17]);
+        line(14, 7, 19.5, 7);
+      case DeckGlyph.shift:
+        // ⇧: a hollow arrow.
+        poly([
+          12,
+          4.5,
+          19.5,
+          12,
+          15.5,
+          12,
+          15.5,
+          19,
+          8.5,
+          19,
+          8.5,
+          12,
+          4.5,
+          12,
+        ], close: true);
     }
   }
 

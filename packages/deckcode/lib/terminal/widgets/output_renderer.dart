@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -216,8 +217,9 @@ class _OutputRendererState extends ConsumerState<OutputRenderer> {
                           width: 120,
                           height: 120,
                           color: Theme.of(context).colorScheme.surfaceContainer,
-                          child: Icon(
-                            Icons.broken_image_outlined,
+                          child: DeckIcon(
+                            DeckGlyph.image,
+                            size: 18,
                             color: Theme.of(
                               context,
                             ).colorScheme.onSurfaceVariant,

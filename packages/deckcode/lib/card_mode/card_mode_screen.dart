@@ -2468,7 +2468,7 @@ class _FeedFade extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: raised,
       builder: (context, up, child) => TweenAnimationBuilder<double>(
-        tween: Tween(end: up || !sunk ? 240 : 92),
+        tween: Tween(end: up || !sunk ? 240 : 134),
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         builder: (context, fade, child) => ShaderMask(

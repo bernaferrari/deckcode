@@ -693,8 +693,8 @@ class _GoalChip extends StatelessWidget {
         painter: const _ChipRimPainter(),
         child: Center(
           child: cleared == 0
-              ? const Icon(
-                  Icons.flag_rounded,
+              ? const DeckIcon(
+                  DeckGlyph.flag,
                   size: 13,
                   color: CardVisuals.gold,
                 )
@@ -789,8 +789,8 @@ class _CheckPill extends StatelessWidget {
               child: child,
             ),
             child: done
-                ? const Icon(
-                    Icons.check_rounded,
+                ? const DeckIcon(
+                    DeckGlyph.check,
                     key: ValueKey('done'),
                     size: 13,
                     color: CardVisuals.gold,
@@ -1351,8 +1351,8 @@ class _OfferButtonState extends State<_OfferButton> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.add_rounded,
+                  const DeckIcon(
+                    DeckGlyph.plus,
                     size: 15,
                     color: CardVisuals.inkBlack,
                   ),

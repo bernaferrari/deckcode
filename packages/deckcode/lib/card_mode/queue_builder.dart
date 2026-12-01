@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/card_mode/card_deck.dart';
@@ -82,7 +83,7 @@ class QueueBuilder extends ConsumerWidget {
                               color: colorScheme.onPrimary,
                             ),
                           )
-                        : const Icon(Icons.play_arrow, size: 18),
+                        : const DeckIcon(DeckGlyph.play, size: 18),
                     label: Text(
                       queueState.isExecuting ? 'Running...' : 'Run All',
                     ),
@@ -92,12 +93,15 @@ class QueueBuilder extends ConsumerWidget {
                     onPressed: () {
                       ref.read(cardQueueProvider.notifier).clear();
                     },
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const DeckIcon(DeckGlyph.trash, size: 18),
                     tooltip: 'Clear queue',
                   ),
                 ],
                 if (onClose != null)
-                  IconButton(onPressed: onClose, icon: const Icon(Icons.close)),
+                  IconButton(
+                    onPressed: onClose,
+                    icon: const DeckIcon(DeckGlyph.close, size: 18),
+                  ),
               ],
             ),
           ),
@@ -108,8 +112,8 @@ class QueueBuilder extends ConsumerWidget {
               padding: const EdgeInsets.all(32),
               child: Column(
                 children: [
-                  Icon(
-                    Icons.inbox_outlined,
+                  DeckIcon(
+                    DeckGlyph.inbox,
                     size: 48,
                     color: colorScheme.outline.withValues(alpha: 0.5),
                   ),
@@ -173,8 +177,8 @@ class QueueBuilder extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.pause_circle_outline,
+                  DeckIcon(
+                    DeckGlyph.pause,
                     size: 18,
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -319,8 +323,8 @@ class _QueueItem extends StatelessWidget {
             index: index,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Icon(
-                Icons.drag_indicator,
+              child: DeckIcon(
+                DeckGlyph.grip,
                 size: 20,
                 color: colorScheme.outline.withValues(alpha: 0.5),
               ),
@@ -343,8 +347,8 @@ class _QueueItem extends StatelessWidget {
           else if (isCompleted)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Icon(
-                Icons.check_circle,
+              child: DeckIcon(
+                DeckGlyph.check,
                 size: 18,
                 color: colorScheme.primary,
               ),
@@ -352,7 +356,11 @@ class _QueueItem extends StatelessWidget {
           else if (isFailed)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Icon(Icons.error, size: 18, color: colorScheme.error),
+              child: DeckIcon(
+                DeckGlyph.alert,
+                size: 18,
+                color: colorScheme.error,
+              ),
             )
           else
             Padding(
@@ -408,7 +416,7 @@ class _QueueItem extends StatelessWidget {
               onPressed: item.repeatCount > 1
                   ? () => onUpdateCount(item.repeatCount - 1)
                   : null,
-              icon: const Icon(Icons.remove, size: 16),
+              icon: const DeckIcon(DeckGlyph.minus, size: 16),
               iconSize: 20,
               visualDensity: VisualDensity.compact,
             ),
@@ -416,7 +424,7 @@ class _QueueItem extends StatelessWidget {
               onPressed: item.repeatCount < 10
                   ? () => onUpdateCount(item.repeatCount + 1)
                   : null,
-              icon: const Icon(Icons.add, size: 16),
+              icon: const DeckIcon(DeckGlyph.plus, size: 16),
               iconSize: 20,
               visualDensity: VisualDensity.compact,
             ),
@@ -425,7 +433,7 @@ class _QueueItem extends StatelessWidget {
           // Remove button
           IconButton(
             onPressed: onRemove,
-            icon: const Icon(Icons.close, size: 18),
+            icon: const DeckIcon(DeckGlyph.close, size: 18),
             visualDensity: VisualDensity.compact,
           ),
         ],

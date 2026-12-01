@@ -76,7 +76,7 @@ class CardHand extends StatefulWidget {
   });
 
   /// Room to leave under content that a [peek] hand overlaps, sunk or not.
-  static const sunkReserve = 96.0;
+  static const sunkReserve = 138.0;
   static const restReserve = 248.0;
 
   /// How far a [peek] hand reaches down behind the dock it rests on, so the
@@ -154,7 +154,8 @@ class _CardHandState extends State<CardHand>
   double? _stageWidth;
 
   /// How much of a resting card shows in [CardHand.peek] mode.
-  static const peekHeight = 78.0;
+  // Enough for rank, suit and title to read while the agent works.
+  static const peekHeight = 120.0;
 
   /// The deck pile is one size in every state, so it never jumps when the
   /// table turns into the dock: a scale of whichever card the hand uses.
@@ -659,7 +660,8 @@ class _CardHandState extends State<CardHand>
     final left = g.centerX + centerDelta * g.stepX - g.cardWidth / 2;
     final arcDrop = math.pow(centerDelta.abs(), 2) * 1.6;
     final hoverLift = isHovered ? 14.0 : 0.0;
-    final sink = _lowered ? -98.0 : 0.0;
+    // Low enough to stay out of the way, high enough to read each card.
+    final sink = _lowered ? -40.0 : 0.0;
     final rest = 16.0 - arcDrop + (isSelected ? 24.0 : 0.0) + sink;
     final bottom = rest + hoverLift;
     final angle = (isHovered || isSelected)

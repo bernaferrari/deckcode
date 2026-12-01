@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -412,7 +413,7 @@ class _FolderLinkState extends State<_FolderLink> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.folder_open_outlined, size: 13, color: color),
+                DeckIcon(DeckGlyph.folder, size: 13, color: color),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(

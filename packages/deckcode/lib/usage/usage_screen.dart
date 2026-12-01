@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/theme/app_type.dart';
@@ -63,25 +64,25 @@ class UsageScreen extends ConsumerWidget {
             child: Column(
               children: [
                 _Metric(
-                  icon: Icons.person_outline,
+                  icon: DeckGlyph.person,
                   label: 'Your messages',
                   value: '${stats.totalUserMessages}',
                 ),
                 const _Rule(),
                 _Metric(
-                  icon: Icons.smart_toy_outlined,
+                  icon: DeckGlyph.cpu,
                   label: 'Agent replies',
                   value: '${stats.totalAgentMessages}',
                 ),
                 const _Rule(),
                 _Metric(
-                  icon: Icons.south_west_rounded,
+                  icon: DeckGlyph.arrowDownLeft,
                   label: 'Input tokens',
                   value: _formatCompact(stats.totalInputTokens),
                 ),
                 const _Rule(),
                 _Metric(
-                  icon: Icons.north_east_rounded,
+                  icon: DeckGlyph.arrowUpRight,
                   label: 'Output tokens',
                   value: _formatCompact(stats.totalOutputTokens),
                 ),
@@ -128,7 +129,7 @@ class UsageScreen extends ConsumerWidget {
 }
 
 class _Metric extends StatelessWidget {
-  final IconData icon;
+  final DeckGlyph icon;
   final String label;
   final String value;
 
@@ -141,7 +142,7 @@ class _Metric extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: scheme.onSurfaceVariant),
+          DeckIcon(icon, size: 16, color: scheme.onSurfaceVariant),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

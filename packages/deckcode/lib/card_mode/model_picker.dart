@@ -742,8 +742,8 @@ class _AgentRowState extends State<_AgentRow> {
                   child: const Text('Try again'),
                 )
               else if (widget.selected)
-                const Icon(
-                  Icons.check_rounded,
+                const DeckIcon(
+                  DeckGlyph.check,
                   size: 16,
                   color: CardVisuals.inkBlack,
                 ),

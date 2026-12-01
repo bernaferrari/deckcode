@@ -1,4 +1,5 @@
 import 'package:acp_client/acp_client.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,7 +103,7 @@ class _RegistryBrowserState extends ConsumerState<RegistryBrowser> {
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Search agents',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  prefixIcon: const DeckIcon(DeckGlyph.search, size: 18),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
                   ),

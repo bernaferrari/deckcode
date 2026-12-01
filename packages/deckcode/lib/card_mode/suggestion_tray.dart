@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/card_mode/card_deck.dart';
@@ -262,8 +263,8 @@ class _SuggestionCardState extends State<_SuggestionCard>
                 ),
                 if (isRepeat) ...[
                   const SizedBox(width: 4),
-                  Icon(
-                    Icons.keyboard_arrow_down,
+                  DeckIcon(
+                    DeckGlyph.chevronDown,
                     size: 16,
                     color: colorScheme.primary,
                   ),
@@ -495,7 +496,7 @@ class _RepeatOptionsSheetState extends State<RepeatOptionsSheet> {
                     ),
                     _repeatCount,
                   ),
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const DeckIcon(DeckGlyph.plus, size: 18),
                   label: const Text('Queue'),
                 ),
               ],
@@ -559,7 +560,7 @@ class _CountSelector extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _CountButton(
-            icon: Icons.remove,
+            icon: DeckGlyph.minus,
             onTap: count > 1 ? () => onChanged(count - 1) : null,
           ),
           Padding(
@@ -574,7 +575,7 @@ class _CountSelector extends StatelessWidget {
             ),
           ),
           _CountButton(
-            icon: Icons.add,
+            icon: DeckGlyph.plus,
             onTap: count < 10 ? () => onChanged(count + 1) : null,
           ),
         ],
@@ -584,7 +585,7 @@ class _CountSelector extends StatelessWidget {
 }
 
 class _CountButton extends StatelessWidget {
-  final IconData icon;
+  final DeckGlyph icon;
   final VoidCallback? onTap;
 
   const _CountButton({required this.icon, this.onTap});
@@ -600,7 +601,7 @@ class _CountButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.all(8),
-          child: Icon(
+          child: DeckIcon(
             icon,
             size: 18,
             color: onTap != null

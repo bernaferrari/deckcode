@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:flutter/services.dart';
 import 'package:deckcode/app/keyboard_shortcuts.dart';
@@ -34,7 +35,11 @@ class KeyboardShortcutsDialog extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.keyboard_rounded, color: colorScheme.primary),
+                  DeckIcon(
+                    DeckGlyph.keyboard,
+                    size: 20,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 12),
                   Text(
                     'Keyboard Shortcuts',
@@ -47,7 +52,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const DeckIcon(DeckGlyph.close, size: 18),
                     onPressed: () => Navigator.pop(context),
                     iconSize: 20,
                   ),

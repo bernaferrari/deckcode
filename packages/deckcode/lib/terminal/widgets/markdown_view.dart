@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:markdown/markdown.dart' as md;
 
 /// How a [MarkdownView] dresses each kind of block and span.
@@ -169,12 +170,8 @@ class _Renderer {
       color: style.p.color?.withValues(alpha: 0.6),
     );
     final lead = switch (checked) {
-      true => Icon(Icons.check_box_rounded, size: 15, color: muted.color),
-      false => Icon(
-        Icons.check_box_outline_blank_rounded,
-        size: 15,
-        color: muted.color,
-      ),
+      true => DeckIcon(DeckGlyph.boxChecked, size: 15, color: muted.color),
+      false => DeckIcon(DeckGlyph.box, size: 15, color: muted.color),
       null => Text(marker, style: muted),
     };
     return Row(

@@ -1,4 +1,5 @@
 import 'package:deckcode/terminal/widgets/markdown_view.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,8 +67,10 @@ void main() {}
     expect(find.text('first'), findsOneWidget);
     expect(find.text('nested'), findsOneWidget);
     expect(find.text('1.'), findsOneWidget);
-    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.check_box_outline_blank_rounded), findsOneWidget);
+    Finder glyph(DeckGlyph g) =>
+        find.byWidgetPredicate((w) => w is DeckIcon && w.glyph == g);
+    expect(glyph(DeckGlyph.boxChecked), findsOneWidget);
+    expect(glyph(DeckGlyph.box), findsOneWidget);
     expect(find.text('quoted'), findsOneWidget);
     expect(find.byType(Table), findsOneWidget);
     expect(find.text('a.dart'), findsOneWidget);

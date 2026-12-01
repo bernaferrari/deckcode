@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:deckcode/theme/deck_icons.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
@@ -288,8 +289,8 @@ class _ProjectPickerState extends State<_ProjectPicker> {
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  Icon(
-                    Icons.expand_more_rounded,
+                  DeckIcon(
+                    DeckGlyph.chevronDown,
                     size: 17,
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -508,8 +509,8 @@ class _CardTableTileState extends State<_CardTableTile> {
               AnimatedSlide(
                 offset: Offset(_hovered ? 0.15 : 0, 0),
                 duration: const Duration(milliseconds: 160),
-                child: Icon(
-                  Icons.arrow_forward_rounded,
+                child: DeckIcon(
+                  DeckGlyph.arrowRight,
                   size: 16,
                   color: CardVisuals.chalkMuted,
                 ),

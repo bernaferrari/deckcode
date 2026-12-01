@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/terminal/terminal_provider.dart';
@@ -41,8 +42,9 @@ class HistoryScreen extends ConsumerWidget {
                   margin: const EdgeInsets.only(bottom: 8),
                   color: isActive ? colorScheme.primaryContainer : null,
                   child: ListTile(
-                    leading: Icon(
-                      session.isConnected ? Icons.cloud_done : Icons.laptop_mac,
+                    leading: DeckIcon(
+                      session.isConnected ? DeckGlyph.check : DeckGlyph.laptop,
+                      size: 18,
                       color: isActive
                           ? colorScheme.onPrimaryContainer
                           : colorScheme.onSurface.withValues(alpha: 0.7),
@@ -82,7 +84,7 @@ class HistoryScreen extends ConsumerWidget {
                             labelStyle: TextStyle(color: colorScheme.onPrimary),
                           )
                         : IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 20),
+                            icon: const DeckIcon(DeckGlyph.trash, size: 20),
                             onPressed: () {
                               // Could add delete session functionality
                             },

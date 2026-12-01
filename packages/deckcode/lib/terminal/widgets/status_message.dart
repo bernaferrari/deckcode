@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:deckcode/theme/deck_icons.dart';
 
 enum StatusType { info, success, warning, error }
 
@@ -17,21 +18,21 @@ class EphemeralStatusWidget extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     Color color;
-    IconData icon;
+    DeckGlyph icon;
 
     switch (type) {
       case StatusType.error:
         color = Colors.red;
-        icon = Icons.error_outline_rounded;
+        icon = DeckGlyph.alert;
       case StatusType.success:
         color = Colors.green;
-        icon = Icons.check_circle_outline_rounded;
+        icon = DeckGlyph.check;
       case StatusType.warning:
         color = Colors.orange;
-        icon = Icons.warning_amber_rounded;
+        icon = DeckGlyph.alert;
       case StatusType.info:
         color = colorScheme.primary;
-        icon = Icons.info_outline_rounded;
+        icon = DeckGlyph.info;
     }
 
     return Align(
@@ -53,7 +54,11 @@ class EphemeralStatusWidget extends StatelessWidget {
               curve: Curves.easeOutBack,
               builder: (context, t, child) =>
                   Transform.scale(scale: t, child: child),
-              child: Icon(icon, size: 16, color: color.withValues(alpha: 0.9)),
+              child: DeckIcon(
+                icon,
+                size: 16,
+                color: color.withValues(alpha: 0.9),
+              ),
             ),
             const SizedBox(width: 8),
             Flexible(

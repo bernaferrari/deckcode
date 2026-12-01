@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:deckcode/theme/deck_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +32,7 @@ class SmartCommandInput extends ConsumerStatefulWidget {
 class SuggestionItem {
   final String label;
   final String description;
-  final IconData icon;
+  final DeckGlyph icon;
   final String value;
   final String path;
   final bool isDirectory;
@@ -222,43 +223,43 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
       (
         label: 'clear',
         desc: 'Clear terminal history',
-        icon: Icons.cleaning_services_rounded,
+        icon: DeckGlyph.sparkle,
         value: '/clear',
       ),
       (
         label: 'reset',
         desc: 'Restart session',
-        icon: Icons.restart_alt_rounded,
+        icon: DeckGlyph.refresh,
         value: '/reset',
       ),
       (
         label: 'help',
         desc: 'Show help',
-        icon: Icons.help_outline_rounded,
+        icon: DeckGlyph.question,
         value: '/help',
       ),
       (
         label: 'agent',
         desc: 'Switch agent',
-        icon: Icons.swap_horiz_rounded,
+        icon: DeckGlyph.shuffle,
         value: '/agent',
       ),
       (
         label: 'local',
         desc: 'Switch to local terminal',
-        icon: Icons.terminal_rounded,
+        icon: DeckGlyph.terminal,
         value: '/local',
       ),
       (
         label: 'connect',
         desc: 'Connect to remote agent',
-        icon: Icons.cable_rounded,
+        icon: DeckGlyph.plug,
         value: '/connect',
       ),
       (
         label: 'session',
         desc: 'New session',
-        icon: Icons.add_comment_rounded,
+        icon: DeckGlyph.comment,
         value: '/session',
       ),
     ];
@@ -352,23 +353,23 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
     }
   }
 
-  IconData _getFileIcon(String path, bool isDir) {
-    if (isDir) return Icons.folder_rounded;
+  DeckGlyph _getFileIcon(String path, bool isDir) {
+    if (isDir) return DeckGlyph.folder;
     final ext = path.split('.').last.toLowerCase();
     switch (ext) {
       case 'dart':
-        return Icons.code_rounded;
+        return DeckGlyph.code;
       case 'yaml':
       case 'json':
-        return Icons.data_object_rounded;
+        return DeckGlyph.code;
       case 'md':
       case 'txt':
-        return Icons.description_rounded;
+        return DeckGlyph.file;
       case 'png':
       case 'jpg':
-        return Icons.image_rounded;
+        return DeckGlyph.image;
       default:
-        return Icons.insert_drive_file_rounded;
+        return DeckGlyph.file;
     }
   }
 
@@ -428,8 +429,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.folder_rounded,
+                DeckIcon(
+                  DeckGlyph.folder,
                   size: 14,
                   color: colorScheme.primary,
                 ),
@@ -543,7 +544,7 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Icon(
+          DeckIcon(
             entity.icon,
             size: 18,
             color: isSelected
@@ -576,8 +577,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
             ),
           ),
           if (isSelected)
-            Icon(
-              Icons.keyboard_return_rounded,
+            DeckIcon(
+              DeckGlyph.enter,
               size: 16,
               color: colorScheme.primary.withValues(alpha: 0.5),
             ),
@@ -646,8 +647,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                 padding: const EdgeInsets.only(left: 4, bottom: 8),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.folder_open_rounded,
+                    DeckIcon(
+                      DeckGlyph.folder,
                       size: 12,
                       color: colorScheme.primary.withValues(alpha: 0.7),
                     ),
@@ -727,8 +728,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.folder_open_rounded,
+                              DeckIcon(
+                                DeckGlyph.folder,
                                 size: 12,
                                 color: colorScheme.onSurfaceVariant.withValues(
                                   alpha: 0.7,
@@ -796,8 +797,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                                             ),
                                           ),
                                           padding: const EdgeInsets.all(2),
-                                          child: Icon(
-                                            Icons.close,
+                                          child: DeckIcon(
+                                            DeckGlyph.close,
                                             size: 12,
                                             color: colorScheme.onSurface,
                                           ),
@@ -816,8 +817,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                           IconButton(
                             onPressed: _pickImages,
                             tooltip: 'Attach Image',
-                            icon: Icon(
-                              Icons.attach_file_rounded, // Paperclip
+                            icon: DeckIcon(
+                              DeckGlyph.paperclip, // Paperclip
                               size: widget.isHero ? 20 : 20,
                               color: _attachedImages.isNotEmpty
                                   ? colorScheme.primary
@@ -868,8 +869,8 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                                                   .surfaceContainerHighest,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: Icon(
-                                        Icons.arrow_upward_rounded,
+                                      child: DeckIcon(
+                                        DeckGlyph.arrowUp,
                                         size: 18,
                                         color: _controller.text.isNotEmpty
                                             ? colorScheme.onPrimary
@@ -878,8 +879,9 @@ class _SmartCommandInputState extends ConsumerState<SmartCommandInput> {
                                               ),
                                       ),
                                     )
-                                  : Icon(
-                                      Icons.send_rounded,
+                                  : DeckIcon(
+                                      DeckGlyph.arrowUp,
+                                      size: 18,
                                       color: colorScheme.primary,
                                     ),
                               onPressed: _controller.text.isNotEmpty
