@@ -1,3 +1,6 @@
+import '../settings/settings_screen.dart';
+import 'keyboard_shortcuts_dialog.dart';
+import 'package:flutter/services.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:deckcode/app/router/app_router.dart';
 import 'package:deckcode/app/settings_provider.dart';
@@ -51,7 +54,7 @@ class _AppScreenState extends ConsumerState<AppScreen> {
   void _handleCloseSession() {
     final state = ref.read(terminalProvider);
     if (state.sessions.length > 1) {
-      ref.read(terminalProvider.notifier).deleteSession(state.activeSessionId);
+      ref.read(terminalProvider.notifier).closeSession(state.activeSessionId);
     }
   }
 
@@ -116,6 +119,13 @@ class _AppScreenState extends ConsumerState<AppScreen> {
           AppShortcuts.closeSession: _handleCloseSession,
 
           // Navigation
+          AppShortcuts.settings: () => showSettingsDialog(context),
+          const SingleActivator(
+            LogicalKeyboardKey.slash,
+            meta: true,
+            shift: true,
+          ): () =>
+              KeyboardShortcutsDialog.show(context),
           AppShortcuts.toggleSidebar: _handleToggleSidebar,
           AppShortcuts.prevSession: _handlePrevSession,
           AppShortcuts.nextSession: _handleNextSession,

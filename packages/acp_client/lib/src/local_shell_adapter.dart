@@ -9,6 +9,8 @@ import 'package:uuid/uuid.dart';
 class LocalShellAdapter implements AcpAgentClient {
   final _messageController = StreamController<Map<String, dynamic>>.broadcast();
   String? _sessionId;
+  Process? _running;
+  int _generation = 0;
   String _initialCwd;
   String _currentCwd;
 
@@ -88,52 +90,41 @@ class LocalShellAdapter implements AcpAgentClient {
           _emitWorkdirUpdate(_currentCwd);
           return {'stopReason': 'end_turn'};
         } else {
-          _emitError('cd: no such file or directory: $target');
-          return {'stopReason': 'end_turn'};
+          return {'stopReason': 'error', 'error': 'cd: no such directory: $target'};
         }
       } catch (e) {
-        _emitError('cd error: $e');
-        return {'stopReason': 'end_turn'};
+        return {'stopReason': 'error', 'error': 'cd: $e'};
       }
     }
 
-    // 2. Execute process
+    final turn = ++_generation;
     try {
-      // Split command and args roughly (not robust for quotes, but fine for Deckcode)
-      final parts = trimmed.split(' ');
-      if (parts.isEmpty) return {'stopReason': 'end_turn'};
-
-      final cmd = parts.first;
-      final args = parts.skip(1).toList();
-
       final process = await Process.start(
-        cmd,
-        args,
+        Platform.isWindows ? 'cmd' : Platform.environment['SHELL'] ?? '/bin/sh',
+        Platform.isWindows ? ['/c', text] : ['-lc', text],
         workingDirectory: _currentCwd,
-        runInShell: true, // Use shell to resolve PATH and globs
       );
-
-      // Stream stdout
-      process.stdout.transform(utf8.decoder).listen((data) {
-        _emitText(data);
-      });
-
-      // Stream stderr
-      process.stderr.transform(utf8.decoder).listen((data) {
-        _emitError(data, isFatal: false);
-      });
-
-      final exitCode = await process.exitCode;
-
-      // Optional: Emit exit code info if non-zero
-      if (exitCode != 0) {
-        // _emitError('Exited with code $exitCode', isFatal: false);
+      if (turn != _generation) {
+        process.kill();
+        return {'stopReason': 'cancelled'};
       }
-
-      return {'stopReason': 'end_turn'};
-    } catch (e) {
-      _emitError('Failed to execute: $e');
-      return {'stopReason': 'error', 'error': e.toString()};
+      _running = process;
+      void output(String chunk) {
+        if (turn == _generation) _emitText(chunk);
+      }
+      const decoder = Utf8Decoder(allowMalformed: true);
+      final drained = Future.wait([
+        process.stdout.transform(decoder).forEach(output),
+        process.stderr.transform(decoder).forEach(output),
+      ]);
+      final exit = await process.exitCode;
+      await drained.timeout(const Duration(seconds: 2), onTimeout: () => <void>[]);
+      if (turn != _generation) return {'stopReason': 'cancelled'};
+      return exit == 0 ? {'stopReason': 'end_turn'} : {'stopReason': 'error', 'error': 'Exit code $exit'};
+    } catch (error) {
+      return {'stopReason': 'error', 'error': error.toString()};
+    } finally {
+      if (turn == _generation) _running = null;
     }
   }
 
@@ -168,22 +159,16 @@ class LocalShellAdapter implements AcpAgentClient {
     _emitStatus('workdir: $path');
   }
 
-  void _emitError(String text, {bool isFatal = true}) {
-    // Sending as text or status? Stderr is usually text in terminal.
-    // But for "error", let's make it visible.
-    // If it's a fatal error, stopReason handles it.
-    // If it's just stderr output, stream it as text but maybe red?
-    // For now, stream as normal text to look like terminal.
-    _emitText(text);
-  }
-
   @override
   Future<void> cancel() async {
-    // No-op for now
+    _generation++;
+    _running?.kill();
+    _running = null;
   }
 
   @override
   Future<void> close() async {
+    await cancel();
     await _messageController.close();
   }
 

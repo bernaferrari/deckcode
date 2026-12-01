@@ -18,7 +18,7 @@ void main() {
       addTearDown(container.dispose);
 
       final entry = await container
-          .read(shellProvider.notifier)
+          .read(shellControllerProvider)
           .run('echo hello deck');
 
       expect(entry, isNotNull);
@@ -32,7 +32,7 @@ void main() {
       addTearDown(container.dispose);
 
       final entry = await container
-          .read(shellProvider.notifier)
+          .read(shellControllerProvider)
           .run('echo boom >&2; exit 3');
 
       expect(entry!.exitCode, 3);
@@ -47,7 +47,7 @@ void main() {
       final tmp = Directory.systemTemp.createTempSync('deck_shell');
       addTearDown(() => tmp.deleteSync(recursive: true));
 
-      final shell = container.read(shellProvider.notifier);
+      final shell = container.read(shellControllerProvider);
       await shell.run('cd ${tmp.path}');
       final pwd = await shell.run('pwd');
 

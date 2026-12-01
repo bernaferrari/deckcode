@@ -1,3 +1,4 @@
+import 'session_workspace.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ class TerminalPanel extends ConsumerWidget {
     final isCardMode = ref.watch(cardModeProvider);
     if (isCardMode) {
       return CardModeScreen(
+        key: ValueKey(ref.watch(activeWorkspaceProvider)),
         onExitCardMode: () => ref.read(cardModeProvider.notifier).disable(),
       );
     }

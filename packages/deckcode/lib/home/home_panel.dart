@@ -490,7 +490,7 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
       case 'rename':
         _startRename();
       case 'close':
-        ref.read(terminalProvider.notifier).deleteSession(widget.session.id);
+        ref.read(terminalProvider.notifier).closeSession(widget.session.id);
     }
   }
 
@@ -589,7 +589,7 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
                     HapticFeedback.lightImpact();
                     ref
                         .read(terminalProvider.notifier)
-                        .deleteSession(session.id);
+                        .closeSession(session.id);
                   },
                 )
               else
@@ -649,6 +649,14 @@ class _Footer extends ConsumerWidget {
               ),
             ),
           ),
+          if (ref.watch(
+            terminalProvider.select((s) => s.closedSessions.isNotEmpty),
+          ))
+            _IconAction(
+              icon: DeckGlyph.clock,
+              tooltip: 'Closed sessions',
+              onTap: () => context.router.push(const HistoryRoute()),
+            ),
           _IconAction(
             icon: DeckGlyph.usage,
             tooltip: 'Usage',
@@ -697,6 +705,14 @@ class _Rail extends ConsumerWidget {
               ref.read(terminalProvider.notifier).createSession('New session'),
         ),
         const Spacer(),
+        if (ref.watch(
+          terminalProvider.select((s) => s.closedSessions.isNotEmpty),
+        ))
+          _IconAction(
+            icon: DeckGlyph.clock,
+            tooltip: 'Closed sessions',
+            onTap: () => context.router.push(const HistoryRoute()),
+          ),
         _IconAction(
           icon: DeckGlyph.sliders,
           tooltip: 'Settings',

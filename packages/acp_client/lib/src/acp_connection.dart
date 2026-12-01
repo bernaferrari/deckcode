@@ -393,9 +393,11 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
   /// Opens a session. If the agent requires a sign-in it can run itself, this
   /// signs in and retries once; otherwise it throws [AcpAuthRequired].
   @override
-  Future<String?> createSession({String? cwd}) async {
+  Future<String?> createSession({String? cwd}) => _withAuthentication(() => _newSession(cwd));
+
+  Future<T> _withAuthentication<T>(Future<T> Function() open) async {
     try {
-      return await _newSession(cwd);
+      return await open();
     } on AcpError catch (e) {
       if (e.code != AcpError.authRequired) rethrow;
       final methods = authMethods;
@@ -404,7 +406,31 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
         throw AcpAuthRequired(methods, e.message);
       }
       await authenticate(agentMethod.id);
-      return _newSession(cwd);
+      return open();
+    }
+  }
+
+  /// Reopens saved agent state when this server supports session/load.
+  Future<bool> restoreSession(String id, {required String cwd}) async {
+    if ((_initResult['agentCapabilities'] as Map?)?['loadSession'] != true)
+      return false;
+    try {
+      final result = await _withAuthentication(() => sendRequest('session/load', {
+        'sessionId': id,
+        'cwd': cwd,
+        'mcpServers': const [],
+      }));
+      _sessionId = id;
+      _readSessionSettings(
+        (result as Map?)?.cast<String, dynamic>() ?? const {},
+      );
+      return true;
+    } on AcpError catch (error) {
+      if (error.code == AcpError.resourceNotFound ||
+          error.code == AcpError.methodNotFound ||
+          error.code == AcpError.invalidParams)
+        return false;
+      rethrow;
     }
   }
 
@@ -415,6 +441,11 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
     });
     final map = (result as Map?)?.cast<String, dynamic>() ?? const {};
     _sessionId = map['sessionId']?.toString();
+    _readSessionSettings(map);
+    return _sessionId;
+  }
+
+  void _readSessionSettings(Map<String, dynamic> map) {
     final modes = map['modes'];
     if (modes is Map) {
       _currentModeId = modes['currentModeId']?.toString();
@@ -428,7 +459,6 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
       final legacy = AcpConfigOption.parseLegacyModels(map['models']);
       if (legacy != null) _configOptions = [legacy, ..._configOptions];
     }
-    return _sessionId;
   }
 
   Future<void> authenticate(String methodId) async {

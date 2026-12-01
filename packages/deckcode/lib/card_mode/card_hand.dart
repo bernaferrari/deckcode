@@ -381,7 +381,7 @@ class _CardHandState extends State<CardHand>
             final idealSpread =
                 (fanRoom - cardWidth - 48) / math.max(1, cardCount - 1);
             final stepX = idealSpread.clamp(
-              58.0,
+              20.0,
               widget.isCompactDock ? 116.0 : 132.0,
             );
             final resizing = _stageWidth != null && _stageWidth != maxWidth;

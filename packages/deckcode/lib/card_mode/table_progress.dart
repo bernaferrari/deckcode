@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -97,6 +98,27 @@ class TableProgress {
     } catch (_) {
       // Progress is a nicety; never break play over it.
     }
+  }
+}
+
+/// All open tables share the same earned rules and preferences.
+final tableProgressProvider = NotifierProvider<ProgressStore, TableProgress>(
+  ProgressStore.new,
+);
+
+class ProgressStore extends Notifier<TableProgress> {
+  late Future<void> ready;
+  @override
+  TableProgress build() {
+    ready = TableProgress.load().then((saved) {
+      if (ref.mounted) state = saved;
+    });
+    return const TableProgress();
+  }
+
+  void replace(TableProgress next) {
+    state = next;
+    next.save();
   }
 }
 

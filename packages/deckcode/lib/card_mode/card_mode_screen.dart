@@ -54,7 +54,8 @@ class CardModeScreen extends ConsumerStatefulWidget {
 class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   ({PromptCard card, int index})? _lastHoverLine;
   ({HandCombo combo, List<PromptCard> cards})? _lastCombo;
-  final _wildcardController = TextEditingController();
+  late final CardTableNotifier _sessionTable;
+  late final TextEditingController _wildcardController;
   final _feedScrollController = ScrollController();
   final _tableFocus = FocusNode(debugLabel: 'card table');
   bool _dragOverTable = false;
@@ -113,15 +114,18 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   @override
   void initState() {
     super.initState();
+    _sessionTable = ref.read(cardTableControllerProvider);
+    _wildcardController = TextEditingController(text: _sessionTable.draft)
+      ..addListener(() => _sessionTable.draft = _wildcardController.text);
     _repoTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted || ref.read(cardTableProvider).isExecuting) return;
-      ref.read(cardTableProvider.notifier).refreshRepoRadar();
+      ref.read(cardTableControllerProvider).refreshRepoRadar();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final table = ref.read(cardTableProvider);
       ref
-          .read(cardTableProvider.notifier)
+          .read(cardTableControllerProvider)
           .warmUp(
             _resolveSelectedAgent(
               table.selectedAgentId,
@@ -166,11 +170,11 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   /// Opens the terminal panel and runs [command] in it.
   void _runInShell(String command) {
     if (!ref.read(shellProvider).isOpen) _toggleShell();
-    ref.read(shellProvider.notifier).run(command);
+    ref.read(shellControllerProvider).run(command);
   }
 
   void _toggleShell() {
-    final shell = ref.read(shellProvider.notifier);
+    final shell = ref.read(shellControllerProvider);
     final opening = !ref.read(shellProvider).isOpen;
     shell.toggle();
     if (opening) {
@@ -187,7 +191,23 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     final key = event.logicalKey;
     final keyboard = HardwareKeyboard.instance;
     final mod = keyboard.isMetaPressed || keyboard.isControlPressed;
-    final notifier = ref.read(cardTableProvider.notifier);
+    final notifier = ref.read(cardTableControllerProvider);
+    if (mod && key == LogicalKeyboardKey.keyL) {
+      _wildcardFocus.requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (mod && key == LogicalKeyboardKey.keyK) {
+      _wildcardController.clear();
+      return KeyEventResult.handled;
+    }
+    if (mod && !keyboard.isShiftPressed && key == LogicalKeyboardKey.slash) {
+      _wildcardFocus.requestFocus();
+      _wildcardController.value = const TextEditingValue(
+        text: '/',
+        selection: TextSelection.collapsed(offset: 1),
+      );
+      return KeyEventResult.handled;
+    }
 
     if (key == LogicalKeyboardKey.backquote && (mod || !_isTyping())) {
       _toggleShell();
@@ -195,6 +215,16 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     }
     if (mod && key == LogicalKeyboardKey.enter) {
       _submitComposer(steer: true);
+      return KeyEventResult.handled;
+    }
+    if (mod &&
+        keyboard.isShiftPressed &&
+        (key == LogicalKeyboardKey.keyR || key == LogicalKeyboardKey.keyC)) {
+      _ask(
+        key == LogicalKeyboardKey.keyR
+            ? 'Review the current changes for bugs and regressions.'
+            : 'Summarize our conversation and list the decisions and open work.',
+      );
       return KeyEventResult.handled;
     }
     if (_isTyping() || mod) return KeyEventResult.ignored;
@@ -252,7 +282,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   void _pinShellEntry(ShellEntry entry) {
     final cmd = entry.command;
     ref
-        .read(cardTableProvider.notifier)
+        .read(cardTableControllerProvider)
         .forgeCustomCard(
           title: cmd.length > 22 ? '\$ ${cmd.substring(0, 21)}…' : '\$ $cmd',
           prompt: shellEntryAsContext(entry),
@@ -269,7 +299,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     ShellEntry entry,
     List<AgentConfig> enabledAgents,
   ) async {
-    final notifier = ref.read(cardTableProvider.notifier);
+    final notifier = ref.read(cardTableControllerProvider);
     notifier.clearSelection();
     _pinShellEntry(entry);
     notifier.forgeCustomCard(
@@ -288,7 +318,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   /// so it arcs from wherever it is into the discard pile.
   void _discard(String cardId) {
     CardAnchors.markDiscarding(cardId);
-    ref.read(cardTableProvider.notifier).discardCard(cardId);
+    ref.read(cardTableControllerProvider).discardCard(cardId);
   }
 
   AgentConfig? _resolveSelectedAgent(
@@ -334,8 +364,18 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     if (!hasCards && (text.startsWith('!') || text.startsWith(r'$'))) {
       final command = text.substring(1).trim();
       if (command.isEmpty) return;
+      if (ref.read(shellProvider).isRunning) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'The terminal is busy. Your command is still in the input.',
+            ),
+          ),
+        );
+        return;
+      }
       _wildcardController.clear();
-      ref.read(shellProvider.notifier).run(command);
+      ref.read(shellControllerProvider).run(command);
       return;
     }
 
@@ -346,7 +386,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       table.selectedAgentId,
       ref.read(settingsProvider).enabledAgents,
     );
-    final notifier = ref.read(cardTableProvider.notifier);
+    final notifier = ref.read(cardTableControllerProvider);
     if (hasCards) {
       await notifier.playSelectedHand(
         resolvedAgent: resolved,
@@ -363,7 +403,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   }
 
   void _selectSampleHand() {
-    final notifier = ref.read(cardTableProvider.notifier);
+    final notifier = ref.read(cardTableControllerProvider);
     final hand = ref.read(cardTableProvider).hand;
     notifier.clearSelection();
 
@@ -383,7 +423,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   /// goes straight into the prompt rather than only into the hand.
   void _openDeckBrowser({bool intoComposer = false}) {
     final table = ref.read(cardTableProvider);
-    final notifier = ref.read(cardTableProvider.notifier);
+    final notifier = ref.read(cardTableControllerProvider);
     showDeckBrowser(
       context,
       catalog: notifier.catalog,
@@ -422,7 +462,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         initialTitle: initialTitle,
         onForge: (title, prompt, suit) {
           ref
-              .read(cardTableProvider.notifier)
+              .read(cardTableControllerProvider)
               .forgeCustomCard(
                 title: title,
                 prompt: prompt,
@@ -509,6 +549,27 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 
     final shellOpen = ref.watch(shellProvider.select((s) => s.isOpen));
 
+    final tableColumn = Column(
+      children: [
+        Expanded(
+          child: _buildPlayfield(
+            table: table,
+            enabledAgents: enabledAgents,
+            history: history,
+            statusMessage: sessionData.status,
+            workingDirectory: sessionData.workingDirectory,
+            hasRun: hasRun,
+          ),
+        ),
+        _buildComposer(table, enabledAgents, hasRun: hasRun),
+      ],
+    );
+    final panel = ShellPanel(
+      focusNode: _shellFocus,
+      onPin: _pinShellEntry,
+      onAskAgent: (e) => _askAgentToFix(e, enabledAgents),
+    );
+
     return Focus(
       focusNode: _tableFocus,
       autofocus: true,
@@ -542,67 +603,73 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                       children: [
                         _buildHeader(table, enabledAgents, compact: hasRun),
                         Expanded(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // The composer belongs to the table's column, so
-                              // with the terminal open it stays centred under
-                              // the cards instead of running under the panel.
-                              Expanded(
-                                child: Column(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              if (constraints.maxWidth < 1040) {
+                                return Stack(
+                                  fit: StackFit.expand,
                                   children: [
-                                    Expanded(
-                                      child: _buildPlayfield(
-                                        table: table,
-                                        enabledAgents: enabledAgents,
-                                        history: history,
-                                        statusMessage: sessionData.status,
-                                        workingDirectory:
-                                            sessionData.workingDirectory,
-                                        hasRun: hasRun,
+                                    tableColumn,
+                                    if (shellOpen) ...[
+                                      ModalBarrier(
+                                        color: Colors.black38,
+                                        dismissible: true,
+                                        semanticsLabel: 'Close terminal',
+                                        onDismiss: _toggleShell,
                                       ),
-                                    ),
-                                    _buildComposer(
-                                      table,
-                                      enabledAgents,
-                                      hasRun: hasRun,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 280),
-                                curve: Curves.easeOutCubic,
-                                width: shellOpen ? 460 : 0,
-                                child: ClipRect(
-                                  child: OverflowBox(
-                                    alignment: Alignment.centerLeft,
-                                    minWidth: 460,
-                                    maxWidth: 460,
-                                    child: shellOpen
-                                        ? Padding(
-                                            // Its foot lines up with the
-                                            // composer's.
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: SizedBox(
+                                          width: math.min(
+                                            460,
+                                            constraints.maxWidth,
+                                          ),
+                                          child: Padding(
                                             padding: const EdgeInsets.fromLTRB(
-                                              0,
-                                              16,
-                                              24,
+                                              8,
+                                              8,
+                                              14,
                                               14,
                                             ),
-                                            child: ShellPanel(
-                                              focusNode: _shellFocus,
-                                              onPin: _pinShellEntry,
-                                              onAskAgent: (e) => _askAgentToFix(
-                                                e,
-                                                enabledAgents,
-                                              ),
-                                            ),
-                                          )
-                                        : const SizedBox.shrink(),
+                                            child: panel,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                );
+                              }
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(child: tableColumn),
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    width: shellOpen ? 460 : 0,
+                                    child: ClipRect(
+                                      child: OverflowBox(
+                                        alignment: Alignment.centerLeft,
+                                        minWidth: 460,
+                                        maxWidth: 460,
+                                        child: shellOpen
+                                            ? Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      0,
+                                                      16,
+                                                      24,
+                                                      14,
+                                                    ),
+                                                child: panel,
+                                              )
+                                            : const SizedBox.shrink(),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ],
+                                ],
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -627,7 +694,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                               onPlace: (id, index) {
                                 HapticFeedback.lightImpact();
                                 ref
-                                    .read(cardTableProvider.notifier)
+                                    .read(cardTableControllerProvider)
                                     .placeCard(id, index);
                               },
                               onDiscard: (id) {
@@ -762,9 +829,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   onShowStatus: () =>
                       _runInShell('git status --short --branch'),
                   loadBranches: () =>
-                      ref.read(cardTableProvider.notifier).listBranches(),
-                  onSwitch: (branch) =>
-                      ref.read(cardTableProvider.notifier).switchBranch(branch),
+                      ref.read(cardTableControllerProvider).listBranches(),
+                  onSwitch: (branch) => ref
+                      .read(cardTableControllerProvider)
+                      .switchBranch(branch),
                 ),
               ],
               const SizedBox(width: 12),
@@ -774,20 +842,20 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 triggerCount: _playCount,
                 offer: table.jokerOffer,
                 onClosed: ref
-                    .read(cardTableProvider.notifier)
+                    .read(cardTableControllerProvider)
                     .declineJokerOffer,
                 onOpened: () {
                   final id = table.jokerOffer?.joker.id;
                   if (id != null) setState(() => _tuckedOffer = id);
                 },
                 onKeepOffer: ref
-                    .read(cardTableProvider.notifier)
+                    .read(cardTableControllerProvider)
                     .acceptJokerOffer,
                 onPassOffer: ref
-                    .read(cardTableProvider.notifier)
+                    .read(cardTableControllerProvider)
                     .declineJokerOffer,
                 onToggle: (joker) =>
-                    ref.read(cardTableProvider.notifier).toggleJoker(joker.id),
+                    ref.read(cardTableControllerProvider).toggleJoker(joker.id),
               ),
               const SizedBox(width: 10),
               Tooltip(
@@ -815,7 +883,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         if (value == '__export_yaml__') {
           _copyDeckYaml(table);
         } else {
-          ref.read(cardTableProvider.notifier).selectDeck(value);
+          ref.read(cardTableControllerProvider).selectDeck(value);
         }
       },
       items: [
@@ -970,7 +1038,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             _ => PickerLink.ready,
           };
     void retry() => ref
-        .read(cardTableProvider.notifier)
+        .read(cardTableControllerProvider)
         .warmUp(_resolveSelectedAgent(table.selectedAgentId, enabledAgents));
 
     return [
@@ -1006,7 +1074,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         linkError: link.error,
         onRetry: retry,
         onSelectAgent: (id) {
-          final notifier = ref.read(cardTableProvider.notifier);
+          final notifier = ref.read(cardTableControllerProvider);
           notifier.selectAgent(id);
           notifier.warmUp(_resolveSelectedAgent(id, enabledAgents));
         },
@@ -1040,7 +1108,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         setOver(false);
         HapticFeedback.lightImpact();
         CardAnchors.justDropped = details.data.cardId;
-        ref.read(cardTableProvider.notifier).placeCard(details.data.cardId);
+        ref.read(cardTableControllerProvider).placeCard(details.data.cardId);
       },
       // No overlay: the composer, where the card will land, lights up.
       builder: (context, candidates, _) => child,
@@ -1075,9 +1143,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 enabled: true,
                 armed: _dragOverTable,
                 onPlace: (id, index) =>
-                    ref.read(cardTableProvider.notifier).placeCard(id, index),
+                    ref.read(cardTableControllerProvider).placeCard(id, index),
                 onReturn: (id) =>
-                    ref.read(cardTableProvider.notifier).returnCard(id),
+                    ref.read(cardTableControllerProvider).returnCard(id),
               ),
               const SizedBox(height: 26),
               _hoverLine(
@@ -1102,8 +1170,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppType.sans(
-                              size: 12.5,
-                              color: CardVisuals.chalkMuted,
+                              size: 14,
+                              color: CardVisuals.chalk,
                             ),
                           ),
                         ),
@@ -1217,13 +1285,13 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       selectedCardIds: table.selectedCardIds,
       isCompactDock: hasRun,
       peek: hasRun,
-      sunk: table.isExecuting || statusMessage != null,
+      sunk: hasRun,
       onCardTapped: (card) {
         _tableFocus.requestFocus();
-        ref.read(cardTableProvider.notifier).toggleCardSelection(card.id);
+        ref.read(cardTableControllerProvider).toggleCardSelection(card.id);
       },
-      onRedraw: () => ref.read(cardTableProvider.notifier).redrawHand(),
-      onSort: () => ref.read(cardTableProvider.notifier).sortHandBySuit(),
+      onRedraw: () => ref.read(cardTableControllerProvider).redrawHand(),
+      onSort: () => ref.read(cardTableControllerProvider).sortHandBySuit(),
       onForgeCard: _openForgeCardDialog,
       freshCardIds: table.freshCardIds,
       deckLeft: table.deckLeft,
@@ -1231,7 +1299,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       onOpenDeck: _openDeckBrowser,
       deckPicker: _buildDeckPicker(table),
       onDiscard: (card) => _discard(card.id),
-      onSeen: (card) => ref.read(cardTableProvider.notifier).markSeen(card.id),
+      onSeen: (card) => ref.read(cardTableControllerProvider).markSeen(card.id),
       onHoverChanged: (card) => _hoveredCardNotifier.value = card,
       onRaisedChanged: (raised) => _handRaised.value = raised,
     );
@@ -1291,7 +1359,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             ],
           );
 
-    final notifier = ref.read(cardTableProvider.notifier);
+    final notifier = ref.read(cardTableControllerProvider);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -1348,7 +1416,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
   }
 
-  static const _readingWidth = 760.0;
+  static const _readingWidth = 800.0;
 
   Widget _buildTranscript({
     required CardTableState table,
@@ -1405,15 +1473,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       child: SelectionArea(
         child: _FeedFade(
           raised: _handRaised,
-          sunk: isWorking,
+          sunk: true,
           child: ListView.builder(
             controller: _feedScrollController,
-            padding: EdgeInsets.fromLTRB(
-              24,
-              8,
-              24,
-              isWorking ? CardHand.sunkReserve : CardHand.restReserve,
-            ),
+            padding: EdgeInsets.fromLTRB(24, 8, 24, CardHand.sunkReserve),
             itemCount: entries.length + 1,
             itemBuilder: (context, index) {
               final Widget child;
@@ -1537,7 +1600,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       ];
       final score = HandScore.ofTurn(
         flat,
-        activeRules: activeRules,
+        activeRules: user.activeRules,
         hand: user.hand,
       );
       out.add(user);
@@ -1684,7 +1747,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     List<AgentConfig> enabledAgents, {
     required bool hasRun,
   }) {
-    final notifier = ref.read(cardTableProvider.notifier);
+    final notifier = ref.read(cardTableControllerProvider);
     final cards = table.selectedCards;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),

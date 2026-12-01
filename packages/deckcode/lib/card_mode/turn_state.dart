@@ -1,3 +1,4 @@
+import 'dealer.dart' show looksLikeVerification;
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'transcript.dart' show ToolKind, toolKindOf;
 import 'package:deckcode/terminal/widgets/plan_widget.dart';
@@ -83,7 +84,7 @@ class TurnState {
       stopped: stopped,
       score: HandScore.ofTurn(
         turn,
-        activeRules: activeRules,
+        activeRules: (history[userIndex] as UserMessage).activeRules,
         hand: (history[userIndex] as UserMessage).hand,
       ),
     );
@@ -120,7 +121,7 @@ class HandScore {
     if (start == -1) return none;
     return ofTurn(
       history.sublist(start + 1),
-      activeRules: activeRules,
+      activeRules: (history[start] as UserMessage).activeRules,
       hand: (history[start] as UserMessage).hand,
     );
   }
@@ -140,11 +141,12 @@ class HandScore {
         failed++;
         continue;
       }
+      if (m.status != ToolCallStatus.completed) continue;
       switch (toolKindOf(m.toolName)) {
         case ToolKind.edit:
           edits++;
         case ToolKind.run:
-          runs++;
+          if (looksLikeVerification(m.toolName)) runs++;
         default:
           break;
       }
@@ -201,7 +203,7 @@ class HandScore {
             user,
             ofTurn(
               history.sublist(start + 1, i),
-              activeRules: activeRules,
+              activeRules: user.activeRules,
               hand: user.hand,
             ),
           ));
@@ -221,7 +223,7 @@ class HandScore {
         if (start != -1) {
           total += ofTurn(
             history.sublist(start + 1, i),
-            activeRules: activeRules,
+            activeRules: (history[start] as UserMessage).activeRules,
             hand: (history[start] as UserMessage).hand,
           ).total;
         }

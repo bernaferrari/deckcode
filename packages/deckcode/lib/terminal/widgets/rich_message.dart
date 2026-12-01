@@ -261,7 +261,7 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
   MarkdownStyle _buildMarkdownStyle(ColorScheme colorScheme) {
     final body = TextStyle(
       fontFamily: 'PlexSans',
-      fontSize: 13.5,
+      fontSize: 15,
       height: 1.55,
       color: colorScheme.onSurface.withValues(alpha: 0.92),
     );
@@ -278,7 +278,7 @@ class _RichMessageBubbleState extends State<RichMessageBubble>
       h3: heading(15.5),
       code: TextStyle(
         fontFamily: 'PlexMono',
-        fontSize: 12.5,
+        fontSize: 13.5,
         backgroundColor: colorScheme.surfaceContainerHighest.withValues(
           alpha: 0.5,
         ),
@@ -672,7 +672,7 @@ class _CodeBlockState extends State<CodeBlock> {
 
   TextStyle get _codeStyle => TextStyle(
     fontFamily: 'PlexMono',
-    fontSize: 12.5,
+    fontSize: 13.5,
     height: 1.5,
     color: widget.colorScheme.onSurface,
   );

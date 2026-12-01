@@ -64,7 +64,7 @@ void main() {
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    container.read(cardTableProvider.notifier).debugSetRepo(_repo);
+    container.read(cardTableControllerProvider).debugSetRepo(_repo);
     await tester.pump(const Duration(milliseconds: 200));
 
     await tester.tap(find.byType(RepoChip));

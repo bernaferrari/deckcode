@@ -153,7 +153,7 @@ void main() {
         expect(find.text('Deal a sample hand'), findsOneWidget);
 
         // Select 3 cards programmatically via notifier to verify live Combo HUD
-        final notifier = container.read(cardTableProvider.notifier);
+        final notifier = container.read(cardTableControllerProvider);
         notifier.toggleCardSelection('clubs_diff');
         notifier.toggleCardSelection('spades_fix');
         notifier.toggleCardSelection('diamonds_tests');

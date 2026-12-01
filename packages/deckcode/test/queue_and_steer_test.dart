@@ -22,6 +22,7 @@ class _FakeTerminal extends Terminal {
         id: 's',
         name: 'Test',
         connectionState: model.ConnectionState.connected,
+        acpAgentKey: 'demo',
       ),
     ],
     activeSessionId: 's',
@@ -34,6 +35,7 @@ class _FakeTerminal extends Terminal {
     Map<String, String> env = const {},
     String? sessionId,
     String? displayName,
+    String? agentKey,
   }) async {}
 
   @override
@@ -41,7 +43,9 @@ class _FakeTerminal extends Terminal {
     String input, {
     List<String> imagePaths = const [],
     String? displayText,
+    String? sessionId,
     PlayedHand? hand,
+    int activeRules = 0,
   }) {
     prompts.add(input);
     turn = Completer<bool>();
@@ -49,7 +53,7 @@ class _FakeTerminal extends Terminal {
   }
 
   @override
-  Future<void> cancelActive() async {
+  Future<void> cancelActive({String? sessionId}) async {
     if (turn case final t? when !t.isCompleted) t.complete(false);
   }
 
@@ -71,7 +75,7 @@ void main() {
       ],
     );
     container.listen(terminalProvider, (_, _) {});
-    table = container.read(cardTableProvider.notifier);
+    table = container.read(cardTableControllerProvider);
   });
   tearDown(() => container.dispose());
 

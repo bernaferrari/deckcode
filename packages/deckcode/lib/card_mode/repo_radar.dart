@@ -109,10 +109,7 @@ class RepoRadar {
     Future<ProcessResult> git(List<String> args) =>
         Process.run('git', args, workingDirectory: wd);
     try {
-      final branchResult = await git(['rev-parse', '--abbrev-ref', 'HEAD']);
-      if (branchResult.exitCode != 0) {
-        return const RepoSnapshot(isGitRepo: false);
-      }
+      final branchResult = await git(['symbolic-ref', '--short', '-q', 'HEAD']);
       final branch = branchResult.stdout.toString().trim();
 
       final results = await Future.wait([
@@ -123,13 +120,17 @@ class RepoRadar {
         git(['diff', 'HEAD', '-U0', '--no-color']),
         git(['rev-parse', '--show-toplevel']),
       ]);
-      final root = results[5].exitCode == 0
-          ? results[5].stdout.toString().trim()
-          : wd;
+      if (results[5].exitCode != 0) return const RepoSnapshot();
+      final root = results[5].stdout.toString().trim();
       final head = results[0].exitCode == 0
           ? results[0].stdout.toString().trim()
           : null;
 
+      // Diff against the empty tree for a repo's first commit.
+      if (head == null) {
+        results[2] = await git(['diff', '--cached', '--shortstat']);
+        results[4] = await git(['diff', '--cached', '-U0', '--no-color']);
+      }
       final lines = results[1].stdout
           .toString()
           .split('\n')
@@ -162,7 +163,7 @@ class RepoRadar {
 
       return RepoSnapshot(
         isGitRepo: true,
-        branch: branch.isEmpty ? null : branch,
+        branch: branch.isEmpty ? 'HEAD' : branch,
         root: root,
         head: head,
         changedFileCount: lines.length,

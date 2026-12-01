@@ -29,6 +29,9 @@ class Session extends Equatable {
   final ConnectionState connectionState;
   final List<ChatMessage> history;
   final String? activeAgentName;
+  final String? selectedAgentId;
+  final String? acpSessionId;
+  final String? acpAgentKey;
   final String? statusMessage;
   final DateTime lastActive;
   final String? workingDirectory;
@@ -52,6 +55,9 @@ class Session extends Equatable {
     this.connectionState = ConnectionState.disconnected,
     this.history = const [],
     this.activeAgentName,
+    this.selectedAgentId,
+    this.acpSessionId,
+    this.acpAgentKey,
     this.statusMessage,
     DateTime? lastActive,
     this.workingDirectory,
@@ -89,6 +95,9 @@ class Session extends Equatable {
     connectionState,
     history,
     activeAgentName,
+    selectedAgentId,
+    acpSessionId,
+    acpAgentKey,
     statusMessage,
     workingDirectory,
     title,
@@ -103,6 +112,10 @@ class Session extends Equatable {
     ConnectionState? connectionState,
     List<ChatMessage>? history,
     String? activeAgentName,
+    String? selectedAgentId,
+    String? acpSessionId,
+    String? acpAgentKey,
+    bool clearAcpSession = false,
     String? statusMessage,
     bool clearStatus = false,
     DateTime? lastActive,
@@ -119,6 +132,9 @@ class Session extends Equatable {
       connectionState: connectionState ?? this.connectionState,
       history: history ?? this.history,
       activeAgentName: activeAgentName ?? this.activeAgentName,
+      selectedAgentId: selectedAgentId ?? this.selectedAgentId,
+      acpSessionId: clearAcpSession ? null : acpSessionId ?? this.acpSessionId,
+      acpAgentKey: clearAcpSession ? null : acpAgentKey ?? this.acpAgentKey,
       statusMessage: clearStatus ? null : (statusMessage ?? this.statusMessage),
       lastActive: lastActive ?? this.lastActive,
       workingDirectory: workingDirectory ?? this.workingDirectory,
@@ -136,6 +152,9 @@ class Session extends Equatable {
     'connectionState': connectionState.index,
     'history': history.map((m) => m.toJson()).toList(),
     'activeAgentName': activeAgentName,
+    'selectedAgentId': selectedAgentId,
+    'acpSessionId': acpSessionId,
+    'acpAgentKey': acpAgentKey,
     'statusMessage': statusMessage,
     'lastActive': lastActive.toIso8601String(),
     'workingDirectory': workingDirectory,
@@ -158,6 +177,9 @@ class Session extends Equatable {
               .toList() ??
           [],
       activeAgentName: json['activeAgentName'] as String?,
+      selectedAgentId: json['selectedAgentId'] as String?,
+      acpSessionId: json['acpSessionId'] as String?,
+      acpAgentKey: json['acpAgentKey'] as String?,
       statusMessage: json['statusMessage'] as String?,
       lastActive: json['lastActive'] != null
           ? DateTime.parse(json['lastActive'] as String)

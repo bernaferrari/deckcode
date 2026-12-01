@@ -14,7 +14,7 @@ void main() {
     // Keep both alive, as the app's widgets do.
     container.listen(terminalProvider, (_, _) {});
     container.listen(cardTableProvider, (_, _) {});
-    final table = container.read(cardTableProvider.notifier);
+    final table = container.read(cardTableControllerProvider);
     // Let startup settle, the way the app would before anyone plays.
     await Future<void>.delayed(const Duration(milliseconds: 300));
 

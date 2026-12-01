@@ -17,14 +17,14 @@ class HistoryScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'History',
+          'Closed sessions',
           style: TextStyle(fontFamily: 'PlexSans', fontWeight: FontWeight.w600),
         ),
       ),
-      body: state.sessions.isEmpty
+      body: state.closedSessions.isEmpty
           ? Center(
               child: Text(
-                'No sessions yet.',
+                'No closed sessions.',
                 style: TextStyle(
                   fontFamily: 'PlexSans',
                   color: colorScheme.onSurface.withValues(alpha: 0.5),
@@ -33,67 +33,65 @@ class HistoryScreen extends ConsumerWidget {
             )
           : ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: state.sessions.length,
+              itemCount: state.closedSessions.length,
               itemBuilder: (context, index) {
-                final session = state.sessions[index];
-                final isActive = session.id == state.activeSessionId;
+                final session = state.closedSessions[index];
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 8),
-                  color: isActive ? colorScheme.primaryContainer : null,
+
                   child: ListTile(
                     leading: DeckIcon(
                       session.isConnected ? DeckGlyph.check : DeckGlyph.laptop,
                       size: 18,
-                      color: isActive
-                          ? colorScheme.onPrimaryContainer
-                          : colorScheme.onSurface.withValues(alpha: 0.7),
+                      color: colorScheme.onSurfaceVariant,
                     ),
                     title: Text(
-                      session.name,
+                      session.displayTitle,
                       style: TextStyle(
                         fontFamily: 'PlexSans',
-                        fontWeight: isActive
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: isActive ? colorScheme.onPrimaryContainer : null,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     subtitle: Text(
-                      '${session.history.length} commands',
+                      session.workingDirectory ?? session.name,
                       style: TextStyle(
                         fontFamily: 'PlexMono',
                         fontSize: 12,
-                        color: isActive
-                            ? colorScheme.onPrimaryContainer.withValues(
-                                alpha: 0.7,
-                              )
-                            : colorScheme.onSurface.withValues(alpha: 0.5),
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    trailing: isActive
-                        ? Chip(
-                            label: Text(
-                              'Active',
-                              style: TextStyle(
-                                fontFamily: 'PlexSans',
-                                fontSize: 11,
+                    trailing: IconButton(
+                      tooltip: 'Delete permanently',
+                      icon: const DeckIcon(DeckGlyph.trash, size: 18),
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Delete this conversation?'),
+                            content: Text(session.displayTitle),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
                               ),
-                            ),
-                            backgroundColor: colorScheme.primary,
-                            labelStyle: TextStyle(color: colorScheme.onPrimary),
-                          )
-                        : IconButton(
-                            icon: const DeckIcon(DeckGlyph.trash, size: 20),
-                            onPressed: () {
-                              // Could add delete session functionality
-                            },
-                            tooltip: 'Delete',
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Delete'),
+                              ),
+                            ],
                           ),
+                        );
+                        if (confirmed == true && context.mounted)
+                          ref
+                              .read(terminalProvider.notifier)
+                              .deleteClosedSession(session.id);
+                      },
+                    ),
                     onTap: () {
                       ref
                           .read(terminalProvider.notifier)
-                          .switchSession(session.id);
+                          .reopenSession(session.id);
                       context.router.maybePop();
                     },
                   ),

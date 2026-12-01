@@ -84,8 +84,9 @@ final projectBranchProvider = FutureProvider.family<String?, String>((
   // One cheap call: the sidebar only needs the branch name.
   try {
     final result = await Process.run('git', [
-      'rev-parse',
-      '--abbrev-ref',
+      'symbolic-ref',
+      '--short',
+      '-q',
       'HEAD',
     ], workingDirectory: path);
     if (result.exitCode != 0) return null;

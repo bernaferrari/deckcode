@@ -89,7 +89,7 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(AppScreen)),
     );
-    final table = container.read(cardTableProvider.notifier);
+    final table = container.read(cardTableControllerProvider);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(1300, 300));
 

@@ -26,6 +26,8 @@ class Terminal extends _$Terminal {
   final Map<String, Completer<String?>> _permissionWaiters = {};
   final Map<String, DateTime> _commandStartTimes = {};
   Timer? _saveDebouncer;
+  final Map<String, String> _previousConversation = {};
+  final Map<String, int> _promptGeneration = {};
 
   /// Bumped by every connect, per session: a connect that a later one has
   /// overtaken gives up instead of replacing the newer agent.
@@ -63,12 +65,18 @@ class Terminal extends _$Terminal {
 
       if (sessionsJson != null) {
         final List<dynamic> decoded = jsonDecode(sessionsJson);
+        final closed = <Session>[
+          for (final json in decoded.whereType<Map<String, dynamic>>())
+            if (json['closed'] == true) Session.fromJson(json),
+        ];
         final sessions = decoded
+            .where((json) => json['closed'] != true)
             .map((e) => Session.fromJson(e as Map<String, dynamic>))
             .toList();
 
         // Blank sessions from before they stopped being saved: drop them.
         sessions.removeWhere((s) => s.isBlank);
+        state = state.copyWith(closedSessions: closed);
         if (sessions.isNotEmpty) {
           // Reset connection states to disconnected on load
           final cleanSessions = sessions
@@ -96,20 +104,31 @@ class Terminal extends _$Terminal {
     }
   }
 
-  void _save() {
+  void _save({bool immediate = false}) {
     _saveDebouncer?.cancel();
-    _saveDebouncer = Timer(const Duration(seconds: 1), () async {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        // Only sessions something happened in are kept.
-        final kept = state.sessions.where((s) => !s.isBlank).toList();
-        final sessionsJson = jsonEncode(kept.map((s) => s.toJson()).toList());
-        await prefs.setString('sessions_v2', sessionsJson);
-        await prefs.setString('active_session_id', state.activeSessionId);
-      } catch (e) {
-        print('Failed to save sessions: $e');
-      }
-    });
+    if (immediate) {
+      unawaited(_writeSessions());
+    } else {
+      _saveDebouncer = Timer(const Duration(seconds: 1), _writeSessions);
+    }
+  }
+
+  Future<void> _writeSessions() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted) return;
+      // Only sessions something happened in are kept.
+      final kept = state.sessions.where((s) => !s.isBlank).toList();
+      final sessionsJson = jsonEncode([
+        for (final session in kept) session.toJson(),
+        for (final session in state.closedSessions)
+          {...session.toJson(), 'closed': true},
+      ]);
+      await prefs.setString('sessions_v2', sessionsJson);
+      await prefs.setString('active_session_id', state.activeSessionId);
+    } catch (e) {
+      print('Failed to save sessions: $e');
+    }
   }
 
   Session get activeSession =>
@@ -161,6 +180,7 @@ class Terminal extends _$Terminal {
     state = state.copyWith(activeSessionId: sessionId);
     // Leaving a session nothing happened in discards it.
     _dropBlank(except: sessionId);
+    _save();
   }
 
   /// Removes blank sessions other than [except] (and never the active one),
@@ -182,11 +202,37 @@ class Terminal extends _$Terminal {
     );
   }
 
-  void deleteSession(String sessionId) {
+  void reopenSession(String id) {
+    final session = state.closedSessions.where((s) => s.id == id).firstOrNull;
+    if (session == null) return;
+    state = state.copyWith(
+      sessions: [
+        ...state.sessions,
+        session.copyWith(
+          connectionState: ConnectionState.disconnected,
+          clearStatus: true,
+        ),
+      ],
+      closedSessions: state.closedSessions.where((s) => s.id != id).toList(),
+      activeSessionId: id,
+    );
+    _dropBlank(except: id);
+    _save(immediate: true);
+  }
+
+  void deleteClosedSession(String id) {
+    state = state.copyWith(
+      closedSessions: state.closedSessions.where((s) => s.id != id).toList(),
+    );
+    _save(immediate: true);
+  }
+
+  void closeSession(String sessionId) {
     if (state.sessions.length <= 1) return;
 
     _disconnect(sessionId);
 
+    final closing = state.sessions.firstWhere((s) => s.id == sessionId);
     final remaining = state.sessions.where((s) => s.id != sessionId).toList();
     var activeId = state.activeSessionId;
     if (activeId == sessionId) {
@@ -194,8 +240,16 @@ class Terminal extends _$Terminal {
         remaining,
       )..sort((a, b) => b.lastActive.compareTo(a.lastActive))).first.id;
     }
-    state = state.copyWith(sessions: remaining, activeSessionId: activeId);
-    _save();
+    state = state.copyWith(
+      sessions: remaining,
+      activeSessionId: activeId,
+      closedSessions: [...state.closedSessions, if (!closing.isBlank) closing],
+    );
+    _save(immediate: true);
+  }
+
+  void selectAgent(String sessionId, String agentId) {
+    _applySessionUpdate(sessionId, (s) => s.copyWith(selectedAgentId: agentId));
   }
 
   void renameSession(String sessionId, String title) {
@@ -209,8 +263,11 @@ class Terminal extends _$Terminal {
   Future<void> setWorkingDirectory(String sessionId, String path) async {
     final session = state.sessions.firstWhere((s) => s.id == sessionId);
     if (session.workingDirectory == path) return;
-    _applySessionUpdate(sessionId, (s) => s.copyWith(workingDirectory: path));
-    if (session.isConnected) await _disconnect(sessionId);
+    _applySessionUpdate(
+      sessionId,
+      (s) => s.copyWith(workingDirectory: path, clearAcpSession: true),
+    );
+    await _disconnect(sessionId);
     _applySessionUpdate(
       sessionId,
       (s) => s.copyWith(connectionState: ConnectionState.disconnected),
@@ -218,6 +275,14 @@ class Terminal extends _$Terminal {
   }
 
   Future<void> _disconnect(String sessionId) async {
+    _previousConversation.remove(sessionId);
+    _promptGeneration.update(sessionId, (n) => n + 1, ifAbsent: () => 1);
+    final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    for (final m
+        in session?.history.whereType<PermissionMessage>() ??
+            const <PermissionMessage>[]) {
+      if (m.isPending) resolvePermission(m.id, null);
+    }
     _subscriptions.remove(sessionId)?.cancel();
     final adapter = _adapters.remove(sessionId);
     _handlers.remove(sessionId);
@@ -231,6 +296,7 @@ class Terminal extends _$Terminal {
     env: agent.env,
     sessionId: sessionId,
     displayName: agent.name,
+    agentKey: agent.id,
   );
 
   /// Starts [command] and speaks ACP to it. `local` and `demo` are built in.
@@ -240,6 +306,7 @@ class Terminal extends _$Terminal {
     Map<String, String> env = const {},
     String? sessionId,
     String? displayName,
+    String? agentKey,
   }) async {
     final targetId = sessionId ?? state.activeSessionId;
     final label = displayName ?? command;
@@ -260,7 +327,14 @@ class Terminal extends _$Terminal {
     final gen = (_connectGen[targetId] ?? 0) + 1;
     _connectGen[targetId] = gen;
     await _disconnect(targetId);
-    if (_connectGen[targetId] != gen) return;
+    if (!ref.mounted ||
+        _connectGen[targetId] != gen ||
+        !state.sessions.any(
+          (s) =>
+              s.id == targetId &&
+              s.workingDirectory == session.workingDirectory,
+        ))
+      return;
 
     final AcpAgentClient adapter;
     if (command == 'local') {
@@ -282,9 +356,24 @@ class Terminal extends _$Terminal {
       );
     }
     _adapters[targetId] = adapter;
-    _subscriptions[targetId] = adapter.onUpdate.listen(
-      (message) => _onAgentMessage(targetId, message),
-    );
+    var replaying = false;
+    _subscriptions[targetId] = adapter.onUpdate.listen((message) {
+      // session/load replays the transcript we already restored from disk.
+      final update = (message['params'] as Map?)?['update'];
+      if (replaying &&
+          update is Map &&
+          const {
+            'user_message_chunk',
+            'agent_message_chunk',
+            'agent_thought_chunk',
+            'tool_call',
+            'tool_call_update',
+            'plan',
+          }.contains(update['sessionUpdate']))
+        return;
+      if (ref.mounted && identical(_adapters[targetId], adapter))
+        _onAgentMessage(targetId, message);
+    });
 
     try {
       final initResult = await adapter.initialize();
@@ -298,7 +387,33 @@ class Terminal extends _$Terminal {
         (s) => s.copyWith(statusMessage: 'Opening a session with $agentName'),
       );
 
-      await adapter.createSession(cwd: cwd);
+      final backendKey = agentKey ?? command;
+      final sameAgent = session.acpAgentKey == backendKey;
+      var restored = false;
+      if (adapter is AcpConnection &&
+          sameAgent &&
+          session.acpSessionId != null) {
+        replaying = true;
+        try {
+          restored = await adapter.restoreSession(
+            session.acpSessionId!,
+            cwd: cwd,
+          );
+        } finally {
+          replaying = false;
+        }
+      }
+      if (!restored) {
+        await adapter.createSession(cwd: cwd);
+        if (identical(_adapters[targetId], adapter) &&
+            adapter is AcpConnection &&
+            (sameAgent ||
+                (session.acpAgentKey == null &&
+                    session.activeAgentName == agentName))) {
+          final context = _conversationContext(session.history);
+          if (context.isNotEmpty) _previousConversation[targetId] = context;
+        }
+      }
       if (_adapters[targetId] != adapter) return;
 
       _applySessionUpdate(
@@ -306,6 +421,11 @@ class Terminal extends _$Terminal {
         (s) => s.copyWith(
           connectionState: ConnectionState.connected,
           name: agentName,
+          selectedAgentId:
+              agentKey ??
+              (command == 'demo' || command == 'local' ? command : null),
+          acpAgentKey: backendKey,
+          acpSessionId: adapter.sessionId,
           activeAgentName: agentName,
           modes: adapter is AcpConnection ? adapter.modes : const [],
           currentModeId: adapter is AcpConnection
@@ -611,11 +731,14 @@ class Terminal extends _$Terminal {
     type: type,
   );
 
-  Future<void> cancelActive() async {
-    final currentId = state.activeSessionId;
-    for (final m in activeSession.history.whereType<PermissionMessage>()) {
+  Future<void> cancelActive({String? sessionId}) async {
+    final currentId = sessionId ?? state.activeSessionId;
+    final session = state.sessions.where((s) => s.id == currentId).firstOrNull;
+    if (session == null) return;
+    for (final m in session.history.whereType<PermissionMessage>()) {
       if (m.isPending) resolvePermission(m.id, null);
     }
+    _promptGeneration.update(currentId, (n) => n + 1, ifAbsent: () => 1);
     await _adapters[currentId]?.cancel();
     _applySessionUpdate(currentId, (s) => s.copyWith(clearStatus: true));
   }
@@ -625,10 +748,20 @@ class Terminal extends _$Terminal {
     String input, {
     List<String> imagePaths = const [],
     String? displayText,
+    String? sessionId,
     PlayedHand? hand,
+    int activeRules = 0,
   }) async {
-    final currentId = state.activeSessionId;
+    final currentId = sessionId ?? state.activeSessionId;
+    final session = state.sessions.where((s) => s.id == currentId).firstOrNull;
+    if (session == null) return false;
     final adapter = _adapters[currentId];
+    final generation = (_promptGeneration[currentId] ?? 0) + 1;
+    _promptGeneration[currentId] = generation;
+    bool current() =>
+        ref.mounted &&
+        _promptGeneration[currentId] == generation &&
+        identical(_adapters[currentId], adapter);
     var promptText = input;
 
     // Slash commands the agent advertises go straight to the agent.
@@ -636,8 +769,7 @@ class Terminal extends _$Terminal {
         ? input.substring(1).split(' ').first
         : null;
     final isAgentCommand =
-        agentCommand != null &&
-        activeSession.agentCommands.contains(agentCommand);
+        agentCommand != null && session.agentCommands.contains(agentCommand);
 
     if (input.startsWith('/') && !isAgentCommand) {
       final parts = input.split(' ');
@@ -670,7 +802,7 @@ class Terminal extends _$Terminal {
                   '3. Use descriptive commit messages.\n',
             },
             workingDirectory:
-                activeSession.workingDirectory ?? Directory.current.path,
+                session.workingDirectory ?? Directory.current.path,
           );
           _applySessionUpdate(
             currentId,
@@ -815,7 +947,7 @@ class Terminal extends _$Terminal {
       // Run command
       try {
         final workingDirectory =
-            activeSession.workingDirectory ?? Directory.current.path;
+            session.workingDirectory ?? Directory.current.path;
 
         // Show processing state
         _applySessionUpdate(
@@ -873,9 +1005,9 @@ class Terminal extends _$Terminal {
         try {
           var fullPath = path;
           // Resolve relative paths if working directory is known
-          if (!path.startsWith('/') && activeSession.workingDirectory != null) {
+          if (!path.startsWith('/') && session.workingDirectory != null) {
             // Simple path join handling
-            final wd = activeSession.workingDirectory!;
+            final wd = session.workingDirectory!;
             fullPath = wd.endsWith('/') ? '$wd$path' : '$wd/$path';
           }
 
@@ -921,9 +1053,8 @@ class Terminal extends _$Terminal {
       if (folderPath != null) {
         try {
           var fullPath = folderPath;
-          if (!folderPath.startsWith('/') &&
-              activeSession.workingDirectory != null) {
-            final wd = activeSession.workingDirectory!;
+          if (!folderPath.startsWith('/') && session.workingDirectory != null) {
+            final wd = session.workingDirectory!;
             fullPath = wd.endsWith('/') ? '$wd$folderPath' : '$wd/$folderPath';
           }
 
@@ -983,7 +1114,7 @@ class Terminal extends _$Terminal {
     for (final match in gitMentions) {
       final variant = match.group(1) ?? 'diff'; // default to 'diff'
       try {
-        final wd = activeSession.workingDirectory ?? Directory.current.path;
+        final wd = session.workingDirectory ?? Directory.current.path;
         String gitCommand;
         switch (variant) {
           case 'staged':
@@ -1023,6 +1154,7 @@ class Terminal extends _$Terminal {
       promptText = '$promptText\n\nContext:\n$contextBuffer';
     }
 
+    if (!current()) return false;
     // Echo user input with images
     _applySessionUpdate(
       currentId,
@@ -1036,6 +1168,7 @@ class Terminal extends _$Terminal {
             text: displayText ?? input,
             imagePaths: imagePaths,
             hand: hand,
+            activeRules: activeRules,
           ),
         ],
       ),
@@ -1046,7 +1179,9 @@ class Terminal extends _$Terminal {
     // Record start time
     _commandStartTimes[currentId] = DateTime.now();
 
-    if (adapter != null && activeSession.isConnected) {
+    if (adapter != null &&
+        session.isConnected &&
+        identical(_adapters[currentId], adapter)) {
       var ok = true;
       try {
         // Show processing indicator via statusMessage, NOT history
@@ -1077,13 +1212,22 @@ class Terminal extends _$Terminal {
         // Inject system prompt from active profile
         var finalPrompt = promptText;
         final activeProfile = ref.read(profileProvider).activeProfile;
-        if (activeProfile != null && activeSession.history.isEmpty) {
+        if (adapter is! LocalShellAdapter &&
+            activeProfile != null &&
+            !session.history.any((m) => m is UserMessage)) {
           // Only prepend system prompt at the start of conversation
           finalPrompt =
               '[System: ${activeProfile.systemPrompt}]\n\n$promptText';
         }
 
+        if (!current()) return false;
+        final context = _previousConversation[currentId];
+        if (context != null)
+          finalPrompt =
+              'Previous conversation in this session:\n$context\n\nCurrent request:\n$finalPrompt';
         final result = await adapter.prompt(finalPrompt, images: images);
+        if (!current()) return false;
+        _previousConversation.remove(currentId);
         final stopReason = result['stopReason'] ?? 'unknown';
 
         // Generate card suggestions based on response
@@ -1106,7 +1250,7 @@ class Terminal extends _$Terminal {
           }
         }
 
-        if (stopReason == 'error') ok = false;
+        ok = stopReason == 'end_turn';
         if (stopReason == 'error') {
           _applySessionUpdate(
             currentId,
@@ -1140,7 +1284,7 @@ class Terminal extends _$Terminal {
         }
       } on AcpError catch (e) {
         ok = false;
-        final name = activeSession.activeAgentName ?? 'The agent';
+        final name = session.activeAgentName ?? 'The agent';
         final text = e.code == AcpError.authRequired
             ? '$name needs you to sign in. Run its login command in the '
                   'terminal (press `), then play again.'
@@ -1160,9 +1304,10 @@ class Terminal extends _$Terminal {
           ),
         );
       } finally {
-        _commandStartTimes.remove(currentId);
-        // Clear processing indicator
-        _applySessionUpdate(currentId, (s) => s.copyWith(clearStatus: true));
+        if (current()) {
+          _commandStartTimes.remove(currentId);
+          _applySessionUpdate(currentId, (s) => s.copyWith(clearStatus: true));
+        }
       }
       return ok;
     } else {
@@ -1183,6 +1328,28 @@ class Terminal extends _$Terminal {
       );
     }
     return false;
+  }
+
+  static String _conversationContext(List<ChatMessage> history) {
+    const maxChars = 16000;
+    var remaining = maxChars;
+    final lines = <String>[];
+    for (final message in history.reversed) {
+      final line = switch (message) {
+        UserMessage(:final text) => 'User: $text',
+        AgentMessage(:final text) => 'Agent: $text',
+        _ => '',
+      };
+      if (line.isEmpty) continue;
+      lines.add(
+        line.length <= remaining
+            ? line
+            : line.substring(line.length - remaining),
+      );
+      remaining -= lines.last.length + 1;
+      if (remaining <= 0) break;
+    }
+    return lines.reversed.join('\n');
   }
 
   static String? _titleFrom(String input) {
@@ -1208,11 +1375,21 @@ class TerminalState {
   final List<Session> sessions;
   final String activeSessionId;
 
-  const TerminalState({required this.sessions, required this.activeSessionId});
+  final List<Session> closedSessions;
+  const TerminalState({
+    required this.sessions,
+    required this.activeSessionId,
+    this.closedSessions = const [],
+  });
 
-  TerminalState copyWith({List<Session>? sessions, String? activeSessionId}) {
+  TerminalState copyWith({
+    List<Session>? sessions,
+    List<Session>? closedSessions,
+    String? activeSessionId,
+  }) {
     return TerminalState(
       sessions: sessions ?? this.sessions,
+      closedSessions: closedSessions ?? this.closedSessions,
       activeSessionId: activeSessionId ?? this.activeSessionId,
     );
   }

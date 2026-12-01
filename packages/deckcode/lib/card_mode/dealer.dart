@@ -203,11 +203,20 @@ class Dealer {
     GoalCheckKind.push => 'push the branch',
   };
 
+  static const _reviewReceipt =
+      'After reviewing the diff, report your findings on a line starting with "Review completed:" followed by the result.';
+  static final _reviewResult = RegExp(
+    r'^Review completed:[ \t]+\S',
+    multiLine: true,
+    caseSensitive: false,
+  );
+
   /// The first message of a goal run.
   static String goalPrompt(TableGoal goal) => [
     'Goal: ${goal.title}.',
     goal.why,
     if (goal.command case final cmd?) 'The command that has to pass: `$cmd`.',
+    if (goal.needs(GoalCheckKind.review)) _reviewReceipt,
     'It is done when you have: ${_openChecks(goal)}.',
     'Work toward it in small steps you can verify. After each step, say in '
         'one line what is left. If you need a decision from me, ask and stop.',
@@ -216,6 +225,7 @@ class Dealer {
   /// What each following turn of a goal run says.
   static String goalNudge(TableGoal goal) => [
     'Keep going on the goal: ${goal.title}.',
+    if (goal.needs(GoalCheckKind.review)) _reviewReceipt,
     'Still open: ${_openChecks(goal)}.',
     'If you are blocked or need a decision from me, ask and stop.',
   ].join('\n');
@@ -640,9 +650,7 @@ class Dealer {
   static TableGoal checkRepo(TableGoal goal, RepoSnapshot repo) {
     var g = goal;
     if (!repo.isGitRepo) return g;
-    if (repo.head != null &&
-        goal.startHead != null &&
-        repo.head != goal.startHead) {
+    if (repo.head != null && repo.head != goal.startHead) {
       g = g.mark(GoalCheckKind.commit);
     }
     if (repo.conflicted.isEmpty) g = g.mark(GoalCheckKind.resolve);
@@ -656,6 +664,7 @@ class Dealer {
     TurnReport report, {
     required List<PromptCard> played,
     required bool ok,
+    bool goalTurn = false,
   }) {
     if (!ok) return goal;
     var g = goal.mark(GoalCheckKind.play);
@@ -663,7 +672,9 @@ class Dealer {
       (c) =>
           c.role == CardRole.verify && c.title.toLowerCase().contains('review'),
     );
-    if (reviewed || played.any((c) => c.title == 'Second look')) {
+    if ((goalTurn && _reviewResult.hasMatch(report.lastAgentText)) ||
+        reviewed ||
+        played.any((c) => c.title == 'Second look')) {
       g = g.mark(GoalCheckKind.review);
     }
     if (report.verified) g = g.mark(GoalCheckKind.verify);

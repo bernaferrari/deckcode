@@ -15,7 +15,7 @@ void main() {
     test('cards keep the slot they land in, and trade places when moved', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      final table = container.read(cardTableProvider.notifier);
+      final table = container.read(cardTableControllerProvider);
       final ids = [
         for (final c in container.read(cardTableProvider).hand) c.id,
       ];
@@ -47,7 +47,7 @@ void main() {
     test('tapped cards line up in the order the work happens', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      final table = container.read(cardTableProvider.notifier);
+      final table = container.read(cardTableControllerProvider);
       final hand = {
         for (final c in container.read(cardTableProvider).hand) c.id,
       };

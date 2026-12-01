@@ -45,7 +45,7 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
     final text = _input.text;
     _input.clear();
     _historyIndex = -1;
-    ref.read(shellProvider.notifier).run(text);
+    ref.read(shellControllerProvider).run(text);
     widget.focusNode.requestFocus();
   }
 
@@ -71,11 +71,11 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
     }
     if (event.logicalKey == LogicalKeyboardKey.keyC &&
         HardwareKeyboard.instance.isControlPressed) {
-      ref.read(shellProvider.notifier).stop();
+      ref.read(shellControllerProvider).stop();
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      ref.read(shellProvider.notifier).close();
+      ref.read(shellControllerProvider).close();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -142,12 +142,12 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
                 if (shell.entries.isNotEmpty && !shell.isRunning)
                   TableLink(
                     label: 'Clear',
-                    onTap: ref.read(shellProvider.notifier).clear,
+                    onTap: ref.read(shellControllerProvider).clear,
                   ),
                 const SizedBox(width: 4),
                 TableCloseButton(
                   size: 28,
-                  onTap: ref.read(shellProvider.notifier).close,
+                  onTap: ref.read(shellControllerProvider).close,
                 ),
               ],
             ),
@@ -336,7 +336,7 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
                 TableLink(
                   label: 'Stop',
                   size: 11.5,
-                  onTap: ref.read(shellProvider.notifier).stop,
+                  onTap: ref.read(shellControllerProvider).stop,
                 ),
               ] else ...[
                 Text(

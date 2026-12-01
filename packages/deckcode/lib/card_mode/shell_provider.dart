@@ -1,9 +1,9 @@
+import '../terminal/session_workspace.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:deckcode/terminal/terminal_provider.dart';
 
 class ShellEntry {
   final int id;
@@ -68,14 +68,15 @@ class ShellNotifier extends Notifier<ShellState> {
   Process? _process;
   int _nextId = 0;
 
+  final SessionWorkspace workspace;
+
+  ShellNotifier(this.workspace);
+
   @override
   ShellState build() {
+    workspace.retainWhileOpen(ref);
     ref.onDispose(() => _process?.kill());
-    final terminal = ref.read(terminalProvider);
-    final session = terminal.sessions.firstWhere(
-      (s) => s.id == terminal.activeSessionId,
-    );
-    return ShellState(cwd: session.workingDirectory ?? Directory.current.path);
+    return ShellState(cwd: workspace.directory ?? Directory.current.path);
   }
 
   void toggle() => state = state.copyWith(isOpen: !state.isOpen);
@@ -119,6 +120,10 @@ class ShellNotifier extends Notifier<ShellState> {
         workingDirectory: state.cwd,
         environment: const {'TERM': 'dumb', 'CLICOLOR': '0', 'NO_COLOR': '1'},
       );
+      if (!ref.mounted) {
+        process.kill();
+        return null;
+      }
       _process = process;
 
       final done = Completer<void>();
@@ -164,6 +169,7 @@ class ShellNotifier extends Notifier<ShellState> {
   int get _lastId => state.entries.last.id;
 
   void _append(int id, String chunk) {
+    if (!ref.mounted) return;
     final clean = chunk.replaceAll(_ansi, '').replaceAll('\r\n', '\n');
     _update(id, (e) {
       var output = e.output + clean;
@@ -175,6 +181,7 @@ class ShellNotifier extends Notifier<ShellState> {
   }
 
   ShellEntry? _finish(int id, int code, {Duration? elapsed}) {
+    if (!ref.mounted) return null;
     _update(
       id,
       (e) => e.copyWith(exitCode: code, elapsed: elapsed ?? Duration.zero),
@@ -192,8 +199,16 @@ class ShellNotifier extends Notifier<ShellState> {
   }
 }
 
-final shellProvider = NotifierProvider<ShellNotifier, ShellState>(
-  ShellNotifier.new,
+final sessionShellProvider = NotifierProvider.autoDispose
+    .family<ShellNotifier, ShellState, SessionWorkspace>(ShellNotifier.new);
+
+final shellProvider = Provider(
+  (ref) => ref.watch(sessionShellProvider(ref.watch(activeWorkspaceProvider))),
+);
+final shellControllerProvider = Provider(
+  (ref) => ref.watch(
+    sessionShellProvider(ref.watch(activeWorkspaceProvider)).notifier,
+  ),
 );
 
 /// Formats a finished command as prompt context for an agent.

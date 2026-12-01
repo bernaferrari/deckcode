@@ -316,7 +316,7 @@ class CardFace extends StatelessWidget {
                   Text(
                     CardVisuals.suitRole(card.suit).toUpperCase(),
                     style: AppType.sans(
-                      size: 7.5,
+                      size: 9,
                       weight: FontWeight.w600,
                       letterSpacing: 1.1,
                       color: CardVisuals.inkMutedOnStock,
@@ -328,7 +328,7 @@ class CardFace extends StatelessWidget {
                     child: Text(
                       label,
                       style: AppType.sans(
-                        size: 7,
+                        size: 8.5,
                         weight: FontWeight.w700,
                         letterSpacing: 1.1,
                         color: color,
@@ -345,7 +345,7 @@ class CardFace extends StatelessWidget {
             // however long the title runs.
             padding: EdgeInsets.fromLTRB(
               minimal ? 6 : 12,
-              minimal ? 20 : (compact ? 40 : 46),
+              minimal ? 20 : (compact ? 35 : 42),
               minimal ? 6 : 12,
               minimal ? 20 : 10,
             ),
@@ -381,7 +381,7 @@ class CardFace extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.sans(
-                      size: compact ? 9.5 : 10,
+                      size: compact ? 10.5 : 11,
                       color: CardVisuals.inkMutedOnStock,
                       height: 1.3,
                     ),

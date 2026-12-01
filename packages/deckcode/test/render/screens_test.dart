@@ -57,7 +57,7 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(AppScreen)),
     );
-    final table = container.read(cardTableProvider.notifier);
+    final table = container.read(cardTableControllerProvider);
     for (final c in container.read(cardTableProvider).hand.take(3).toList()) {
       table.toggleCardSelection(c.id);
       await settle(tester, 4);

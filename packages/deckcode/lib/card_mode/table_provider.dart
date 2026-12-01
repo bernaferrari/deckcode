@@ -1,3 +1,4 @@
+import '../terminal/session_workspace.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -52,6 +53,7 @@ class QueuedPlay {
   /// Typed alongside cards; sent with every step of the hand.
   final String? note;
   final AgentConfig? agent;
+  final String agentId;
 
   /// Shown in the transcript and queue instead of [text].
   final String? displayText;
@@ -63,6 +65,7 @@ class QueuedPlay {
     this.text,
     this.note,
     this.agent,
+    this.agentId = 'demo',
     this.displayText,
   });
 
@@ -362,20 +365,13 @@ class CardTableState {
 class CardTableNotifier extends Notifier<CardTableState> {
   final _random = Random();
 
-  /// Which agent each session is connected to. Per session, so switching
-  /// sessions never sends a prompt to another session's agent.
-  final _connectedAgents = <String, String>{};
+  final SessionWorkspace workspace;
+  String draft = '';
+  CardTableNotifier(this.workspace);
 
-  String get _activeSessionId => ref.read(terminalProvider).activeSessionId;
-
-  String? get _connectedAgentId => _connectedAgents[_activeSessionId];
-  set _connectedAgentId(String? id) {
-    if (id == null) {
-      _connectedAgents.remove(_activeSessionId);
-    } else {
-      _connectedAgents[_activeSessionId] = id;
-    }
-  }
+  Future<bool>? _connecting;
+  String? _connectingTo;
+  bool get _open => ref.mounted && workspace.isOpen(ref.read(terminalProvider));
 
   /// Bumped by every run and every interrupt, so a run that was stopped or
   /// steered away from can tell it no longer owns the table.
@@ -399,7 +395,15 @@ class CardTableNotifier extends Notifier<CardTableState> {
   @override
   CardTableState build() {
     final initialDeck = starterDecks.first;
-    ref.listen(shellProvider, _onShellChanged);
+    workspace.retainWhileOpen(ref);
+    ref.listen(sessionShellProvider(workspace), _onShellChanged);
+    ref.listen(tableProgressProvider, (_, progress) {
+      state = state.copyWith(
+        progress: progress,
+        jokers: _jokersFor(progress),
+        lockedJokers: _lockedCount(progress),
+      );
+    });
     Future.microtask(reload);
     final deckCards = CardDeck().drawForDeck(initialDeck, count: 7);
     return CardTableState(
@@ -407,35 +411,36 @@ class CardTableNotifier extends Notifier<CardTableState> {
       hand: deckCards.take(Dealer.handSize).toList(),
       jokers: _jokersFor(const TableProgress()),
       lockedJokers: _catalog().length - Dealer.startingJokers.length,
-      selectedAgentId: 'demo',
+      selectedAgentId:
+          ref
+              .read(terminalProvider)
+              .sessions
+              .where((s) => s.id == workspace.id)
+              .firstOrNull
+              ?.selectedAgentId ??
+          'demo',
     );
   }
 
-  String? get _workingDirectory {
-    final terminal = ref.read(terminalProvider);
-    return terminal.sessions
-        .where((s) => s.id == terminal.activeSessionId)
-        .firstOrNull
-        ?.workingDirectory;
-  }
+  String? get _workingDirectory => workspace.directory;
 
   /// Reads saved progress, the skills on disk, the project's rules file,
   /// and the repo, then deals.
   Future<void> reload() async {
     final dir = _workingDirectory;
-    final results = await Future.wait([
-      TableProgress.load(),
+    final results = await Future.wait<Object?>([
+      ref.read(tableProgressProvider.notifier).ready.then<Object?>((_) => null),
       SkillLibrary.scan(dir),
       SkillLibrary.rulesFile(dir),
     ]);
-    if (!ref.mounted) return;
-    final progress = results[0] as TableProgress;
+    if (!_open) return;
+    final progress = ref.read(tableProgressProvider);
     _skills = results[1] as List<SkillInfo>;
     _rulesFile = results[2] as String?;
     _loaded = true;
     state = state.copyWith(
       progress: progress,
-      jokers: _jokersFor(progress, current: state.jokers),
+      jokers: _jokersFor(progress),
       lockedJokers: _lockedCount(progress),
     );
     _offerHouseRules();
@@ -466,18 +471,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
   int _lockedCount(TableProgress p) =>
       _catalog().where((j) => !p.ownedJokers.contains(j.id)).length;
 
-  /// Owned Jokers, keeping whatever the player toggled this session.
-  List<JokerCard> _jokersFor(
-    TableProgress progress, {
-    List<JokerCard> current = const [],
-  }) {
-    final toggled = {for (final j in current) j.id: j.isActive};
+  List<JokerCard> _jokersFor(TableProgress progress) {
     return [
       for (final j in _catalog())
         if (progress.ownedJokers.contains(j.id))
-          j.copyWith(
-            isActive: toggled[j.id] ?? !progress.offJokers.contains(j.id),
-          ),
+          j.copyWith(isActive: !progress.offJokers.contains(j.id)),
     ];
   }
 
@@ -527,17 +525,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
     );
     state = state.copyWith(
       progress: progress,
-      jokers: _jokersFor(
-        progress,
-        current: [
-          for (final j in state.jokers)
-            if (j.id != joker.id) j,
-        ],
-      ),
+      jokers: _jokersFor(progress),
       lockedJokers: _lockedCount(progress),
       jokerOffer: JokerOffer(joker, reason),
     );
-    progress.save();
+    ref.read(tableProgressProvider.notifier).replace(progress);
   }
 
   /// Turns the newly earned rule on, and closes its announcement.
@@ -575,7 +567,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
     final progress = state.progress.copyWith(offJokers: off);
     state = state.copyWith(jokers: updated, progress: progress);
-    progress.save();
+    ref.read(tableProgressProvider.notifier).replace(progress);
   }
 
   TableMoment _moment(MomentKind kind, String title, String detail) =>
@@ -602,9 +594,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
   void debugSetRepo(RepoSnapshot repo) =>
       state = state.copyWith(repoSnapshot: repo);
 
+  int _scan = 0;
+
   Future<void> refreshRepoRadar() async {
+    final scan = ++_scan;
     final snapshot = await RepoRadar.inspect(_workingDirectory);
-    if (!ref.mounted) return;
+    if (!_open || scan != _scan) return;
 
     var goal = state.goal;
     if (goal == null || (goal.cleared && !state.isExecuting)) {
@@ -989,6 +984,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }
 
   void selectAgent(String agentId) {
+    ref.read(terminalProvider.notifier).selectAgent(workspace.id, agentId);
     state = state.copyWith(selectedAgentId: agentId);
   }
 
@@ -1071,7 +1067,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
         'Done$took. Goal ${progress.goalsCleared} of the run.',
       ),
     );
-    progress.save();
+    ref.read(tableProgressProvider.notifier).replace(progress);
     _offerReward();
     state = state.copyWith(goal: _nextGoal(state.repoSnapshot, after: goal.id));
   }
@@ -1116,52 +1112,39 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
   }
 
-  /// Returns whether the active session ended up connected.
-  Future<bool> _ensureAgentConnected(AgentConfig? customAgent) async {
-    final terminal = ref.read(terminalProvider.notifier);
-    final activeSession = ref
-        .read(terminalProvider)
-        .sessions
-        .firstWhere((s) => s.id == ref.read(terminalProvider).activeSessionId);
-
-    final targetAgentId = state.selectedAgentId;
-    final alreadyConnectedToTarget =
-        activeSession.isConnected && _connectedAgentId == targetAgentId;
-
-    if (alreadyConnectedToTarget) return true;
-
-    if (targetAgentId == 'local') {
-      await terminal.connect('local', sessionId: activeSession.id);
-      _connectedAgentId = 'local';
-      return _activeConnected;
-    }
-
-    if (targetAgentId != 'demo' && customAgent != null) {
-      await terminal.connectAgent(customAgent, sessionId: activeSession.id);
-      _connectedAgentId = customAgent.id;
-      return _activeConnected;
-    }
-
-    await terminal.connect(
-      'demo',
-      sessionId: activeSession.id,
-      displayName: 'Demo agent',
-    );
-    _connectedAgentId = 'demo';
-    return _activeConnected;
+  Future<bool> _ensureAgentConnected(AgentConfig? customAgent, {String? agentId}) {
+    if (!_open) return Future.value(false);
+    final target = agentId ?? state.selectedAgentId;
+    final session = ref.read(terminalProvider).sessions.firstWhere((s) => s.id == workspace.id);
+    if (session.isConnected && session.acpAgentKey == target) return Future.value(true);
+    if (_connectingTo == target && _connecting != null) return _connecting!;
+    _connectingTo = target;
+    return _connecting = _connectTo(target, customAgent).whenComplete(() {
+      if (_connectingTo == target) {
+        _connecting = null;
+        _connectingTo = null;
+      }
+    });
   }
 
-  bool get _activeConnected {
-    final terminal = ref.read(terminalProvider);
-    return terminal.sessions
-        .firstWhere((s) => s.id == terminal.activeSessionId)
-        .isConnected;
+  Future<bool> _connectTo(String id, AgentConfig? customAgent) async {
+    final terminal = ref.read(terminalProvider.notifier);
+    if (id == 'local' || id == 'demo') {
+      await terminal.connect(id, sessionId: workspace.id, displayName: id == 'demo' ? 'Demo agent' : null);
+    } else if (customAgent != null && customAgent.id == id) {
+      await terminal.connectAgent(customAgent, sessionId: workspace.id);
+    } else {
+      return false;
+    }
+    if (!_open) return false;
+    final session = ref.read(terminalProvider).sessions.firstWhere((s) => s.id == workspace.id);
+    return session.isConnected && session.acpAgentKey == id;
   }
 
   int get _historyLength {
     final terminal = ref.read(terminalProvider);
     return terminal.sessions
-            .where((s) => s.id == terminal.activeSessionId)
+            .where((s) => s.id == workspace.id)
             .firstOrNull
             ?.history
             .length ??
@@ -1184,6 +1167,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       jokers: state.activeJokers,
       note: trimmedNote == null || trimmedNote.isEmpty ? null : trimmedNote,
       agent: resolvedAgent,
+      agentId: state.selectedAgentId,
     );
     // Played cards leave the hand; the dealer fills the gaps.
     final playedIds = selected.map((c) => c.id).toSet();
@@ -1221,13 +1205,14 @@ class CardTableNotifier extends Notifier<CardTableState> {
         text: trimmed,
         jokers: state.activeJokers,
         agent: resolvedAgent,
+        agentId: state.selectedAgentId,
       ),
       steer: steer,
     );
   }
 
   Future<void> _dispatch(QueuedPlay play, {required bool steer}) async {
-    if (!state.isExecuting) return _run(play);
+    if (!state.isExecuting && !state.queuePaused) return _run(play);
     if (steer) return _steer(play);
     state = state.copyWith(queue: [...state.queue, play]);
   }
@@ -1270,8 +1255,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   Future<void> _interrupt() async {
     _turn++;
-    await ref.read(terminalProvider.notifier).cancelActive();
-    if (!ref.mounted) return;
+    await ref
+        .read(terminalProvider.notifier)
+        .cancelActive(sessionId: workspace.id);
+    if (!_open) return;
     state = state.copyWith(
       isExecuting: false,
       playedSteps: [
@@ -1300,7 +1287,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   Future<void> _run(QueuedPlay play, {bool steered = false}) async {
     final turn = ++_turn;
-    bool current() => ref.mounted && turn == _turn;
+    bool current() => _open && turn == _turn;
     _noticeHabits(play);
     final since = _historyLength;
     var ok = false;
@@ -1310,9 +1297,17 @@ class CardTableNotifier extends Notifier<CardTableState> {
           : await _runHand(play, steered: steered, current: current);
     } finally {
       if (current()) {
+        if (ok && state.goalRun?.running == true && state.repoSnapshot.isGitRepo) {
+          await refreshRepoRadar();
+        }
+        if (!current()) return;
         state = state.copyWith(isExecuting: false);
         _afterTurn(play, since: since, ok: ok, turn: turn);
-        _playNextQueued();
+        if (!ok && state.queue.isNotEmpty) {
+          state = state.copyWith(queuePaused: true);
+        } else {
+          _playNextQueued();
+        }
       }
     }
   }
@@ -1326,7 +1321,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
     final progress = state.progress.copyWith(habits: habits);
     state = state.copyWith(progress: progress);
-    progress.save();
+    ref.read(tableProgressProvider.notifier).replace(progress);
   }
 
   /// Deals loot from what the agent did, ticks the goal, and maybe offers a
@@ -1339,7 +1334,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }) {
     final terminal = ref.read(terminalProvider);
     final history = terminal.sessions
-        .firstWhere((s) => s.id == terminal.activeSessionId)
+        .firstWhere((s) => s.id == workspace.id)
         .history;
     final report = TurnReport.fromHistory(history, since: since);
 
@@ -1353,7 +1348,15 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
     _dealLive();
     if (state.goal case final goal?) {
-      _setGoal(Dealer.checkTurn(goal, report, played: play.cards, ok: ok));
+      _setGoal(
+        Dealer.checkTurn(
+          goal,
+          report,
+          played: play.cards,
+          ok: ok,
+          goalTurn: play.isGoal,
+        ),
+      );
     }
     _maybeOfferJoker();
     _continueGoal(report, ok: ok);
@@ -1364,6 +1367,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   // Goal runs: the agent keeps working toward the goal until it clears.
 
   AgentConfig? _goalAgent;
+  String _goalAgentId = 'demo';
 
   QueuedPlay _goalPlay(TableGoal goal, {required bool first}) => QueuedPlay(
     id: 'goal_${DateTime.now().microsecondsSinceEpoch}',
@@ -1371,6 +1375,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     displayText: first ? 'Goal · ${goal.title}' : 'Keep going · ${goal.title}',
     jokers: state.activeJokers,
     agent: _goalAgent,
+    agentId: _goalAgentId,
   );
 
   /// Hands the goal to the agent and keeps it going after every turn.
@@ -1378,6 +1383,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final goal = state.goal;
     if (goal == null || goal.cleared || state.goalRun != null) return;
     _goalAgent = resolvedAgent;
+    _goalAgentId = state.selectedAgentId;
     state = state.copyWith(
       goalRun: GoalRun(
         goalId: goal.id,
@@ -1459,7 +1465,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
       lastComboMultiplier: combo.totalMultiplier,
     );
 
-    if (!await _ensureAgentConnected(play.agent)) {
+    final connected = await _ensureAgentConnected(
+      play.agent,
+      agentId: play.agentId,
+    );
+    if (!current()) return false;
+    if (!connected) {
       for (var i = 0; i < stepsToRun.length; i++) {
         _updateStep(
           i,
@@ -1472,7 +1483,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       return false;
     }
     final terminal = ref.read(terminalProvider.notifier);
-    final shell = _connectedAgentId == 'local';
+    final shell = play.agentId == 'local';
     // A hand of several cards is named for all of them, as the table showed
     // it, not just for its first step.
     final named = [...combo.contextCards, ...combo.actionCards];
@@ -1480,7 +1491,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       final session = ref
           .read(terminalProvider)
           .sessions
-          .where((s) => s.id == _activeSessionId)
+          .where((s) => s.id == workspace.id)
           .firstOrNull;
       if (session != null && session.title == null) {
         terminal.renameSession(
@@ -1528,6 +1539,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
         steered && i == 0 && !shell
             ? '$_steerPreamble$compiledPrompt'
             : compiledPrompt,
+        sessionId: workspace.id,
+        activeRules: activeJokers.length,
         displayText: display,
         // The hand rides on its first prompt, so that turn is scored from it.
         hand: i == 0
@@ -1577,7 +1590,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
         'hands found',
       ),
     );
-    progress.save();
+    ref.read(tableProgressProvider.notifier).replace(progress);
   }
 
   Future<bool> _runPrompt(
@@ -1619,8 +1632,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
     );
 
     final stopwatch = Stopwatch()..start();
-    var ok = await _ensureAgentConnected(play.agent);
-    final shell = _connectedAgentId == 'local';
+    var ok = await _ensureAgentConnected(play.agent, agentId: play.agentId);
+    if (!current()) return false;
+    final shell = play.agentId == 'local';
     if (ok) {
       final compiled = shell
           ? trimmed
@@ -1633,6 +1647,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
           .read(terminalProvider.notifier)
           .submitCommand(
             steered && !shell ? '$_steerPreamble$compiled' : compiled,
+            sessionId: workspace.id,
+            activeRules: activeJokers.length,
             displayText: [
               if (steered) 'Steer',
               play.displayText ?? trimmed,
@@ -1667,6 +1683,16 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }
 }
 
-final cardTableProvider = NotifierProvider<CardTableNotifier, CardTableState>(
-  CardTableNotifier.new,
+final sessionTableProvider = NotifierProvider.autoDispose
+    .family<CardTableNotifier, CardTableState, SessionWorkspace>(
+      CardTableNotifier.new,
+    );
+
+final cardTableProvider = Provider(
+  (ref) => ref.watch(sessionTableProvider(ref.watch(activeWorkspaceProvider))),
+);
+final cardTableControllerProvider = Provider(
+  (ref) => ref.watch(
+    sessionTableProvider(ref.watch(activeWorkspaceProvider)).notifier,
+  ),
 );

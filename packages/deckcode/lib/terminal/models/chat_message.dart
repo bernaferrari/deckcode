@@ -111,6 +111,7 @@ class UserMessage extends ChatMessage {
   final String text;
   final List<String> imagePaths;
   final PlayedHand? hand;
+  final int activeRules;
 
   const UserMessage({
     required super.id,
@@ -118,6 +119,7 @@ class UserMessage extends ChatMessage {
     required this.text,
     this.imagePaths = const [],
     this.hand,
+    this.activeRules = 0,
   });
 
   @override
@@ -128,6 +130,7 @@ class UserMessage extends ChatMessage {
     'text': text,
     'imagePaths': imagePaths,
     if (hand != null) 'hand': hand!.toJson(),
+    if (activeRules > 0) 'activeRules': activeRules,
   };
 
   factory UserMessage.fromJson(Map<String, dynamic> json) {
@@ -138,6 +141,7 @@ class UserMessage extends ChatMessage {
       imagePaths:
           (json['imagePaths'] as List<dynamic>?)?.cast<String>() ?? const [],
       hand: PlayedHand.fromJson(json['hand']),
+      activeRules: json['activeRules'] as int? ?? 0,
     );
   }
 
@@ -148,6 +152,7 @@ class UserMessage extends ChatMessage {
       text: text ?? this.text,
       imagePaths: imagePaths ?? this.imagePaths,
       hand: hand,
+      activeRules: activeRules,
     );
   }
 }
