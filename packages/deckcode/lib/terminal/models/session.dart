@@ -176,49 +176,40 @@ class Session extends Equatable {
     if (draft.isNotEmpty) 'draft': draft,
   };
 
-  factory Session.fromJson(Map<String, dynamic> json) {
-    final history =
-        [
-              for (final raw in json['history'] as List? ?? const [])
-                ChatMessage.fromJson(raw as Map<String, dynamic>),
-            ]
-            .map(
-              (m) =>
-                  m is PermissionMessage && m.isPending ? m.resolve(null) : m,
-            )
-            .toList();
-    if (json['turnInProgress'] == true) {
-      final lastPrompt = history.lastIndexWhere((m) => m is UserMessage);
-      for (var i = lastPrompt + 1; i < history.length; i++) {
-        final m = history[i];
-        if (m is ToolCallMessage && m.status == ToolCallStatus.running) {
-          history[i] = m.copyWith(
-            status: ToolCallStatus.failed,
-            output: [
-              if (m.output case final output?) output,
-              'Final tool result unavailable.',
-            ].join('\n'),
-          );
-        }
+  /// No tool or permission from an interrupted turn can still complete here.
+  List<ChatMessage> finishInterruptedTurn(SystemMessage end) {
+    final result = [...history];
+    final lastPrompt = result.lastIndexWhere((m) => m is UserMessage);
+    for (var i = lastPrompt + 1; i < result.length; i++) {
+      final m = result[i];
+      if (m is ToolCallMessage && m.status == ToolCallStatus.running) {
+        result[i] = m.copyWith(
+          status: ToolCallStatus.failed,
+          output: [
+            if (m.output case final text?) text,
+            'Final tool result unavailable.',
+          ].join('\n'),
+        );
+      } else if (m is PermissionMessage && m.isPending) {
+        result[i] = m.resolve(null);
       }
-      history.add(
-        SystemMessage(
-          id: '${json['id']}-interrupted-${history.length}',
-          timestamp:
-              DateTime.tryParse('${json['lastActive']}') ?? DateTime.now(),
-          text:
-              'Deckcode closed before this turn finished. Check the workspace before retrying.',
-          type: StatusType.warning,
-          endsTurnEarly: true,
-        ),
-      );
     }
-    return Session(
+    return result..add(end);
+  }
+
+  factory Session.fromJson(Map<String, dynamic> json) {
+    final session = Session(
       id: json['id'] as String,
       name: json['name'] as String,
       connectionState:
           ConnectionState.values[json['connectionState'] as int? ?? 0],
-      history: history,
+      history: [
+        for (final raw in json['history'] as List? ?? const [])
+          switch (ChatMessage.fromJson(raw as Map<String, dynamic>)) {
+            final PermissionMessage m when m.isPending => m.resolve(null),
+            final m => m,
+          },
+      ],
       activeAgentName: json['activeAgentName'] as String?,
       selectedAgentId: json['selectedAgentId'] as String?,
       acpSessionId: json['acpSessionId'] as String?,
@@ -230,6 +221,19 @@ class Session extends Equatable {
       workingDirectory: json['workingDirectory'] as String?,
       title: json['title'] as String?,
       draft: json['draft'] as String? ?? '',
+    );
+    if (json['turnInProgress'] != true) return session;
+    return session.copyWith(
+      history: session.finishInterruptedTurn(
+        SystemMessage(
+          id: '${session.id}-interrupted-${session.history.length}',
+          timestamp: session.lastActive,
+          text:
+              'Deckcode closed before this turn finished. Check the workspace before retrying.',
+          type: StatusType.warning,
+          endsTurnEarly: true,
+        ),
+      ),
     );
   }
 }

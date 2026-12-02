@@ -38,8 +38,9 @@ void main() {
         final pending = Completer<void>();
         final sub = c.listen(terminalProvider, (_, next) {
           if (!pending.isCompleted &&
-              terminal.activeSession.pendingPermission != null)
+              terminal.activeSession.pendingPermission != null) {
             pending.complete();
+          }
         });
         addTearDown(sub.close);
         await pending.future.timeout(const Duration(seconds: 10));
