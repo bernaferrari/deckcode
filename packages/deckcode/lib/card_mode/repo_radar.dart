@@ -27,6 +27,8 @@ class RepoSnapshot {
   /// The repository's top-level folder.
   final String? root;
   final String? head;
+  final bool headIsCommit;
+  final String? unstagedStat;
   final int changedFileCount;
   final int stagedFileCount;
   final int untrackedCount;
@@ -45,6 +47,8 @@ class RepoSnapshot {
     this.branch,
     this.root,
     this.head,
+    this.headIsCommit = false,
+    this.unstagedStat,
     this.changedFileCount = 0,
     this.stagedFileCount = 0,
     this.untrackedCount = 0,
@@ -119,6 +123,8 @@ class RepoRadar {
         git(['rev-list', '--count', '@{u}..HEAD']),
         git(['diff', 'HEAD', '-U0', '--no-color']),
         git(['rev-parse', '--show-toplevel']),
+        git(['diff', '--shortstat']),
+        git(['reflog', '-1', '--format=%gs', 'HEAD']),
       ]);
       if (results[5].exitCode != 0) return const RepoSnapshot();
       final root = results[5].stdout.toString().trim();
@@ -166,6 +172,10 @@ class RepoRadar {
         branch: branch.isEmpty ? 'HEAD' : branch,
         root: root,
         head: head,
+        headIsCommit: RegExp(
+          r'^commit(?: \([^)]+\))?:',
+        ).hasMatch(results[7].stdout.toString()),
+        unstagedStat: results[6].stdout.toString().trim(),
         changedFileCount: lines.length,
         stagedFileCount: staged,
         untrackedCount: untracked,

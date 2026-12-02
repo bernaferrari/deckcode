@@ -259,6 +259,8 @@ class ThoughtMessage extends ChatMessage {
 class ToolCallMessage extends ChatMessage {
   final String toolName;
   final String callId;
+  final String? command;
+  String get commandOrTitle => command ?? toolName;
   final ToolCallStatus status;
   final String? output;
 
@@ -267,6 +269,7 @@ class ToolCallMessage extends ChatMessage {
     required super.timestamp,
     required this.toolName,
     required this.callId,
+    this.command,
     required this.status,
     this.output,
   });
@@ -278,6 +281,7 @@ class ToolCallMessage extends ChatMessage {
     'timestamp': timestamp.toIso8601String(),
     'toolName': toolName,
     'callId': callId,
+    if (command != null) 'command': command,
     'status': status.toJson(),
     'output': output,
   };
@@ -288,6 +292,7 @@ class ToolCallMessage extends ChatMessage {
       timestamp: DateTime.parse(json['timestamp'] as String),
       toolName: json['toolName'] as String,
       callId: json['callId'] as String,
+      command: json['command'] as String?,
       status: ToolCallStatus.fromJson(json['status']),
       output: json['output'] as String?,
     );
@@ -295,6 +300,7 @@ class ToolCallMessage extends ChatMessage {
 
   ToolCallMessage copyWith({
     String? toolName,
+    String? command,
     ToolCallStatus? status,
     String? output,
   }) {
@@ -303,6 +309,7 @@ class ToolCallMessage extends ChatMessage {
       timestamp: timestamp,
       toolName: toolName ?? this.toolName,
       callId: callId,
+      command: command ?? this.command,
       status: status ?? this.status,
       output: output ?? this.output,
     );

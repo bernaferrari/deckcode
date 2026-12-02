@@ -1,4 +1,5 @@
 import 'package:deckcode/theme/deck_button.dart';
+import '../terminal/logic/prompt_attachments.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +28,7 @@ class Composer extends StatelessWidget {
   final bool queuePaused;
   final bool busy;
   final String agentLabel;
+  final String? workingDirectory;
 
   /// Pickers for the agent, its model, and its other settings.
   final List<Widget> settings;
@@ -68,6 +70,7 @@ class Composer extends StatelessWidget {
     required this.queuePaused,
     required this.busy,
     required this.agentLabel,
+    this.workingDirectory,
     this.settings = const [],
     this.goal,
     required this.onSubmit,
@@ -149,6 +152,18 @@ class Composer extends StatelessWidget {
               child: ListenableBuilder(
                 listenable: controller,
                 builder: (context, _) {
+                  final text = controller.text.trimLeft();
+                  final shell =
+                      cards.isEmpty &&
+                      (text.startsWith('!') || text.startsWith(r'$'));
+                  final mentions = shell
+                      ? const <String>[]
+                      : PromptAttachments.mentions(
+                          [
+                            ...cards.map((c) => c.prompt),
+                            controller.text,
+                          ].join('\n'),
+                        ).toList();
                   final hasContent =
                       controller.text.trim().isNotEmpty || cards.isNotEmpty;
                   final mode = busy && !hasContent
@@ -245,6 +260,15 @@ class Composer extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (mentions.isNotEmpty)
+                        _AttachmentPreview(
+                          key: ValueKey((
+                            workingDirectory,
+                            mentions.join('\n'),
+                          )),
+                          mentions: mentions,
+                          directory: workingDirectory,
+                        ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
@@ -1214,4 +1238,40 @@ class _ChipRowState extends State<_ChipRow> {
       ],
     );
   }
+}
+
+class _AttachmentPreview extends StatefulWidget {
+  final List<String> mentions;
+  final String? directory;
+  const _AttachmentPreview({super.key, required this.mentions, this.directory});
+  @override
+  State<_AttachmentPreview> createState() => _AttachmentPreviewState();
+}
+
+class _AttachmentPreviewState extends State<_AttachmentPreview> {
+  late final files = PromptAttachments.resolve(
+    widget.mentions,
+    widget.directory,
+  );
+  @override
+  Widget build(BuildContext context) => FutureBuilder<PromptAttachments>(
+    future: files,
+    builder: (context, snapshot) {
+      final paths = snapshot.data?.files;
+      final label = paths == null
+          ? 'Checking attachments…'
+          : paths.isEmpty
+          ? 'No files attached'
+          : 'Attaching · ${paths.join(", ")}';
+      return Tooltip(
+        message: label,
+        child: Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.sans(size: 12, color: CardVisuals.inkMutedOnStock),
+        ),
+      );
+    },
+  );
 }

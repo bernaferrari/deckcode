@@ -9,12 +9,14 @@ class DeckButton extends StatefulWidget {
     required this.child,
     this.label,
     this.selected,
+    this.onFocusChange,
     this.onTapDown,
     this.onTapUp,
     this.onTapCancel,
   });
 
   final VoidCallback? onTap;
+  final ValueChanged<bool>? onFocusChange;
   final Widget child;
   final String? label;
   final bool? selected;
@@ -41,6 +43,7 @@ class _DeckButtonState extends State<DeckButton> {
       excludeSemantics: widget.label != null,
       child: FocusableActionDetector(
         enabled: tap != null,
+        onFocusChange: widget.onFocusChange,
         onShowFocusHighlight: (value) => setState(() => _showFocus = value),
         shortcuts: const {
           SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),

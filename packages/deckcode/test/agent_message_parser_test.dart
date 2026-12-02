@@ -268,6 +268,33 @@ void main() {
         expect(tool.status, ToolCallStatus.running);
       });
 
+      test(
+        'keeps the command and the failing exit across tool updates and reload',
+        () {
+          final started = AgentMessageParser.process(
+            baseSession,
+            wrap({
+              'sessionUpdate': 'tool_call',
+              'toolCallId': 't',
+              'title': 'Run checks',
+              'rawInput': {'command': 'flutter test'},
+            }),
+          );
+          final result = AgentMessageParser.process(
+            started,
+            wrap({
+              'sessionUpdate': 'tool_call_update',
+              'toolCallId': 't',
+              'status': 'completed',
+              'rawOutput': {'exitCode': 1},
+            }),
+          );
+          final call = ToolCallMessage.fromJson(result.history.single.toJson());
+          expect(call.command, 'flutter test');
+          expect(call.status, ToolCallStatus.failed);
+        },
+      );
+
       test('renders diff content and updates the title', () {
         final started = AgentMessageParser.process(
           baseSession,

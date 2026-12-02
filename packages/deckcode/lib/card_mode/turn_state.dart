@@ -146,11 +146,14 @@ class HandScore {
         continue;
       }
       if (m.status != ToolCallStatus.completed) continue;
-      switch (toolKindOf(m.toolName)) {
+      final check = looksLikeVerification(m.commandOrTitle);
+      switch (check || m.command != null
+          ? ToolKind.run
+          : toolKindOf(m.toolName)) {
         case ToolKind.edit:
           edits++;
         case ToolKind.run:
-          if (looksLikeVerification(m.toolName)) runs++;
+          if (check) runs++;
         default:
           break;
       }

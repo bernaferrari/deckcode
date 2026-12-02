@@ -163,9 +163,45 @@ void main() {
 
       goal = Dealer.checkRepo(
         goal,
-        const RepoSnapshot(isGitRepo: true, head: 'b'),
+        const RepoSnapshot(isGitRepo: true, head: 'b', headIsCommit: true),
       );
       expect(goal.cleared, isTrue);
+    });
+
+    test('verification and commits need evidence on the goal branch', () {
+      final goal = Dealer.goalOptions(
+        const RepoSnapshot(isGitRepo: true, branch: 'main', head: 'old'),
+      ).last;
+      for (final command in [
+        'echo test',
+        'git checkout tests',
+        'flutter test --help',
+        'flutter test || true',
+      ]) {
+        expect(
+          Dealer.checkShell(goal, command, 0).needs(GoalCheckKind.verify),
+          isTrue,
+        );
+      }
+      expect(
+        Dealer.checkRepo(
+          goal,
+          const RepoSnapshot(
+            isGitRepo: true,
+            branch: 'feature',
+            head: 'other',
+            headIsCommit: true,
+          ),
+        ).needs(GoalCheckKind.commit),
+        isTrue,
+      );
+      expect(
+        Dealer.checkRepo(
+          goal,
+          const RepoSnapshot(isGitRepo: true, branch: 'main', head: 'older'),
+        ).needs(GoalCheckKind.commit),
+        isTrue,
+      );
     });
 
     test('a failed turn ticks nothing', () {

@@ -106,19 +106,30 @@ class ShellNotifier extends Notifier<ShellState> {
     );
     state = state.copyWith(entries: [...state.entries, entry], isOpen: true);
 
-    if (trimmed == 'cd' || trimmed.startsWith('cd ')) {
-      return _finish(entry.id, _changeDirectory(trimmed.substring(2).trim()));
-    }
-
     final stopwatch = Stopwatch()..start();
+    Directory? bridge;
     try {
+      final shell = Platform.environment['SHELL'] ?? '/bin/zsh';
+      var script = trimmed;
+      if (!Platform.isWindows && RegExp(r'^cd(?:\s|$)').hasMatch(trimmed)) {
+        bridge = await Directory.systemTemp.createTemp('deckcode-cwd-');
+        // Keep the working directory separate from command output and preserve
+        // the command's exit status, even if a later command in the chain fails.
+        final report = shell.endsWith('/fish')
+            ? r'set -l deckcode_status $status; pwd -P > "$DECKCODE_CWD_FILE"; exit $deckcode_status'
+            : r'deckcode_status=$?; pwd -P > "$DECKCODE_CWD_FILE"; exit "$deckcode_status"';
+        script = '$trimmed\n$report';
+      }
       final process = await Process.start(
-        Platform.isWindows
-            ? 'cmd'
-            : (Platform.environment['SHELL'] ?? '/bin/zsh'),
-        Platform.isWindows ? ['/c', trimmed] : ['-lc', trimmed],
+        Platform.isWindows ? 'cmd' : shell,
+        Platform.isWindows ? ['/c', trimmed] : ['-lc', script],
         workingDirectory: state.cwd,
-        environment: const {'TERM': 'dumb', 'CLICOLOR': '0', 'NO_COLOR': '1'},
+        environment: {
+          if (bridge != null) 'DECKCODE_CWD_FILE': '${bridge.path}/cwd',
+          'TERM': 'dumb',
+          'CLICOLOR': '0',
+          'NO_COLOR': '1',
+        },
       );
       if (!ref.mounted) {
         process.kill();
@@ -142,6 +153,16 @@ class ShellNotifier extends Notifier<ShellState> {
 
       final code = await process.exitCode;
       await done.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+      if (bridge != null && ref.mounted) {
+        final report = File('${bridge.path}/cwd');
+        if (await report.exists()) {
+          final path = (await report.readAsString()).replaceFirst(
+            RegExp(r'\n$'),
+            '',
+          );
+          if (ref.mounted && path.isNotEmpty) state = state.copyWith(cwd: path);
+        }
+      }
       _process = null;
       stopwatch.stop();
       return _finish(entry.id, code, elapsed: stopwatch.elapsed);
@@ -149,24 +170,10 @@ class ShellNotifier extends Notifier<ShellState> {
       _process = null;
       _append(entry.id, '$e\n');
       return _finish(entry.id, 127, elapsed: stopwatch.elapsed);
+    } finally {
+      if (bridge != null) await bridge.delete(recursive: true);
     }
   }
-
-  int _changeDirectory(String target) {
-    final home = Platform.environment['HOME'] ?? state.cwd;
-    var path = target.isEmpty || target == '~' ? home : target;
-    if (path.startsWith('~/')) path = '$home${path.substring(1)}';
-    if (!path.startsWith('/')) path = '${state.cwd}/$path';
-    final dir = Directory(path);
-    if (!dir.existsSync()) {
-      _append(_lastId, 'cd: no such directory: $target\n');
-      return 1;
-    }
-    state = state.copyWith(cwd: dir.resolveSymbolicLinksSync());
-    return 0;
-  }
-
-  int get _lastId => state.entries.last.id;
 
   void _append(int id, String chunk) {
     if (!ref.mounted) return;

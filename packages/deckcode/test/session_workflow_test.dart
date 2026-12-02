@@ -215,7 +215,11 @@ void main() {
       expect(
         Dealer.checkRepo(
           reviewed,
-          const RepoSnapshot(isGitRepo: true, head: 'after'),
+          const RepoSnapshot(
+            isGitRepo: true,
+            head: 'after',
+            headIsCommit: true,
+          ),
         ).cleared,
         isTrue,
       );

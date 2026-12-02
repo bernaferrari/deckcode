@@ -192,6 +192,14 @@ void main() {
       final pwd = await shell.run('pwd');
 
       expect(pwd!.output.trim(), tmp.resolveSymbolicLinksSync());
+      final spaced = Directory('${tmp.path}/My Project')..createSync();
+      final compound = await shell.run('cd "My Project" && pwd');
+      expect(compound!.exitCode, 0);
+      expect(compound.output.trim(), spaced.resolveSymbolicLinksSync());
+      expect(
+        (await shell.run('pwd'))!.output.trim(),
+        spaced.resolveSymbolicLinksSync(),
+      );
       final missing = await shell.run('cd does-not-exist');
       expect(missing!.exitCode, 1);
     });

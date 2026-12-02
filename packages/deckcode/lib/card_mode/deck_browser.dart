@@ -299,6 +299,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final results = _results;
+    final card = results.contains(_hovered) ? _hovered : null;
     final query = _search.text.trim();
     final width = math.min(1040.0, size.width - 64);
     // Wide enough for the grid and a reading pane beside it: the pane
@@ -398,25 +399,22 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                     Expanded(child: _body(results, query)),
                     if (reader)
                       _Reader(
-                        card: _hovered,
-                        inHand:
-                            _hovered != null &&
-                            widget.inHand.contains(_hovered!.id),
+                        card: card,
+                        query: query,
+                        hasResults: results.isNotEmpty,
+                        inHand: card != null && widget.inHand.contains(card.id),
                         discarded:
-                            _hovered != null &&
-                            widget.discarded.contains(_hovered!.id),
+                            card != null && widget.discarded.contains(card.id),
                       ),
                   ],
                 ),
               ),
-              _Footer(
-                card: reader ? null : _hovered,
-                hint: reader
-                    ? 'Click to play · drag onto the table'
-                    : 'Hover a card to read what it tells the agent',
-                query: query,
-                hasResults: results.isNotEmpty,
-              ),
+              if (!reader)
+                _Footer(
+                  card: card,
+                  query: query,
+                  hasResults: results.isNotEmpty,
+                ),
             ],
           ),
         ),
@@ -645,6 +643,9 @@ class _DeckCardState extends State<_DeckCard> {
         // itself must take the tap.
         child: DeckButton(
           label: widget.card.title,
+          onFocusChange: (focused) {
+            if (focused) widget.onHover(true);
+          },
           onTap: () {
             // Where the card sits, so it can fly from here to the table.
             final box = _cardKey.currentContext?.findRenderObject();
@@ -901,10 +902,8 @@ class _Footer extends StatelessWidget {
   final PromptCard? card;
   final String query;
   final bool hasResults;
-  final String hint;
   const _Footer({
     required this.card,
-    required this.hint,
     required this.query,
     required this.hasResults,
   });
@@ -931,7 +930,7 @@ class _Footer extends StatelessWidget {
               child: card == null
                   ? Text(
                       key: const ValueKey('hint'),
-                      hint,
+                      'Hover a card to read what it tells the agent',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.sans(
@@ -989,16 +988,31 @@ class _Footer extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 20),
-          if (query.isNotEmpty) ...[
-            _Hint(
-              keys: '⏎',
-              label: hasResults ? 'pull the top card' : 'forge it',
-            ),
-            const SizedBox(width: 14),
-          ],
-          const _Hint(keys: 'esc', label: 'close'),
+          _DeckShortcuts(query: query, hasResults: hasResults),
         ],
       ),
+    );
+  }
+}
+
+class _DeckShortcuts extends StatelessWidget {
+  final String query;
+  final bool hasResults;
+  const _DeckShortcuts({required this.query, required this.hasResults});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 14,
+      runSpacing: 4,
+      children: [
+        if (query.isNotEmpty)
+          _Hint(
+            keys: '⏎',
+            label: hasResults ? 'pull the top card' : 'forge it',
+          ),
+        const _Hint(keys: 'esc', label: 'close'),
+      ],
     );
   }
 }
@@ -1075,7 +1089,11 @@ class _Reader extends StatelessWidget {
   final PromptCard? card;
   final bool inHand;
   final bool discarded;
+  final String query;
+  final bool hasResults;
   const _Reader({
+    required this.query,
+    required this.hasResults,
     required this.card,
     required this.inHand,
     required this.discarded,
@@ -1095,7 +1113,21 @@ class _Reader extends StatelessWidget {
         borderRadius: BorderRadius.circular(CardVisuals.popoverRadius),
         border: Border.all(color: CardVisuals.panelEdge),
       ),
-      child: card == null ? const _ReaderEmpty() : _content(card),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: card == null ? const _ReaderEmpty() : _content(card)),
+          Divider(color: CardVisuals.rule, height: 24),
+          if (hasResults) ...[
+            Text(
+              'Click to play · drag onto the table',
+              style: AppType.sans(size: 11.5, color: CardVisuals.chalkFaint),
+            ),
+            const SizedBox(height: 6),
+          ],
+          _DeckShortcuts(query: query, hasResults: hasResults),
+        ],
+      ),
     );
   }
 

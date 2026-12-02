@@ -34,13 +34,33 @@ class SkillInfo {
   });
 }
 
-final _verifyCommand = RegExp(
-  r'\b(test|tests|analy[sz]e|lint|check|build|pytest|jest|vitest|tsc|clippy)\b',
+// Accept a check invocation, including the command label emitted by ACP tools.
+final _toolPrefix = RegExp(
+  r'^(?:run_command|bash|shell|terminal|exec_command)\s*[·:]\s*',
   caseSensitive: false,
 );
+String toolCommand(String title) {
+  final command = title.trim().replaceFirst(_toolPrefix, '');
+  return command.length >= 2 && command.startsWith("`") && command.endsWith("`")
+      ? command.substring(1, command.length - 1)
+      : command;
+}
 
-/// Whether a command or tool title looks like it checks the code.
-bool looksLikeVerification(String text) => _verifyCommand.hasMatch(text);
+final _verifyCommand = RegExp(
+  r'^(?:(?:flutter|dart)\s+(?:test|analyze|build)|cargo\s+(?:test|check|clippy|build)|go\s+(?:test|vet|build)|'
+  r'(?:python3?\s+-m\s+)?(?:pytest|unittest)|(?:npx\s+)?(?:jest|vitest|tsc|eslint)|'
+  r'(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|check|typecheck|build)|'
+  r'(?:make|gradle|\./gradlew)\s+(?:test|lint|check|build)|(?:swift|xcodebuild)\s+test)(?:\s|$)',
+);
+bool looksLikeVerification(String title) {
+  final command = toolCommand(title);
+  if (RegExp(
+    r'[;&|\n]|\s(?:--help|-h|--version|--listTests|--collect-only|--dry-run)(?:\s|$)',
+  ).hasMatch(command)) {
+    return false;
+  }
+  return _verifyCommand.hasMatch(command);
+}
 
 /// What the agent did in one play, read from the transcript.
 class TurnReport {
@@ -76,16 +96,19 @@ class TurnReport {
     for (final m in history.skip(since.clamp(0, history.length))) {
       switch (m) {
         case ToolCallMessage(:final toolName, :final status):
-          final kind = toolKindOf(toolName);
+          final check = looksLikeVerification(m.commandOrTitle);
+          final kind = m.command != null || check
+              ? ToolKind.run
+              : toolKindOf(toolName);
           if (kind == ToolKind.edit) edits++;
           if (kind == ToolKind.run) commands++;
           if (status == ToolCallStatus.failed) failed.add(toolName);
-          if (kind == ToolKind.run && looksLikeVerification(toolName)) {
+          if (check) {
             if (status == ToolCallStatus.completed) lastCheckPassed = true;
             if (status == ToolCallStatus.failed) lastCheckPassed = false;
           }
           if (kind == ToolKind.run && status == ToolCallStatus.completed) {
-            passed.add(toolName);
+            passed.add(m.commandOrTitle);
           }
         case AgentMessage(:final text) when text.trim().isNotEmpty:
           lastText = text;
@@ -133,6 +156,7 @@ class TableGoal {
 
   /// HEAD when the goal was set, to notice a commit.
   final String? startHead;
+  final String? startBranch;
 
   /// For a failing-command goal, the command that has to pass.
   final String? command;
@@ -143,6 +167,7 @@ class TableGoal {
     required this.why,
     required this.checks,
     this.startHead,
+    this.startBranch,
     this.command,
   });
 
@@ -158,6 +183,7 @@ class TableGoal {
       title: title,
       why: why,
       startHead: startHead,
+      startBranch: startBranch,
       command: command,
       checks: [for (final c in checks) c.kind == kind ? c.finished() : c],
     );
@@ -578,6 +604,7 @@ class Dealer {
           title: 'Untangle the merge',
           why: '${repo.conflicted.length} files in conflict',
           startHead: head,
+          startBranch: repo.branch,
           checks: const [
             GoalCheck(GoalCheckKind.resolve, 'Conflicts gone'),
             GoalCheck(GoalCheckKind.verify, 'Checks pass'),
@@ -593,6 +620,7 @@ class Dealer {
           title: 'Make ${_clip(failure.command, 28)} pass',
           why: 'It exits ${failure.exitCode}',
           startHead: head,
+          startBranch: repo.branch,
           command: failure.command,
           checks: const [
             GoalCheck(GoalCheckKind.fixCommand, 'It passes'),
@@ -608,6 +636,7 @@ class Dealer {
           title: 'Review, check and commit',
           why: repo.shortSummary,
           startHead: head,
+          startBranch: repo.branch,
           checks: const [
             GoalCheck(GoalCheckKind.review, 'Reviewed'),
             GoalCheck(GoalCheckKind.verify, 'Checks pass'),
@@ -623,6 +652,7 @@ class Dealer {
           title: 'Ship the branch',
           why: '${repo.ahead} commits not pushed',
           startHead: head,
+          startBranch: repo.branch,
           checks: const [
             GoalCheck(GoalCheckKind.review, 'Reviewed'),
             GoalCheck(GoalCheckKind.push, 'Pushed'),
@@ -636,6 +666,7 @@ class Dealer {
         title: 'Ship one small thing',
         why: 'A clean tree is a good place to start',
         startHead: head,
+        startBranch: repo.branch,
         checks: const [
           GoalCheck(GoalCheckKind.play, 'Play a hand'),
           GoalCheck(GoalCheckKind.verify, 'Checks pass'),
@@ -649,8 +680,8 @@ class Dealer {
   /// Ticks a goal's checks from the repository as it is now.
   static TableGoal checkRepo(TableGoal goal, RepoSnapshot repo) {
     var g = goal;
-    if (!repo.isGitRepo) return g;
-    if (repo.head != null && repo.head != goal.startHead) {
+    if (!repo.isGitRepo || repo.branch != goal.startBranch) return g;
+    if (repo.head != null && repo.head != goal.startHead && repo.headIsCommit) {
       g = g.mark(GoalCheckKind.commit);
     }
     if (repo.conflicted.isEmpty) g = g.mark(GoalCheckKind.resolve);
@@ -679,7 +710,7 @@ class Dealer {
     }
     if (report.verified) g = g.mark(GoalCheckKind.verify);
     if (goal.command case final cmd?) {
-      if (report.passedCommands.any((t) => t.contains(cmd))) {
+      if (report.passedCommands.any((t) => toolCommand(t) == cmd)) {
         g = g.mark(GoalCheckKind.fixCommand);
       }
     }

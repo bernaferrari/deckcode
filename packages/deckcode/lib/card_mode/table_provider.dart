@@ -618,6 +618,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
     if (!_open || scan != _scan) return;
 
     var goal = state.goal;
+    if (goal != null &&
+        snapshot.isGitRepo &&
+        snapshot.branch != goal.startBranch) {
+      stopGoal();
+      goal = null;
+    }
     if (goal == null || (goal.cleared && !state.isExecuting)) {
       goal = _nextGoal(snapshot);
     } else {
@@ -626,11 +632,18 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final enriched = [
       for (final card in state.hand)
         switch (card.id) {
-          'clubs_diff' when snapshot.hasChanges => card.copyWith(
-            subtitle: snapshot.shortSummary,
+          'clubs_diff' => card.copyWith(
+            subtitle: switch (snapshot.unstagedStat) {
+              final stat? when stat.isNotEmpty => stat.split(',').first,
+              _ when snapshot.stagedFileCount > 0 =>
+                'Only staged · use Staged Diff',
+              _ => 'Attach unstaged diff',
+            },
           ),
-          'clubs_status' when snapshot.hasChanges => card.copyWith(
-            subtitle: '${snapshot.changedFileCount} changed',
+          'clubs_status' => card.copyWith(
+            subtitle: snapshot.hasChanges
+                ? '${snapshot.changedFileCount} changed'
+                : 'Attach modified files',
           ),
           _ => card,
         },

@@ -248,7 +248,7 @@ class AgentMessageParser {
           break;
         case 'tool_call':
           final title = update?['title']?.toString() ?? 'Tool';
-          final status = ToolCallStatus.fromJson(update?['status']);
+          final status = _toolStatus(update) ?? ToolCallStatus.fromJson(null);
           final callId = update?['toolCallId'] ?? const Uuid().v4();
           final output = toolOutput(update, resolveTerminal: resolveTerminal);
 
@@ -259,6 +259,7 @@ class AgentMessageParser {
             final base = [...newState.history];
             base[existing] = (base[existing] as ToolCallMessage).copyWith(
               toolName: title,
+              command: _command(update),
               status: status,
               output: output,
             );
@@ -273,6 +274,7 @@ class AgentMessageParser {
                 id: const Uuid().v4(),
                 timestamp: DateTime.now(),
                 toolName: title,
+                command: _command(update),
                 callId: callId.toString(),
                 status: status,
                 output: output,
@@ -282,7 +284,7 @@ class AgentMessageParser {
           break;
         case 'tool_call_update':
           final title = update?['title']?.toString();
-          final rawStatus = update?['status'];
+          final status = _toolStatus(update);
           final output = toolOutput(update, resolveTerminal: resolveTerminal);
           final callId = update?['toolCallId']?.toString();
 
@@ -294,9 +296,8 @@ class AgentMessageParser {
               final old = newState.history[index] as ToolCallMessage;
               final updated = old.copyWith(
                 toolName: title,
-                status: rawStatus == null
-                    ? null
-                    : ToolCallStatus.fromJson(rawStatus),
+                command: _command(update),
+                status: status,
                 output: output,
               );
               final base = [...newState.history];
@@ -310,8 +311,9 @@ class AgentMessageParser {
                     id: const Uuid().v4(),
                     timestamp: DateTime.now(),
                     toolName: title ?? 'Tool',
+                    command: _command(update),
                     callId: callId,
-                    status: ToolCallStatus.fromJson(rawStatus ?? 'completed'),
+                    status: status ?? ToolCallStatus.running,
                     output: output,
                   ),
                 ],
@@ -345,6 +347,25 @@ class AgentMessageParser {
     }
 
     return newState;
+  }
+
+  static String? _command(Map<String, dynamic>? update) {
+    final input = update?['rawInput'];
+    if (input is! Map) return null;
+    final command = input['command'] ?? input['cmd'];
+    return command is String && command.trim().isNotEmpty
+        ? command.trim()
+        : null;
+  }
+
+  static ToolCallStatus? _toolStatus(Map<String, dynamic>? update) {
+    final output = update?['rawOutput'];
+    if (output is Map) {
+      final code = output['exitCode'] ?? output['exit_code'];
+      if (code is int && code != 0) return ToolCallStatus.failed;
+    }
+    final status = update?['status'];
+    return status == null ? null : ToolCallStatus.fromJson(status);
   }
 
   /// Flattens an ACP tool call's `content` (text, diffs, terminals) into the

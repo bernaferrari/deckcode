@@ -172,16 +172,19 @@ class _ActivityLineState extends State<ActivityLine> {
         .where((c) => c.status == ToolCallStatus.running)
         .lastOrNull;
     final failed = calls.where((c) => c.status == ToolCallStatus.failed).length;
-    final label = running != null ? running.toolName : describeToolRun(calls);
-    final color = CardVisuals.chalk.withValues(alpha: _hovered ? 0.8 : 0.55);
+    final label = running != null
+        ? running.commandOrTitle
+        : describeToolRun(calls);
+    final color = running != null || _hovered
+        ? CardVisuals.chalk
+        : CardVisuals.chalkMuted;
 
-    Widget text = Text(
-      label,
+    final text = Text(
+      running == null ? label : 'Running · $label',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppType.sans(size: 12.5, color: color),
     );
-    if (running != null) text = Breathing(child: text);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),

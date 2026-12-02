@@ -36,6 +36,7 @@ import 'shell_panel.dart';
 import 'shell_provider.dart';
 import 'composer.dart';
 import 'deck_browser.dart';
+import 'dealer.dart' show looksLikeVerification, toolCommand;
 import 'table_overlays.dart';
 import 'transcript.dart';
 import 'turn_state.dart';
@@ -54,7 +55,6 @@ class CardModeScreen extends ConsumerStatefulWidget {
 
 class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   ({PromptCard card, int index})? _lastHoverLine;
-  ({HandCombo combo, List<PromptCard> cards})? _lastCombo;
   late final CardTableNotifier _sessionTable;
   late final TextEditingController _wildcardController;
   final _feedScrollController = ScrollController();
@@ -563,7 +563,12 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             hasRun: hasRun,
           ),
         ),
-        _buildComposer(table, enabledAgents, hasRun: hasRun),
+        _buildComposer(
+          table,
+          enabledAgents,
+          hasRun: hasRun,
+          workingDirectory: sessionData.workingDirectory,
+        ),
       ],
     );
     final panel = ShellPanel(
@@ -1118,15 +1123,11 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   // ---------------------------------------------------------------------------
   // Before the first run: four slots printed on the felt.
 
-  Widget _buildTableLayout(
-    CardTableState table,
-    List<AgentConfig> enabledAgents,
-  ) {
+  Widget _buildTableLayout(CardTableState table) {
     final selected = table.selectedCards;
     final combo = table.currentCombo;
-    if (selected.isNotEmpty) _lastCombo = (combo: combo, cards: selected);
-
-    return Center(
+    return Align(
+      alignment: const Alignment(0, 0.74),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         clipBehavior: Clip.none,
@@ -1147,74 +1148,43 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 onReturn: (id) =>
                     ref.read(cardTableControllerProvider).returnCard(id),
               ),
-              const SizedBox(height: 26),
-              _hoverLine(
-                table,
-                // Out of the way while a card is lifted, too: it would show
-                // through under the card in flight.
-                fallback: ValueListenableBuilder<String?>(
-                  valueListenable: CardAnchors.lifted,
-                  builder: (context, lifted, child) => AnimatedOpacity(
-                    opacity: selected.isEmpty && lifted == null ? 1 : 0,
-                    duration: const Duration(milliseconds: 160),
-                    child: child,
-                  ),
-                  child: IgnorePointer(
-                    ignoring: selected.isNotEmpty,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'Pick a card or press 1–${table.handInReach.length.clamp(1, 9)}, then Enter to play',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.sans(
-                              size: 14,
-                              color: CardVisuals.chalk,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '  ·',
-                          style: AppType.sans(
-                            size: 12.5,
-                            color: CardVisuals.chalkFaint,
-                          ),
-                        ),
-                        TableLink(
-                          label: 'Deal a sample hand',
-                          onTap: _selectSampleHand,
-                        ),
-                      ],
-                    ),
-                  ),
+              const SizedBox(height: 12),
+              _hoverLine(table),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: 640,
+                  maxWidth: 640,
+                  minHeight: 70,
                 ),
-              ),
-              const SizedBox(height: 6),
-              // Fixed room for the combo, so picking the first card does not
-              // push the table around.
-              SizedBox(
-                width: 640,
-                height: 70,
-                child: AnimatedOpacity(
-                  opacity: selected.isEmpty ? 0 : 1,
-                  duration: const Duration(milliseconds: 180),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: selected.isEmpty
-                        ? (_lastCombo == null
-                              ? null
-                              : _ComboLine(
-                                  combo: _lastCombo!.combo,
-                                  cards: _lastCombo!.cards,
-                                ))
-                        : _ComboLine(
-                            combo: combo,
-                            cards: selected,
-                            upgrade: table.currentUpgrade,
-                          ),
-                  ),
+                child: Center(
+                  child: selected.isEmpty
+                      ? Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 14,
+                          children: [
+                            Text(
+                              'Pick cards 1–${table.handInReach.length}, then press Enter',
+                              style: AppType.sans(
+                                size: 14,
+                                color: CardVisuals.chalk,
+                              ),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: CardVisuals.stock,
+                                foregroundColor: CardVisuals.inkBlack,
+                              ),
+                              onPressed: _selectSampleHand,
+                              child: const Text('Deal a sample hand'),
+                            ),
+                          ],
+                        )
+                      : _ComboLine(
+                          combo: combo,
+                          cards: selected,
+                          upgrade: table.currentUpgrade,
+                        ),
                 ),
               ),
             ],
@@ -1224,8 +1194,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
   }
 
-  /// The hovered card's full prompt, in the line the hint uses otherwise.
-  Widget _hoverLine(CardTableState table, {required Widget? fallback}) {
+  /// The hovered card's prompt, above the sample action or selected plan.
+  Widget _hoverLine(CardTableState table) {
     return SizedBox(
       width: 640,
       height: 30,
@@ -1241,14 +1211,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
           return Stack(
             alignment: Alignment.center,
             children: [
-              IgnorePointer(
-                ignoring: showing,
-                child: AnimatedOpacity(
-                  opacity: showing ? 0 : 1,
-                  duration: const Duration(milliseconds: 140),
-                  child: fallback ?? const SizedBox.shrink(),
-                ),
-              ),
               if (last != null)
                 IgnorePointer(
                   child: AnimatedOpacity(
@@ -1285,7 +1247,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       selectedCardIds: table.selectedCardIds,
       isCompactDock: hasRun,
       peek: hasRun,
-      sunk: hasRun,
+      sunk: table.isExecuting,
       onCardTapped: (card) {
         _tableFocus.requestFocus();
         ref.read(cardTableControllerProvider).toggleCardSelection(card.id);
@@ -1327,7 +1289,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 key: const ValueKey('table'),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
-                  child: _buildTableLayout(table, enabledAgents),
+                  child: _buildTableLayout(table),
                 ),
               ),
       ),
@@ -1344,14 +1306,14 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             ],
           )
         : Stack(
-            // The hand reaches below the playfield, behind the dock.
+            // Leave a strip of felt between the cards and the composer.
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(child: felt),
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: -CardHand.tuck,
+                bottom: CardHand.dockGap,
                 // Full width: the fan keeps to the dock, the piles go
                 // either side of it.
                 child: hand,
@@ -1468,10 +1430,15 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       child: SelectionArea(
         child: _FeedFade(
           raised: _handRaised,
-          sunk: true,
+          sunk: table.isExecuting,
           child: ListView.builder(
             controller: _feedScrollController,
-            padding: EdgeInsets.fromLTRB(24, 8, 24, CardHand.sunkReserve),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              8,
+              24,
+              table.isExecuting ? CardHand.sunkReserve : CardHand.restReserve,
+            ),
             itemCount: entries.length + 1,
             itemBuilder: (context, index) {
               final Widget child;
@@ -1763,6 +1730,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   Widget _buildComposer(
     CardTableState table,
     List<AgentConfig> enabledAgents, {
+    required String? workingDirectory,
     required bool hasRun,
   }) {
     final notifier = ref.read(cardTableControllerProvider);
@@ -1801,6 +1769,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 child: ValueListenableBuilder<bool>(
                   valueListenable: CardAnchors.dragging,
                   builder: (context, dragging, _) => Composer(
+                    workingDirectory: workingDirectory,
                     controller: _wildcardController,
                     focusNode: _wildcardFocus,
                     cards: cards,
@@ -2426,16 +2395,43 @@ class _WorkFoldViewState extends State<_WorkFoldView> {
   @override
   Widget build(BuildContext context) {
     final fold = widget.fold;
+    final calls = fold.items.whereType<ToolRun>().expand((run) => run.calls);
+    final checks = calls.where(
+      (call) =>
+          looksLikeVerification(call.commandOrTitle) &&
+          (call.status == ToolCallStatus.completed ||
+              call.status == ToolCallStatus.failed),
+    );
     final secs = fold.took.inSeconds;
     final label = secs < 1
         ? 'Worked briefly'
         : 'Worked for ${formatSeconds(fold.took)}';
-    final color = CardVisuals.chalk.withValues(alpha: _hovered ? 0.85 : 0.5);
+    final color = CardVisuals.chalk.withValues(alpha: _hovered ? 1 : 0.8);
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (checks.isEmpty &&
+              calls.any(
+                (call) =>
+                    call.status == ToolCallStatus.completed &&
+                    toolKindOf(call.toolName) == ToolKind.edit,
+              ))
+            Text(
+              'No verification recorded',
+              style: AppType.sans(size: 13, color: CardVisuals.chalk),
+            ),
+          for (final check in checks)
+            Text(
+              '${check.status == ToolCallStatus.failed ? "Failed" : "Passed"} · ${toolCommand(check.commandOrTitle)}',
+              style: AppType.mono(
+                size: 13,
+                color: check.status == ToolCallStatus.failed
+                    ? CardVisuals.alarm
+                    : CardVisuals.chalk,
+              ),
+            ),
           MouseRegion(
             cursor: SystemMouseCursors.click,
             onEnter: (_) => setState(() => _hovered = true),
@@ -2449,6 +2445,11 @@ class _WorkFoldViewState extends State<_WorkFoldView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(label, style: AppType.sans(size: 13, color: color)),
+                    if (fold.tools > 0)
+                      Text(
+                        '  ·  ${fold.tools == 1 ? '1 tool' : '${fold.tools} tools'}',
+                        style: AppType.sans(size: 13, color: color),
+                      ),
                     if (fold.score.total > 0 &&
                         fold.score.total < _TurnEnd.bigHand) ...[
                       Text(
@@ -2470,14 +2471,6 @@ class _WorkFoldViewState extends State<_WorkFoldView> {
                         ),
                       ),
                     ],
-                    if (fold.tools > 0)
-                      Text(
-                        '  ·  ${fold.tools == 1 ? '1 tool' : '${fold.tools} tools'}',
-                        style: AppType.sans(
-                          size: 13,
-                          color: CardVisuals.chalk.withValues(alpha: 0.32),
-                        ),
-                      ),
                     const SizedBox(width: 4),
                     AnimatedRotation(
                       turns: widget.open ? 0.25 : 0,
@@ -2549,7 +2542,13 @@ class _FeedFade extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: raised,
       builder: (context, up, child) => TweenAnimationBuilder<double>(
-        tween: Tween(end: up || !sunk ? 240 : 134),
+        tween: Tween(
+          end: up
+              ? 240
+              : sunk
+              ? CardHand.sunkReserve
+              : CardHand.restReserve,
+        ),
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         builder: (context, fade, child) => ShaderMask(

@@ -24,7 +24,7 @@ class CardHand extends StatefulWidget {
   /// table), with a caption line that appears while hovered.
   final bool peek;
 
-  /// With [peek]: tuck down so only the card tops show, rising on hover.
+  /// With [peek], show smaller cards until the pointer reaches the hand.
   /// Used while the agent works, to give its output the room.
   final bool sunk;
   final ValueChanged<PromptCard> onCardTapped;
@@ -76,13 +76,11 @@ class CardHand extends StatefulWidget {
     this.onRaisedChanged,
   });
 
-  /// Room to leave under content that a [peek] hand overlaps, sunk or not.
-  static const sunkReserve = 138.0;
-  static const restReserve = 248.0;
-
-  /// How far a [peek] hand reaches down behind the dock it rests on, so the
-  /// cards read as tucked under it rather than floating above it.
-  static const tuck = 18.0;
+  /// Space for the resting hand, including the felt below the cards.
+  static const dockGap = 14.0;
+  static const workingScale = 0.84;
+  static const sunkReserve = PlayingCard.compactHeight * workingScale + 42;
+  static const restReserve = PlayingCard.compactHeight + 42;
 
   @override
   State<CardHand> createState() => _CardHandState();
@@ -154,23 +152,21 @@ class _CardHandState extends State<CardHand>
   final _stageKey = GlobalKey();
   double? _stageWidth;
 
-  /// How much of a resting card shows in [CardHand.peek] mode.
-  // Enough for rank, suit and title to read while the agent works.
-  static const peekHeight = 120.0;
-
   /// The deck pile is one size in every state, so it never jumps when the
   /// table turns into the dock: a scale of whichever card the hand uses.
   static const pileWidth = 84.0;
+  double get _faceScale =>
+      _lowered && widget.sunk ? CardHand.workingScale : 1.0;
   double get pileScale =>
       pileWidth /
       (widget.isCompactDock
-          ? PlayingCard.compactWidth
+          ? PlayingCard.compactWidth * _faceScale
           : PlayingCard.standardWidth);
   static const pileInset = 18.0;
 
   static const pileBottom = 34.0;
 
-  bool get _lowered => widget.peek && widget.sunk && !_reaching;
+  bool get _lowered => widget.peek && !_reaching;
 
   @override
   void initState() {
@@ -296,7 +292,7 @@ class _CardHandState extends State<CardHand>
     final cardCount = widget.cards.length;
     if (cardCount == 0 && _leaving.isEmpty) return const SizedBox.shrink();
 
-    const fanAngle = 2.4;
+    final fanAngle = widget.peek ? 1.5 : 2.4;
     final totalAngle = (cardCount - 1) * fanAngle;
     final startAngle = -totalAngle / 2;
 
@@ -312,13 +308,13 @@ class _CardHandState extends State<CardHand>
         : null;
 
     final cardWidth = widget.isCompactDock
-        ? PlayingCard.compactWidth
+        ? PlayingCard.compactWidth * _faceScale
         : PlayingCard.standardWidth;
     final cardHeight = widget.isCompactDock
-        ? PlayingCard.compactHeight
+        ? PlayingCard.compactHeight * _faceScale
         : PlayingCard.standardHeight;
     final stageHeight = _lowered
-        ? peekHeight
+        ? cardHeight + 24
         : (widget.isCompactDock ? 184.0 : 214.0);
     final showCaption = widget.peek && _reaching;
 
@@ -377,13 +373,13 @@ class _CardHandState extends State<CardHand>
             final pileH = cardHeight * pileScale;
             final reserve = piles ? pileW + pileInset + 26 : 0.0;
             final fanRoom = widget.peek
-                ? math.min(maxWidth - reserve * 2, 720.0)
+                ? math.min(maxWidth - reserve * 2, 790.0)
                 : maxWidth - reserve * 2;
             final idealSpread =
                 (fanRoom - cardWidth - 48) / math.max(1, cardCount - 1);
             final stepX = idealSpread.clamp(
               20.0,
-              widget.isCompactDock ? 116.0 : 132.0,
+              widget.isCompactDock ? cardWidth + 22 : 132.0,
             );
             final resizing = _stageWidth != null && _stageWidth != maxWidth;
             _stageWidth = maxWidth;
@@ -481,8 +477,7 @@ class _CardHandState extends State<CardHand>
         child: hand,
       );
     }
-    // The hand rests tucked behind the dock below it, so only the tops of
-    // the cards show; hovering raises it.
+    // Hover expands the hand and reveals its actions.
     return MouseRegion(
       onEnter: (_) => _setReaching(true),
       onExit: (_) {
@@ -662,8 +657,8 @@ class _CardHandState extends State<CardHand>
     final arcDrop = math.pow(centerDelta.abs(), 2) * 1.6;
     final hoverLift = isHovered ? 14.0 : 0.0;
     // Low enough to stay out of the way, high enough to read each card.
-    final sink = _lowered ? -40.0 : 0.0;
-    final rest = 16.0 - arcDrop + (isSelected ? 24.0 : 0.0) + sink;
+    final drop = widget.peek ? math.min(arcDrop, 8.0) : arcDrop;
+    final rest = 16.0 - drop + (isSelected ? 24.0 : 0.0);
     final bottom = rest + hoverLift;
     final angle = (isHovered || isSelected)
         ? 0.0
@@ -684,20 +679,26 @@ class _CardHandState extends State<CardHand>
         children: [
           CardAnchor(
             id: card.id,
-            child: PlayingCard(
-              card: card,
-              compact: widget.isCompactDock,
-              isSelected: isSelected,
-              isHovered: isHovered,
-              fresh: widget.freshCardIds.contains(card.id),
-              selectionOrder: isSelected ? selectionIdx + 1 : null,
-              rotation: angle,
-              onTap: widget.isDisabled || dealing
-                  ? null
-                  : () {
-                      HapticFeedback.selectionClick();
-                      widget.onCardTapped(card);
-                    },
+            child: SizedBox(
+              width: g.cardWidth,
+              height: g.cardHeight,
+              child: FittedBox(
+                child: PlayingCard(
+                  card: card,
+                  compact: widget.isCompactDock,
+                  isSelected: isSelected,
+                  isHovered: isHovered,
+                  fresh: widget.freshCardIds.contains(card.id),
+                  selectionOrder: isSelected ? selectionIdx + 1 : null,
+                  rotation: angle,
+                  onTap: widget.isDisabled || dealing
+                      ? null
+                      : () {
+                          HapticFeedback.selectionClick();
+                          widget.onCardTapped(card);
+                        },
+                ),
+              ),
             ),
           ),
         ],

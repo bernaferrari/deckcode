@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'logic/prompt_attachments.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:mime/mime.dart';
@@ -124,6 +125,7 @@ class Terminal extends _$Terminal {
   }
 
   Future<void> _writeSessions() async {
+    if (!ref.mounted) return;
     try {
       final snapshot = state;
       // Only sessions something happened in are kept.
@@ -979,7 +981,6 @@ class Terminal extends _$Terminal {
 
     // Context Injection for @file mentions
     // Note: promptText is declared above and may have been modified by /review or /compact
-    final mentions = RegExp(r'@([\w\-.\\/]+)').allMatches(input);
     final contextBuffer = StringBuffer();
 
     // Bang commands - Run user provided shell commands
@@ -1057,115 +1058,11 @@ class Terminal extends _$Terminal {
 
     // Context Injection for @file mentions
 
-    for (final match in mentions) {
-      final path = match.group(1);
-      if (path != null) {
-        try {
-          var fullPath = path;
-          // Resolve relative paths if working directory is known
-          if (!path.startsWith('/') && session.workingDirectory != null) {
-            // Simple path join handling
-            final wd = session.workingDirectory!;
-            fullPath = wd.endsWith('/') ? '$wd$path' : '$wd/$path';
-          }
-
-          final file = File(fullPath);
-          final lowerPath = fullPath.toLowerCase();
-          const sensitivePatterns = [
-            '.env',
-            'id_rsa',
-            '.pem',
-            'credentials',
-            'secrets',
-          ];
-
-          if (sensitivePatterns.any((p) => lowerPath.contains(p))) {
-            contextBuffer.writeln(
-              '\n<file path="$path">[Skipped: potentially sensitive file]</file>',
-            );
-            continue;
-          }
-
-          if (await file.exists()) {
-            // Limit file size to avoid exploding context (e.g. 100KB)
-            final length = await file.length();
-            if (length < 100 * 1024) {
-              final content = await file.readAsString();
-              contextBuffer.writeln('\n<file path="$path">\n$content\n</file>');
-            } else {
-              contextBuffer.writeln(
-                '\n<file path="$path">[File too large: $length bytes]</file>',
-              );
-            }
-          }
-        } catch (e) {
-          print('Failed to inject context for $path: $e');
-        }
-      }
-    }
-
-    // @folder:<path> - Recursively add folder contents
-    final folderMentions = RegExp(r'@folder:([^\s]+)').allMatches(input);
-    for (final match in folderMentions) {
-      final folderPath = match.group(1);
-      if (folderPath != null) {
-        try {
-          var fullPath = folderPath;
-          if (!folderPath.startsWith('/') && session.workingDirectory != null) {
-            final wd = session.workingDirectory!;
-            fullPath = wd.endsWith('/') ? '$wd$folderPath' : '$wd/$folderPath';
-          }
-
-          final dir = Directory(fullPath);
-          if (await dir.exists()) {
-            int fileCount = 0;
-            int totalSize = 0;
-            const maxFiles = 20;
-            const maxTotalSize = 50 * 1024; // 50KB
-
-            contextBuffer.writeln('\n<folder path="$folderPath">');
-            await for (final entity in dir.list(
-              recursive: true,
-              followLinks: false,
-            )) {
-              if (entity is File) {
-                if (fileCount >= maxFiles || totalSize >= maxTotalSize) {
-                  contextBuffer.writeln(
-                    '<!-- Truncated: too many files or size limit reached -->',
-                  );
-                  break;
-                }
-                final relativePath = entity.path.replaceFirst('$fullPath/', '');
-                // Skip common non-text files
-                if (relativePath.endsWith('.png') ||
-                    relativePath.endsWith('.jpg') ||
-                    relativePath.endsWith('.ico') ||
-                    relativePath.endsWith('.ttf') ||
-                    relativePath.contains('.git/')) {
-                  continue;
-                }
-                try {
-                  final length = await entity.length();
-                  if (length < 10 * 1024 && totalSize + length < maxTotalSize) {
-                    final content = await entity.readAsString();
-                    contextBuffer.writeln(
-                      '<file path="$relativePath">\n$content\n</file>',
-                    );
-                    fileCount++;
-                    totalSize += length;
-                  }
-                } catch (_) {
-                  // Skip binary files that fail to read as string
-                }
-              }
-            }
-            contextBuffer.writeln('</folder>');
-          }
-        } catch (e) {
-          print('Failed to inject folder context for $folderPath: $e');
-        }
-      }
-    }
+    final attachments = await PromptAttachments.resolve(
+      PromptAttachments.mentions(input),
+      session.workingDirectory,
+    );
+    contextBuffer.write(attachments.context);
 
     // @git - Add git diff to context
     final gitMentions = RegExp(r'@git(?::(\w+))?').allMatches(input);
@@ -1194,7 +1091,11 @@ class Terminal extends _$Terminal {
         ], workingDirectory: wd);
 
         final output = result.stdout.toString().trim();
-        if (output.isNotEmpty) {
+        if (result.exitCode != 0) {
+          contextBuffer.writeln(
+            '<git command="$gitCommand">[Unavailable: ${result.stderr.toString().trim()}]</git>',
+          );
+        } else if (output.isNotEmpty) {
           contextBuffer.writeln(
             '\n<git command="$gitCommand">\n$output\n</git>',
           );
