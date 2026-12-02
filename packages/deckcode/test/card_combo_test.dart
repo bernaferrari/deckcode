@@ -1,3 +1,4 @@
+import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:acp_client/acp_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,31 @@ import 'package:deckcode/card_mode/card_mode_screen.dart';
 import 'package:deckcode/card_mode/table_provider.dart';
 
 void main() {
+  test('muted labels stay legible on every table cloth and on paper', () {
+    double contrast(Color a, Color b) {
+      final values = [a.computeLuminance(), b.computeLuminance()]..sort();
+      return (values.last + 0.05) / (values.first + 0.05);
+    }
+
+    for (final cloth in TableCloth.all) {
+      for (final surface in [
+        cloth.feltLight,
+        cloth.felt,
+        cloth.feltDeep,
+        cloth.pocket,
+      ]) {
+        expect(
+          contrast(Color.alphaBlend(CardVisuals.chalkFaint, surface), surface),
+          greaterThanOrEqualTo(4.5),
+          reason: cloth.name,
+        );
+      }
+    }
+    expect(
+      contrast(CardVisuals.inkMutedOnStock, CardVisuals.stock),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
   group('ComboDetector', () {
     final contextCard = fullDeck.firstWhere((c) => c.id == 'clubs_diff');
     final codeCard = fullDeck.firstWhere((c) => c.id == 'spades_fix');
@@ -148,7 +174,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 800));
 
-        expect(find.text('New hand'), findsOneWidget);
+        expect(find.text('New session'), findsOneWidget);
         expect(find.text('House rules'), findsOneWidget);
         expect(find.text('Deal a sample hand'), findsOneWidget);
 

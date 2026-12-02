@@ -1,3 +1,4 @@
+import 'package:deckcode/theme/deck_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'card_deck.dart';
@@ -72,7 +73,7 @@ class _PlayingCardState extends State<PlayingCard> {
         ? PlayingCard.compactHeight
         : PlayingCard.standardHeight;
 
-    return RepaintBoundary(
+    final face = RepaintBoundary(
       child: MouseRegion(
         cursor: widget.onTap != null
             ? SystemMouseCursors.click
@@ -101,111 +102,114 @@ class _PlayingCardState extends State<PlayingCard> {
           });
           widget.onHoverExit?.call();
         },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedRotation(
-            turns: widget.rotation / 360,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            child: Transform.scale(
-              scale: widget.scale,
-              child: TweenAnimationBuilder<Offset>(
-                tween: Tween(
-                  end: hovered && !_reduceMotion(context) ? _tilt : Offset.zero,
-                ),
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                builder: (context, tilt, child) => Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, 0.0012)
-                    ..rotateX(-tilt.dy * 0.14)
-                    ..rotateY(tilt.dx * 0.16),
-                  child: Stack(
-                    children: [
-                      child!,
-                      if (tilt != Offset.zero)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                CardVisuals.cardRadius,
-                              ),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: RadialGradient(
-                                    center: Alignment(tilt.dx, tilt.dy),
-                                    radius: 0.9,
-                                    colors: [
-                                      Colors.white.withValues(
-                                        alpha: 0.22 * tilt.distance.clamp(0, 1),
-                                      ),
-                                      Colors.white.withValues(alpha: 0),
-                                    ],
-                                  ),
+        child: AnimatedRotation(
+          turns: widget.rotation / 360,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: Transform.scale(
+            scale: widget.scale,
+            child: TweenAnimationBuilder<Offset>(
+              tween: Tween(
+                end: hovered && !_reduceMotion(context) ? _tilt : Offset.zero,
+              ),
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              builder: (context, tilt, child) => Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0012)
+                  ..rotateX(-tilt.dy * 0.14)
+                  ..rotateY(tilt.dx * 0.16),
+                child: Stack(
+                  children: [
+                    child!,
+                    if (tilt != Offset.zero)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              CardVisuals.cardRadius,
+                            ),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: RadialGradient(
+                                  center: Alignment(tilt.dx, tilt.dy),
+                                  radius: 0.9,
+                                  colors: [
+                                    Colors.white.withValues(
+                                      alpha: 0.22 * tilt.distance.clamp(0, 1),
+                                    ),
+                                    Colors.white.withValues(alpha: 0),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-                child: SizedBox(
-                  width: width,
-                  height: height,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      if (widget.fresh)
-                        const Positioned.fill(child: _FreshGlow(halo: true)),
-                      Positioned.fill(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          curve: Curves.easeOutCubic,
-                          decoration: BoxDecoration(
-                            color: CardVisuals.stock,
-                            borderRadius: BorderRadius.circular(
-                              CardVisuals.cardRadius,
-                            ),
-                            border: Border.all(
-                              color: CardVisuals.stockEdge,
-                              width: 0.8,
-                            ),
-                            boxShadow: CardVisuals.cardShadow(lift: lift),
+              ),
+              child: SizedBox(
+                width: width,
+                height: height,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (widget.fresh)
+                      const Positioned.fill(child: _FreshGlow(halo: true)),
+                    Positioned.fill(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          color: CardVisuals.stock,
+                          borderRadius: BorderRadius.circular(
+                            CardVisuals.cardRadius,
                           ),
-                          child: CardFace(
-                            card: widget.card,
-                            compact: widget.compact,
-                            showRole: widget.showRole,
-                            highlight: widget.highlight,
+                          border: Border.all(
+                            color: CardVisuals.stockEdge,
+                            width: 0.8,
                           ),
+                          boxShadow: CardVisuals.cardShadow(lift: lift),
+                        ),
+                        child: CardFace(
+                          card: widget.card,
+                          compact: widget.compact,
+                          showRole: widget.showRole,
+                          highlight: widget.highlight,
                         ),
                       ),
-                      if (widget.card.source == CardSource.skill)
-                        Positioned.fill(
-                          child: _FoilSheen(seed: widget.card.id.hashCode),
+                    ),
+                    if (widget.card.source == CardSource.skill)
+                      Positioned.fill(
+                        child: _FoilSheen(seed: widget.card.id.hashCode),
+                      ),
+                    if (widget.fresh)
+                      const Positioned.fill(child: _FreshGlow(halo: false)),
+                    if (widget.selectionOrder != null)
+                      Positioned(
+                        top: -10,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: _OrderMark(number: widget.selectionOrder!),
                         ),
-                      if (widget.fresh)
-                        const Positioned.fill(child: _FreshGlow(halo: false)),
-                      if (widget.selectionOrder != null)
-                        Positioned(
-                          top: -10,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: _OrderMark(number: widget.selectionOrder!),
-                          ),
-                        ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+    if (widget.onTap == null) return face;
+    return DeckButton(
+      label: widget.card.title,
+      selected: widget.isSelected,
+      onTap: widget.onTap,
+      child: face,
     );
   }
 

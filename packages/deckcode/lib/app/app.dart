@@ -8,6 +8,7 @@ import 'package:deckcode/app/settings_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
+import 'package:deckcode/card_mode/table_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:deckcode/terminal/terminal_provider.dart';
@@ -46,16 +47,12 @@ class _AppScreenState extends ConsumerState<AppScreen> {
   }
 
   void _handleNewSession() {
-    ref
-        .read(terminalProvider.notifier)
-        .createSession('New Chat', command: null);
+    ref.read(terminalProvider.notifier).createSession('New session');
   }
 
   void _handleCloseSession() {
     final state = ref.read(terminalProvider);
-    if (state.sessions.length > 1) {
-      ref.read(terminalProvider.notifier).closeSession(state.activeSessionId);
-    }
+    ref.read(terminalProvider.notifier).closeSession(state.activeSessionId);
   }
 
   void _handleToggleSidebar() {
@@ -86,12 +83,16 @@ class _AppScreenState extends ConsumerState<AppScreen> {
     }
   }
 
-  void _handleReview() {
-    ref.read(terminalProvider.notifier).submitCommand('/review');
-  }
-
-  void _handleCompact() {
-    ref.read(terminalProvider.notifier).submitCommand('/compact');
+  void _ask(String prompt) {
+    final id = ref.read(cardTableProvider).selectedAgentId;
+    final agent = ref
+        .read(settingsProvider)
+        .enabledAgents
+        .where((a) => a.id == id)
+        .firstOrNull;
+    ref
+        .read(cardTableControllerProvider)
+        .playCustomPrompt(prompt, resolvedAgent: agent);
   }
 
   @override
@@ -131,8 +132,11 @@ class _AppScreenState extends ConsumerState<AppScreen> {
           AppShortcuts.nextSession: _handleNextSession,
 
           // Quick Actions
-          AppShortcuts.review: _handleReview,
-          AppShortcuts.compact: _handleCompact,
+          AppShortcuts.review: () =>
+              _ask('Review the current changes for bugs and regressions.'),
+          AppShortcuts.compact: () => _ask(
+            'Summarize our conversation and list the decisions and open work.',
+          ),
         },
         child: Scaffold(
           backgroundColor: colorScheme.surface,

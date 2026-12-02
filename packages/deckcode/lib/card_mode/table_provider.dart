@@ -366,7 +366,16 @@ class CardTableNotifier extends Notifier<CardTableState> {
   final _random = Random();
 
   final SessionWorkspace workspace;
-  String draft = '';
+  String get draft =>
+      ref
+          .read(terminalProvider)
+          .sessions
+          .where((s) => s.id == workspace.id)
+          .firstOrNull
+          ?.draft ??
+      '';
+  set draft(String text) =>
+      ref.read(terminalProvider.notifier).setDraft(workspace.id, text);
   CardTableNotifier(this.workspace);
 
   Future<bool>? _connecting;
@@ -391,6 +400,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   List<SkillInfo> _skills = const [];
   String? _rulesFile;
   bool _loaded = false;
+  Future<void>? _reloadInFlight;
 
   static const int maxSelectable = 4;
 
@@ -428,7 +438,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   /// Reads saved progress, the skills on disk, the project's rules file,
   /// and the repo, then deals.
-  Future<void> reload() async {
+  Future<void> reload() => _reloadInFlight ??= _loadTable().whenComplete(
+    () => _reloadInFlight = null,
+  );
+
+  Future<void> _loadTable() async {
     final dir = _workingDirectory;
     final (_, skills, rules) = await (
       ref.read(tableProgressProvider.notifier).ready,

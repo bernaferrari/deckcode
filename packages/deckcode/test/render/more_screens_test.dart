@@ -67,10 +67,10 @@ void main() {
     await g.up();
     await settle(tester, 10);
 
-    await tester.tap(find.byTooltip('Terminal  `').first);
+    await tester.tap(find.bySemanticsLabel('Open terminal').first);
     await settle(tester, 10);
     await shoot(tester, 'shell');
-    await tester.tap(find.byTooltip('Terminal  `').first);
+    await tester.tap(find.bySemanticsLabel('Close terminal').first);
     await settle(tester, 8);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);

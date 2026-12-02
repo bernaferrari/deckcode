@@ -1,3 +1,4 @@
+import 'package:deckcode/theme/deck_button.dart';
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
@@ -7,7 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:deckcode/app/keyboard_shortcuts_dialog.dart';
 import 'package:deckcode/app/layout_provider.dart';
-import 'package:deckcode/app/router/app_router.dart';
+import 'package:deckcode/history/history_screen.dart';
+import 'package:deckcode/usage/usage_screen.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
 import 'package:deckcode/profiles/profile_provider.dart';
 import 'package:deckcode/projects/projects_provider.dart';
@@ -21,8 +23,9 @@ import 'package:deckcode/home/project_icon.dart';
 
 /// Picks a folder and opens a fresh session in it.
 Future<void> addProjectAndStart(WidgetRef ref) async {
+  final context = ref.context;
   final path = await getDirectoryPath(confirmButtonText: 'Open');
-  if (path == null) return;
+  if (path == null || !context.mounted) return;
   ref.read(projectsProvider.notifier).add(path);
   await ref
       .read(terminalProvider.notifier)
@@ -474,7 +477,9 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
 
   Future<void> _showMenu(Offset at) async {
     final colorScheme = Theme.of(context).colorScheme;
-    final canClose = ref.read(terminalProvider).sessions.length > 1;
+    final canClose =
+        !widget.session.isBlank ||
+        ref.read(terminalProvider).sessions.length > 1;
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
@@ -522,7 +527,9 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
     final needsYou = session.pendingPermission != null;
     final working = !needsYou && session.statusMessage != null;
     final canClose = ref.watch(
-      terminalProvider.select((s) => s.sessions.length > 1),
+      terminalProvider.select(
+        (s) => s.sessions.length > 1 || !widget.session.isBlank,
+      ),
     );
     final textColor = isActive
         ? colorScheme.onSurface
@@ -569,7 +576,7 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
                     : Text(
                         // Matches the title bar until the first prompt
                         // names it.
-                        session.isBlank ? 'New hand' : session.displayTitle,
+                        session.displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppType.sans(
@@ -609,6 +616,16 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
       ),
     );
   }
+}
+
+void _showSidebarDialog(BuildContext context, Widget screen) {
+  showDialog<void>(
+    context: context,
+    builder: (_) => Dialog(
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(width: 520, height: 460, child: screen),
+    ),
+  );
 }
 
 class _Footer extends ConsumerWidget {
@@ -655,12 +672,12 @@ class _Footer extends ConsumerWidget {
             _IconAction(
               icon: DeckGlyph.clock,
               tooltip: 'Closed sessions',
-              onTap: () => context.router.push(const HistoryRoute()),
+              onTap: () => _showSidebarDialog(context, const HistoryScreen()),
             ),
           _IconAction(
             icon: DeckGlyph.usage,
             tooltip: 'Usage',
-            onTap: () => context.router.push(const UsageRoute()),
+            onTap: () => _showSidebarDialog(context, const UsageScreen()),
           ),
           _IconAction(
             icon: DeckGlyph.keyboard,
@@ -704,15 +721,35 @@ class _Rail extends ConsumerWidget {
           onTap: () =>
               ref.read(terminalProvider.notifier).createSession('New session'),
         ),
+        _IconAction(
+          icon: DeckGlyph.folderPlus,
+          tooltip: 'Add a project folder',
+          onTap: () => addProjectAndStart(ref),
+        ),
         const Spacer(),
+        _IconAction(
+          icon: DeckGlyph.person,
+          tooltip: 'Agent profile',
+          onTap: () => showProfileSheet(context, ref),
+        ),
+        _IconAction(
+          icon: DeckGlyph.usage,
+          tooltip: 'Usage',
+          onTap: () => _showSidebarDialog(context, const UsageScreen()),
+        ),
         if (ref.watch(
           terminalProvider.select((s) => s.closedSessions.isNotEmpty),
         ))
           _IconAction(
             icon: DeckGlyph.clock,
             tooltip: 'Closed sessions',
-            onTap: () => context.router.push(const HistoryRoute()),
+            onTap: () => _showSidebarDialog(context, const HistoryScreen()),
           ),
+        _IconAction(
+          icon: DeckGlyph.keyboard,
+          tooltip: 'Keyboard shortcuts  ⌘?',
+          onTap: () => KeyboardShortcutsDialog.show(context),
+        ),
         _IconAction(
           icon: DeckGlyph.sliders,
           tooltip: 'Settings',
@@ -757,8 +794,7 @@ class _SidebarRowState extends State<_SidebarRow> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: DeckButton(
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 110),
@@ -809,11 +845,13 @@ class _IconActionState extends State<_IconAction> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: DeckButton(
+          label: widget.tooltip,
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 110),
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            alignment: Alignment.center,
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: _hovered

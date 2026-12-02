@@ -21,6 +21,7 @@ import 'package:deckcode/terminal/widgets/thought_block.dart';
 import 'package:deckcode/terminal/widgets/tool_call_widget.dart';
 import 'package:deckcode/theme/app_type.dart';
 import 'package:deckcode/theme/deck_icons.dart';
+import 'package:deckcode/theme/deck_button.dart';
 import 'card_deck.dart';
 import 'card_hand.dart';
 import 'card_visuals.dart';
@@ -150,6 +151,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   }
 
   bool _isTyping() {
+    if (_wildcardFocus.hasFocus || _shellFocus.hasFocus) return true;
     final ctx = FocusManager.instance.primaryFocus?.context;
     if (ctx == null) return false;
     return ctx.widget is EditableText ||
@@ -158,13 +160,14 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 
   /// Sends [prompt] to the agent as if typed, for actions like "Commit".
   void _ask(String prompt) {
-    final previous = _wildcardController.text;
-    _wildcardController.text = prompt;
-    _submitComposer(steer: false).whenComplete(() {
-      if (mounted && previous.isNotEmpty && _wildcardController.text.isEmpty) {
-        _wildcardController.text = previous;
-      }
-    });
+    final table = ref.read(cardTableControllerProvider);
+    table.playCustomPrompt(
+      prompt,
+      resolvedAgent: _resolveSelectedAgent(
+        ref.read(cardTableProvider).selectedAgentId,
+        ref.read(settingsProvider).enabledAgents,
+      ),
+    );
   }
 
   /// Opens the terminal panel and runs [command] in it.
@@ -178,9 +181,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     final opening = !ref.read(shellProvider).isOpen;
     shell.toggle();
     if (opening) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _shellFocus.requestFocus(),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _shellFocus.requestFocus();
+      });
     } else {
       _tableFocus.requestFocus();
     }
@@ -192,6 +195,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     final keyboard = HardwareKeyboard.instance;
     final mod = keyboard.isMetaPressed || keyboard.isControlPressed;
     final notifier = ref.read(cardTableControllerProvider);
+    if (_shellFocus.hasFocus && !(mod && key == LogicalKeyboardKey.backquote)) {
+      return KeyEventResult.ignored;
+    }
     if (mod && key == LogicalKeyboardKey.keyL) {
       _wildcardFocus.requestFocus();
       return KeyEventResult.handled;
@@ -202,10 +208,12 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     }
     if (mod && !keyboard.isShiftPressed && key == LogicalKeyboardKey.slash) {
       _wildcardFocus.requestFocus();
-      _wildcardController.value = const TextEditingValue(
-        text: '/',
-        selection: TextSelection.collapsed(offset: 1),
-      );
+      if (_wildcardController.text.isEmpty) {
+        _wildcardController.value = const TextEditingValue(
+          text: '/',
+          selection: TextSelection.collapsed(offset: 1),
+        );
+      }
       return KeyEventResult.handled;
     }
 
@@ -215,16 +223,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     }
     if (mod && key == LogicalKeyboardKey.enter) {
       _submitComposer(steer: true);
-      return KeyEventResult.handled;
-    }
-    if (mod &&
-        keyboard.isShiftPressed &&
-        (key == LogicalKeyboardKey.keyR || key == LogicalKeyboardKey.keyC)) {
-      _ask(
-        key == LogicalKeyboardKey.keyR
-            ? 'Review the current changes for bugs and regressions.'
-            : 'Summarize our conversation and list the decisions and open work.',
-      );
       return KeyEventResult.handled;
     }
     if (_isTyping() || mod) return KeyEventResult.ignored;
@@ -342,6 +340,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     }
     if (key != LogicalKeyboardKey.enter &&
         key != LogicalKeyboardKey.numpadEnter) {
+      return KeyEventResult.ignored;
+    }
+    final composing = _wildcardController.value.composing;
+    if (composing.isValid && !composing.isCollapsed) {
       return KeyEventResult.ignored;
     }
     final keyboard = HardwareKeyboard.instance;
@@ -601,7 +603,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   Positioned.fill(
                     child: Column(
                       children: [
-                        _buildHeader(table, enabledAgents, compact: hasRun),
+                        _buildHeader(table),
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, constraints) {
@@ -609,7 +611,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                                 return Stack(
                                   fit: StackFit.expand,
                                   children: [
-                                    tableColumn,
+                                    ExcludeFocus(
+                                      excluding: shellOpen,
+                                      child: tableColumn,
+                                    ),
                                     if (shellOpen) ...[
                                       ModalBarrier(
                                         color: Colors.black38,
@@ -718,11 +723,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   // ---------------------------------------------------------------------------
   // Header: title, deck, score, repo, agent; then the Joker rail.
 
-  Widget _buildHeader(
-    CardTableState table,
-    List<AgentConfig> enabledAgents, {
-    required bool compact,
-  }) {
+  Widget _buildHeader(CardTableState table) {
     final repo = table.repoSnapshot;
     final title = ref.watch(
       terminalProvider.select(
@@ -783,8 +784,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                           children: [...previous, ?current],
                         ),
                         child: Text(
-                          key: ValueKey(compact ? title : ''),
-                          compact ? title : 'New hand',
+                          key: ValueKey(title),
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppType.sans(
@@ -858,7 +859,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               ),
               const SizedBox(width: 10),
               Tooltip(
-                message: 'Terminal  `',
+                message: 'Toggle terminal  ⌘`',
                 waitDuration: const Duration(milliseconds: 500),
                 child: _HeaderIcon(
                   icon: DeckGlyph.terminal,
@@ -924,7 +925,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       'local' => 'Local shell',
       _ =>
         enabledAgents.where((a) => a.id == id).map((a) => a.name).firstOrNull ??
-            'Demo agent',
+            id,
     };
   }
 
@@ -3786,7 +3787,9 @@ class _HeaderIconState extends State<_HeaderIcon> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
+      child: DeckButton(
+        label: widget.active ? 'Close terminal' : 'Open terminal',
+        selected: widget.active,
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),

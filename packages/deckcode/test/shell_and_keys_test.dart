@@ -1,5 +1,10 @@
 import 'dart:io';
 import 'package:deckcode/app/app.dart';
+import 'package:deckcode/card_mode/shell_panel.dart';
+import 'package:deckcode/card_mode/composer.dart';
+import 'package:deckcode/terminal/terminal_provider.dart';
+import 'package:deckcode/theme/deck_button.dart';
+import 'package:deckcode/history/history_screen.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +40,117 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });
+
+  testWidgets(
+    'a closed draft reopens from a full-width dialog on the compact rail',
+    (tester) async {
+      tester.view.physicalSize = const Size(1040, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const App());
+      await tester.pump(const Duration(milliseconds: 500));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AppScreen)),
+      );
+      final terminal = container.read(terminalProvider.notifier);
+      final id = terminal.activeSession.id;
+      await tester.enterText(find.byType(TextField).first, 'Keep my draft');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(terminal.activeSession.id, isNot(id));
+      await tester.tap(find.byTooltip('Closed sessions'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(
+        tester.getSize(find.byType(HistoryScreen)).width,
+        greaterThan(400),
+      );
+      await tester.tap(find.text('Draft: Keep my draft'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(terminal.activeSession.id, id);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Keep my draft',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    },
+  );
+
+  testWidgets('a keyboard user can focus and activate a painted control', (
+    tester,
+  ) async {
+    var count = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeckButton(
+          label: 'Pick card',
+          onTap: () => count++,
+          child: const Text('Pick'),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(count, 2);
+    expect(find.bySemanticsLabel('Pick card'), findsOneWidget);
+  });
+
+  testWidgets(
+    'terminal history restores unsent input and a busy terminal keeps it',
+    (tester) async {
+      final entry = ShellEntry(
+        id: 1,
+        command: 'previous command',
+        startedAt: DateTime.now(),
+      );
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      final c = ProviderContainer(
+        overrides: [
+          shellProvider.overrideWithValue(
+            ShellState(cwd: '/tmp', entries: [entry], isOpen: true),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(
+            home: Scaffold(
+              body: ShellPanel(
+                focusNode: focus,
+                onPin: (_) {},
+                onAskAgent: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      final field = find.byType(TextField);
+      String input() => tester.widget<TextField>(field).controller!.text;
+      await tester.showKeyboard(field);
+      await tester.enterText(field, 'unfinished');
+      await tester.pump();
+      expect(input(), 'unfinished', reason: 'typing into the running terminal');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(input(), 'unfinished');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      expect(input(), 'previous command');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(input(), 'unfinished');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      expect(input(), 'unfinished');
+    },
+  );
 
   group('ShellNotifier', () {
     test('runs a command and captures output and exit code', () async {
@@ -148,10 +264,9 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 800));
 
-    final composer = find.byWidgetPredicate(
-      (w) =>
-          w is TextField &&
-          (w.decoration?.hintText?.startsWith('Ask') ?? false),
+    final composer = find.descendant(
+      of: find.byType(Composer),
+      matching: find.byType(TextField),
     );
     expect(composer, findsOneWidget);
     await tester.showKeyboard(composer);

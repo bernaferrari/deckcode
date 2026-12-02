@@ -1,3 +1,4 @@
+import 'package:deckcode/theme/deck_button.dart';
 import 'package:acp_client/acp_client.dart'
     show AcpConfigOption, AcpConfigValue;
 import 'package:material_ui/material_ui.dart';
@@ -69,6 +70,7 @@ class _ModelPickerState extends State<ModelPicker>
     reverseDuration: const Duration(milliseconds: 90),
   );
   bool _hovered = false;
+  FocusNode? _returnFocus;
 
   @override
   void dispose() {
@@ -78,6 +80,7 @@ class _ModelPickerState extends State<ModelPicker>
 
   void _open() {
     if (_portal.isShowing) return;
+    _returnFocus = FocusManager.instance.primaryFocus;
     _portal.show();
     _anim.forward(from: 0);
   }
@@ -85,7 +88,10 @@ class _ModelPickerState extends State<ModelPicker>
   Future<void> _close() async {
     if (!_portal.isShowing) return;
     await _anim.reverse();
-    if (mounted) _portal.hide();
+    if (!mounted) return;
+    _portal.hide();
+    if (_returnFocus?.context?.mounted == true) _returnFocus?.requestFocus();
+    _returnFocus = null;
   }
 
   PickerAgent get _agent =>
@@ -106,8 +112,8 @@ class _ModelPickerState extends State<ModelPicker>
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: DeckButton(
+        label: 'Choose agent and model. Current agent: ${agent.name}',
         onTap: _portal.isShowing ? _close : _open,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
@@ -199,32 +205,33 @@ class _ModelPickerState extends State<ModelPicker>
                   onTap: _close,
                 ),
               ),
-              Positioned(
-                left: left,
-                bottom: bottom,
-                child: FadeTransition(
-                  opacity: CurvedAnimation(
-                    parent: _anim,
-                    curve: Curves.easeOut,
-                  ),
-                  child: ScaleTransition(
-                    alignment: Alignment.bottomLeft,
-                    scale: Tween(begin: 0.97, end: 1.0).animate(
-                      CurvedAnimation(
-                        parent: _anim,
-                        curve: Curves.easeOutCubic,
-                      ),
+              Positioned.fill(
+                child: CustomSingleChildLayout(
+                  delegate: _PickerPlacement(left: left, bottom: bottom),
+                  child: FadeTransition(
+                    opacity: CurvedAnimation(
+                      parent: _anim,
+                      curve: Curves.easeOut,
                     ),
-                    child: _Panel(
-                      agents: widget.agents,
-                      agent: agent,
-                      options: widget.options,
-                      link: widget.link,
-                      linkError: widget.linkError,
-                      onRetry: widget.onRetry,
-                      onSelectAgent: widget.onSelectAgent,
-                      onSetOption: widget.onSetOption,
-                      onClose: _close,
+                    child: ScaleTransition(
+                      alignment: Alignment.bottomLeft,
+                      scale: Tween(begin: 0.97, end: 1.0).animate(
+                        CurvedAnimation(
+                          parent: _anim,
+                          curve: Curves.easeOutCubic,
+                        ),
+                      ),
+                      child: _Panel(
+                        agents: widget.agents,
+                        agent: agent,
+                        options: widget.options,
+                        link: widget.link,
+                        linkError: widget.linkError,
+                        onRetry: widget.onRetry,
+                        onSelectAgent: widget.onSelectAgent,
+                        onSetOption: widget.onSetOption,
+                        onClose: _close,
+                      ),
                     ),
                   ),
                 ),
@@ -236,6 +243,29 @@ class _ModelPickerState extends State<ModelPicker>
       child: KeyedSubtree(key: _triggerKey, child: trigger),
     );
   }
+}
+
+class _PickerPlacement extends SingleChildLayoutDelegate {
+  final double left;
+  final double bottom;
+  const _PickerPlacement({required this.left, required this.bottom});
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen().deflate(const EdgeInsets.all(8));
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    left.clamp(
+      8.0,
+      (size.width - childSize.width - 8).clamp(8.0, double.infinity),
+    ),
+    (size.height - bottom - childSize.height).clamp(8.0, double.infinity),
+  );
+
+  @override
+  bool shouldRelayout(_PickerPlacement old) =>
+      old.left != left || old.bottom != bottom;
 }
 
 class _Panel extends StatefulWidget {
@@ -266,6 +296,7 @@ class _Panel extends StatefulWidget {
 }
 
 class _PanelState extends State<_Panel> {
+  final _panelFocus = FocusScopeNode(debugLabel: 'Agent and model picker');
   final _search = TextEditingController();
   late final _searchFocus = FocusNode(
     onKeyEvent: (node, event) => _onKey(node, event, _model, _shown),
@@ -293,7 +324,12 @@ class _PanelState extends State<_Panel> {
     });
     _searchFocus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _searchFocus.requestFocus();
+      if (!mounted) return;
+      if (_searchFocus.context != null) {
+        _searchFocus.requestFocus();
+      } else {
+        _panelFocus.requestFocus();
+      }
     });
   }
 
@@ -310,6 +346,7 @@ class _PanelState extends State<_Panel> {
   void dispose() {
     _search.dispose();
     _searchFocus.dispose();
+    _panelFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -325,6 +362,15 @@ class _PanelState extends State<_Panel> {
             (v.group?.toLowerCase().contains(q) ?? false))
           v,
     ];
+  }
+
+  void _pickAgent(String id) {
+    if (id != widget.agent.id) widget.onSelectAgent(id);
+    if (id == 'demo' || id == 'local') {
+      widget.onClose();
+    } else if (_searchFocus.context != null) {
+      _searchFocus.requestFocus();
+    }
   }
 
   void _pickModel(AcpConfigOption model, AcpConfigValue value) {
@@ -411,7 +457,8 @@ class _PanelState extends State<_Panel> {
     _shown = shown;
     final hasSide = effort != null || others.isNotEmpty;
 
-    return Focus(
+    return FocusScope(
+      node: _panelFocus,
       onKeyEvent: (node, event) => _onKey(node, event, model, shown),
       child: Material(
         type: MaterialType.transparency,
@@ -447,9 +494,7 @@ class _PanelState extends State<_Panel> {
                     link: widget.link,
                     error: widget.linkError,
                     onRetry: widget.onRetry,
-                    onSelect: (id) {
-                      if (id != widget.agent.id) widget.onSelectAgent(id);
-                    },
+                    onSelect: _pickAgent,
                   )
                 : SizedBox(
                     height: _panelHeight,
@@ -460,10 +505,7 @@ class _PanelState extends State<_Panel> {
                         _Rail(
                           agents: widget.agents,
                           selectedId: widget.agent.id,
-                          onSelect: (id) {
-                            if (id != widget.agent.id) widget.onSelectAgent(id);
-                            _searchFocus.requestFocus();
-                          },
+                          onSelect: _pickAgent,
                         ),
                         const VerticalDivider(
                           width: 1,
@@ -679,8 +721,7 @@ class _AgentRowState extends State<_AgentRow> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: DeckButton(
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
@@ -821,8 +862,7 @@ class _RailItemState extends State<_RailItem> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: DeckButton(
           onTap: widget.onTap,
           child: SizedBox(
             height: 44,
@@ -895,8 +935,7 @@ class _ModelRow extends StatelessWidget {
     final row = MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => onHover(),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: DeckButton(
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 80),
@@ -1240,8 +1279,7 @@ class _SegmentButton extends StatelessWidget {
     // Segments share the width equally, so the switch spans the column.
     final button = MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: DeckButton(
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
@@ -1311,8 +1349,7 @@ class _SideRowState extends State<_SideRow> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: DeckButton(
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 80),

@@ -125,17 +125,19 @@ class Terminal extends _$Terminal {
 
   Future<void> _writeSessions() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!ref.mounted) return;
+      final snapshot = state;
       // Only sessions something happened in are kept.
-      final kept = state.sessions.where((s) => !s.isBlank).toList();
+      final kept = snapshot.sessions.where((s) => !s.isBlank);
       final sessionsJson = jsonEncode([
         for (final session in kept) session.toJson(),
-        for (final session in state.closedSessions)
+        for (final session in snapshot.closedSessions)
           {...session.toJson(), 'closed': true},
       ]);
-      await prefs.setString('sessions_v2', sessionsJson);
-      await prefs.setString('active_session_id', state.activeSessionId);
+      final prefs = await SharedPreferences.getInstance();
+      await Future.wait([
+        prefs.setString('sessions_v2', sessionsJson),
+        prefs.setString('active_session_id', snapshot.activeSessionId),
+      ]);
     } catch (e) {
       print('Failed to save sessions: $e');
     }
@@ -238,12 +240,21 @@ class Terminal extends _$Terminal {
   }
 
   void closeSession(String sessionId) {
-    if (state.sessions.length <= 1) return;
-
+    final closing = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (closing == null || (state.sessions.length == 1 && closing.isBlank)) {
+      return;
+    }
     _disconnect(sessionId);
-
-    final closing = state.sessions.firstWhere((s) => s.id == sessionId);
     final remaining = state.sessions.where((s) => s.id != sessionId).toList();
+    if (remaining.isEmpty) {
+      remaining.add(
+        Session(
+          id: const Uuid().v4(),
+          name: 'New session',
+          workingDirectory: closing.workingDirectory,
+        ),
+      );
+    }
     var activeId = state.activeSessionId;
     if (activeId == sessionId) {
       activeId = (List.of(
@@ -270,6 +281,12 @@ class Terminal extends _$Terminal {
 
   void selectAgent(String sessionId, String agentId) {
     _applySessionUpdate(sessionId, (s) => s.copyWith(selectedAgentId: agentId));
+  }
+
+  void setDraft(String sessionId, String text) {
+    final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (session == null || session.draft == text) return;
+    _applySessionUpdate(sessionId, (s) => s.copyWith(draft: text));
   }
 
   void renameSession(String sessionId, String title) {

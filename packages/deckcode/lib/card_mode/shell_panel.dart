@@ -33,6 +33,7 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
   final _scroll = ScrollController();
   final _pinned = <int>{};
   int _historyIndex = -1;
+  String _pendingInput = '';
 
   @override
   void dispose() {
@@ -42,7 +43,12 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
   }
 
   void _submit() {
-    final text = _input.text;
+    final text = _input.text.trim();
+    if (text.isEmpty || ref.read(shellProvider).isRunning) {
+      widget.focusNode.requestFocus();
+      return;
+    }
+    _pendingInput = '';
     _input.clear();
     _historyIndex = -1;
     ref.read(shellControllerProvider).run(text);
@@ -59,14 +65,15 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
         .reversed
         .toList();
     if (event.logicalKey == LogicalKeyboardKey.arrowUp && commands.isNotEmpty) {
+      if (_historyIndex < 0) _pendingInput = _input.text;
       _historyIndex = (_historyIndex + 1).clamp(0, commands.length - 1);
       _setInput(commands[_historyIndex]);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      _historyIndex -= 1;
-      _setInput(_historyIndex < 0 ? '' : commands[_historyIndex]);
-      if (_historyIndex < 0) _historyIndex = -1;
+      if (_historyIndex < 0 || commands.isEmpty) return KeyEventResult.handled;
+      _historyIndex = (_historyIndex - 1).clamp(-1, commands.length - 1);
+      _setInput(_historyIndex < 0 ? _pendingInput : commands[_historyIndex]);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.keyC &&
@@ -199,12 +206,15 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
                         contentPadding: const EdgeInsets.symmetric(
                           vertical: 11,
                         ),
-                        hintText: shell.isRunning ? 'running…' : 'flutter test',
+                        hintText: shell.isRunning
+                            ? 'Command running…'
+                            : 'Enter a command',
                         hintStyle: AppType.mono(
                           size: 12.5,
-                          color: CardVisuals.chalk.withValues(alpha: 0.2),
+                          color: CardVisuals.chalkMuted,
                         ),
                       ),
+                      onChanged: (_) => _historyIndex = -1,
                       onSubmitted: (_) => _submit(),
                     ),
                   ),

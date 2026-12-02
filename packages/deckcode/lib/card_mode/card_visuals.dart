@@ -106,7 +106,7 @@ abstract final class CardVisuals {
   // Chalk: text and rules drawn on the felt
   static const Color chalk = Color(0xFFEEE7D5);
   static Color get chalkMuted => chalk.withValues(alpha: 0.78);
-  static Color get chalkFaint => chalk.withValues(alpha: 0.56);
+  static Color get chalkFaint => chalk.withValues(alpha: 0.70);
   static Color get rule => chalk.withValues(alpha: 0.13);
 
   // Card stock and inks

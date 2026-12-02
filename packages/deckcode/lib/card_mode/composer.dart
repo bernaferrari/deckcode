@@ -1,3 +1,4 @@
+import 'package:deckcode/theme/deck_button.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -86,7 +87,10 @@ class Composer extends StatelessWidget {
 
   String get _hint {
     if (busy) return 'Queue a follow-up for $agentLabel';
-    if (cards.isNotEmpty) return 'Add a note, or just send';
+    if (cards.isNotEmpty) return 'Add a note to this hand (optional)';
+    if (agentLabel == 'Demo agent') {
+      return 'Try a simulated turn. Type a request or pick cards.';
+    }
     return 'Ask $agentLabel anything, or pick a few cards';
   }
 
@@ -208,31 +212,32 @@ class Composer extends StatelessWidget {
                                       ),
                                     ),
                             ),
-                            TextField(
-                              controller: controller,
-                              focusNode: focusNode,
-                              minLines: 1,
-                              maxLines: 6,
-                              cursorColor: CardVisuals.inkBlack,
-                              cursorWidth: 1.5,
-                              style: AppType.sans(
-                                size: 14,
-                                color: CardVisuals.inkBlack,
-                              ).copyWith(height: 1.45),
-                              decoration: InputDecoration(
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                filled: false,
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 6,
-                                ),
-                                hintText: _hint,
-                                hintStyle: AppType.sans(
+                            Semantics(
+                              label: 'Message to agent',
+                              child: TextField(
+                                controller: controller,
+                                focusNode: focusNode,
+                                minLines: 1,
+                                maxLines: 6,
+                                cursorColor: CardVisuals.inkBlack,
+                                cursorWidth: 1.5,
+                                style: AppType.sans(
                                   size: 14,
-                                  color: CardVisuals.inkMutedOnStock.withValues(
-                                    alpha: 0.75,
+                                  color: CardVisuals.inkBlack,
+                                ).copyWith(height: 1.45),
+                                decoration: InputDecoration(
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  filled: false,
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                  ),
+                                  hintText: _hint,
+                                  hintStyle: AppType.sans(
+                                    size: 14,
+                                    color: CardVisuals.inkMutedOnStock,
                                   ),
                                 ),
                               ),
@@ -341,8 +346,8 @@ class _CardChip extends StatelessWidget {
     // The whole chip puts the card back, not only its "x".
     final chip = MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: DeckButton(
+        label: 'Remove ${card.title} from hand',
         onTap: onRemove,
         child: CardChipFace(card: card, onRemove: onRemove),
       ),
@@ -478,8 +483,7 @@ class _InkLinkState extends State<_InkLink> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: DeckButton(
         onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -545,17 +549,22 @@ class _PokerChipButtonState extends State<PokerChipButton>
   bool _pressed = false;
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.spinning) _spin.repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncSpin();
   }
 
   @override
   void didUpdateWidget(PokerChipButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.spinning && !_spin.isAnimating) {
+    _syncSpin();
+  }
+
+  void _syncSpin() {
+    final spin = widget.spinning && !MediaQuery.disableAnimationsOf(context);
+    if (spin && !_spin.isAnimating) {
       _spin.repeat();
-    } else if (!widget.spinning && _spin.isAnimating) {
+    } else if (!spin && _spin.isAnimating) {
       _spin.stop();
     }
   }
@@ -570,7 +579,10 @@ class _PokerChipButtonState extends State<PokerChipButton>
   void _tap() {
     if (widget.mode == ChipMode.idle) return;
     HapticFeedback.mediumImpact();
-    if (widget.mode != ChipMode.stop) _toss.forward(from: 0);
+    if (widget.mode != ChipMode.stop &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _toss.forward(from: 0);
+    }
     widget.onTap();
   }
 
@@ -583,10 +595,10 @@ class _PokerChipButtonState extends State<PokerChipButton>
       ChipMode.queue => (
         const Color(0xFF2F5E8C),
         DeckGlyph.plus,
-        'Queue it. It plays when this turn ends',
+        'Add to queue',
       ),
       ChipMode.send => (CardVisuals.inkRed, DeckGlyph.arrowUp, 'Send'),
-      ChipMode.idle => (CardVisuals.stockEdge, DeckGlyph.arrowUp, ''),
+      ChipMode.idle => (CardVisuals.stockEdge, DeckGlyph.arrowUp, 'Send'),
     };
     const swap = Duration(milliseconds: 180);
     final glyphColor = enabled
@@ -605,11 +617,12 @@ class _PokerChipButtonState extends State<PokerChipButton>
           _hovered = false;
           _pressed = false;
         }),
-        child: GestureDetector(
+        child: DeckButton(
+          label: tip,
           onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
           onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
           onTapCancel: () => setState(() => _pressed = false),
-          onTap: _tap,
+          onTap: enabled ? _tap : null,
           child: AnimatedScale(
             scale: _pressed ? 0.9 : (_hovered && enabled ? 1.06 : 1),
             duration: const Duration(milliseconds: 140),
@@ -761,11 +774,9 @@ class _QueueTray extends StatelessWidget {
               // is queued and how to get it going.
               Expanded(
                 child: Text(
-                  busy && !paused
-                      ? 'Up next, when this turn ends'
-                      : (queue.length == 1
-                            ? 'Queued'
-                            : '${queue.length} queued'),
+                  paused
+                      ? 'Queue paused · ${queue.length} waiting'
+                      : 'Up next · ${queue.length} queued',
                   style: AppType.sans(
                     size: 11.5,
                     weight: FontWeight.w500,
@@ -773,7 +784,7 @@ class _QueueTray extends StatelessWidget {
                   ),
                 ),
               ),
-              if (paused) _InkLink(label: 'Play queue', onTap: onResume),
+              if (paused) _InkLink(label: 'Resume queue', onTap: onResume),
             ],
           ),
           for (final play in queue)
@@ -790,7 +801,7 @@ class _QueueTray extends StatelessWidget {
   }
 }
 
-class _QueueRow extends StatefulWidget {
+class _QueueRow extends StatelessWidget {
   final QueuedPlay play;
   final String sendLabel;
   final VoidCallback onSendNow;
@@ -805,59 +816,37 @@ class _QueueRow extends StatefulWidget {
   });
 
   @override
-  State<_QueueRow> createState() => _QueueRowState();
-}
-
-class _QueueRowState extends State<_QueueRow> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final play = widget.play;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: SizedBox(
-        height: 26,
-        child: Row(
-          children: [
-            const SizedBox(width: 19),
-            for (final card in play.cards.take(4))
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: SuitPip(
-                  suit: card.suit,
-                  size: 8,
-                  color: CardVisuals.ink(card.suit),
-                ),
-              ),
-            if (play.cards.isNotEmpty) const SizedBox(width: 2),
-            Expanded(
-              child: Text(
-                [play.label, ?play.note].join('  ·  '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.sans(size: 12.5, color: CardVisuals.inkBlack),
+    return SizedBox(
+      height: 26,
+      child: Row(
+        children: [
+          const SizedBox(width: 19),
+          for (final card in play.cards.take(4))
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: SuitPip(
+                suit: card.suit,
+                size: 8,
+                color: CardVisuals.ink(card.suit),
               ),
             ),
-            AnimatedOpacity(
-              opacity: _hovered ? 1 : 0,
-              duration: const Duration(milliseconds: 120),
-              child: IgnorePointer(
-                ignoring: !_hovered,
-                child: _InkLink(
-                  label: widget.sendLabel,
-                  onTap: widget.onSendNow,
-                ),
-              ),
+          if (play.cards.isNotEmpty) const SizedBox(width: 2),
+          Expanded(
+            child: Text(
+              [play.label, ?play.note].join('  ·  '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.sans(size: 12.5, color: CardVisuals.inkBlack),
             ),
-            _InkIconButton(
-              glyph: DeckGlyph.close,
-              tooltip: 'Remove from queue',
-              onTap: widget.onRemove,
-            ),
-          ],
-        ),
+          ),
+          _InkLink(label: sendLabel, onTap: onSendNow),
+          _InkIconButton(
+            glyph: DeckGlyph.close,
+            tooltip: 'Remove from queue',
+            onTap: onRemove,
+          ),
+        ],
       ),
     );
   }
@@ -886,7 +875,8 @@ class _AddChipState extends State<_AddChip> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
+        child: DeckButton(
+          label: 'Add a card from the deck',
           onTap: widget.onTap,
           child: CustomPaint(
             painter: _DashedRRect(

@@ -106,6 +106,51 @@ void main() {
     expect(find.text('Reasoning'), findsNothing);
   });
 
+  testWidgets(
+    'the agent list stays on screen and can be dismissed from the keyboard',
+    (tester) async {
+      tester.view.physicalSize = const Size(1040, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomRight,
+              child: ModelPicker(
+                agents: const [
+                  PickerAgent(id: 'demo', name: 'Demo agent'),
+                  PickerAgent(id: 'local', name: 'Local shell'),
+                ],
+                selectedAgentId: 'demo',
+                options: const [],
+                link: PickerLink.none,
+                onSelectAgent: (_) {},
+                onSetOption: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      final shell = find.text('Local shell');
+      expect(shell, findsOneWidget);
+      expect(tester.getRect(shell).right, lessThan(1040));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(shell, findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(shell, findsOneWidget);
+      await tester.tap(shell);
+      await tester.pumpAndSettle();
+      expect(shell, findsNothing);
+    },
+  );
+
   testWidgets('hovering rows and the trigger does not throw', (tester) async {
     await open(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);

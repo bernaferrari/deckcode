@@ -92,19 +92,19 @@ class AppShortcuts {
 
 /// All available shortcuts with descriptions
 final List<(String, String, SingleActivator)> allShortcuts = [
-  ('New Session', 'Create a new chat session', AppShortcuts.newSession),
+  ('New session', 'Create a new chat session', AppShortcuts.newSession),
   (
-    'Close Session',
+    'Close session',
     'Move this conversation to Closed sessions',
     AppShortcuts.closeSession,
   ),
   ('Settings', 'Open settings', AppShortcuts.settings),
-  ('Toggle Sidebar', 'Show/hide sidebar', AppShortcuts.toggleSidebar),
-  ('Previous Session', 'Switch to previous session', AppShortcuts.prevSession),
-  ('Next Session', 'Switch to next session', AppShortcuts.nextSession),
-  ('Focus Input', 'Focus the command input', AppShortcuts.focusInput),
-  ('Slash Commands', 'Type a slash command', AppShortcuts.slashCommand),
-  ('Clear Input', 'Clear the input field', AppShortcuts.clearInput),
+  ('Toggle sidebar', 'Show/hide sidebar', AppShortcuts.toggleSidebar),
+  ('Previous session', 'Switch to previous session', AppShortcuts.prevSession),
+  ('Next session', 'Switch to next session', AppShortcuts.nextSession),
+  ('Focus input', 'Focus the command input', AppShortcuts.focusInput),
+  ('Slash commands', 'Type a slash command', AppShortcuts.slashCommand),
+  ('Clear input', 'Clear the input field', AppShortcuts.clearInput),
   ('Review', 'Ask agent to review changes', AppShortcuts.review),
-  ('Compact', 'Summarize conversation', AppShortcuts.compact),
+  ('Summarize', 'Summarize the conversation', AppShortcuts.compact),
 ];

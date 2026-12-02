@@ -42,7 +42,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'Keyboard Shortcuts',
+                    'Keyboard shortcuts',
                     style: TextStyle(
                       fontFamily: 'PlexSans',
                       fontSize: 20,
@@ -52,6 +52,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                   ),
                   const Spacer(),
                   IconButton(
+                    tooltip: 'Close keyboard shortcuts',
                     icon: const DeckIcon(DeckGlyph.close, size: 18),
                     onPressed: () => Navigator.pop(context),
                     iconSize: 20,
@@ -64,9 +65,9 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                    _buildSection(context, 'Deckcode Table', [
+                    _buildSection(context, 'At the table', [
                       (
-                        'Play Hand',
+                        'Play hand or send',
                         'Send the selected cards or typed prompt',
                         const SingleActivator(LogicalKeyboardKey.enter),
                       ),
@@ -79,12 +80,40 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                         ),
                       ),
                       (
-                        'Clear Selection',
-                        'Deselect stacked cards in hand',
+                        'Stop or clear',
+                        'Stop the current turn, or clear selected cards when idle',
                         const SingleActivator(LogicalKeyboardKey.escape),
                       ),
                     ]),
-                    _buildSection(context, 'Session Management', [
+                    _buildSection(context, 'Cards and terminal', [
+                      (
+                        'Open deck',
+                        'Find a card to add to your hand',
+                        const SingleActivator(LogicalKeyboardKey.keyB),
+                      ),
+                      (
+                        'Redraw hand',
+                        'Draw a new set of cards',
+                        const SingleActivator(LogicalKeyboardKey.keyR),
+                      ),
+                      (
+                        'Open terminal',
+                        'Open or close the project terminal',
+                        const SingleActivator(
+                          LogicalKeyboardKey.backquote,
+                          meta: true,
+                        ),
+                      ),
+                      (
+                        'New line',
+                        'Add a line while writing a prompt',
+                        const SingleActivator(
+                          LogicalKeyboardKey.enter,
+                          shift: true,
+                        ),
+                      ),
+                    ]),
+                    _buildSection(context, 'Sessions', [
                       allShortcuts[0], // New Session
                       allShortcuts[1], // Close Session
                     ]),
@@ -99,7 +128,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                       allShortcuts[7], // Slash Commands
                       allShortcuts[8], // Clear Input
                     ]),
-                    _buildSection(context, 'Quick Actions', [
+                    _buildSection(context, 'Quick actions', [
                       allShortcuts[9], // Review
                       allShortcuts[10], // Compact
                     ]),

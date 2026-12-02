@@ -20,6 +20,7 @@ class UsageScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
+        leading: const CloseButton(),
         backgroundColor: scheme.surface,
         title: Text(
           'Usage',

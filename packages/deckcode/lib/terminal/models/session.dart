@@ -38,6 +38,7 @@ class Session extends Equatable {
 
   /// What the session is about, taken from its first prompt.
   final String? title;
+  final String draft;
 
   /// Modes the connected agent offers (live only, not persisted).
   final List<AcpMode> modes;
@@ -62,6 +63,7 @@ class Session extends Equatable {
     DateTime? lastActive,
     this.workingDirectory,
     this.title,
+    this.draft = '',
     this.modes = const [],
     this.currentModeId,
     this.agentCommands = const [],
@@ -73,11 +75,19 @@ class Session extends Equatable {
   /// Nothing sent and not named yet: a session only becomes real once you do
   /// something in it. Blank sessions are not saved or listed, and a new one
   /// replaces them rather than piling up.
-  bool get isBlank => title == null && !history.any((m) => m is UserMessage);
+  bool get isBlank =>
+      title == null &&
+      draft.trim().isEmpty &&
+      !history.any((m) => m is UserMessage);
 
   /// The label shown for this session in lists.
   String get displayTitle => stripRuleCount(
-    title ?? (history.isEmpty ? 'New session' : name),
+    title ??
+        (draft.trim().isNotEmpty
+            ? 'Draft: ${draft.trim().split('\n').first}'
+            : history.isEmpty
+            ? 'New session'
+            : name),
   ).replaceFirst(_contextSuffix, '');
 
   /// The permission request the agent is currently waiting on, if any.
@@ -101,6 +111,7 @@ class Session extends Equatable {
     statusMessage,
     workingDirectory,
     title,
+    draft,
     modes,
     currentModeId,
     agentCommands,
@@ -121,6 +132,7 @@ class Session extends Equatable {
     DateTime? lastActive,
     String? workingDirectory,
     String? title,
+    String? draft,
     List<AcpMode>? modes,
     String? currentModeId,
     List<String>? agentCommands,
@@ -139,6 +151,7 @@ class Session extends Equatable {
       lastActive: lastActive ?? this.lastActive,
       workingDirectory: workingDirectory ?? this.workingDirectory,
       title: title ?? this.title,
+      draft: draft ?? this.draft,
       modes: modes ?? this.modes,
       currentModeId: currentModeId ?? this.currentModeId,
       agentCommands: agentCommands ?? this.agentCommands,
@@ -159,6 +172,7 @@ class Session extends Equatable {
     'lastActive': lastActive.toIso8601String(),
     'workingDirectory': workingDirectory,
     'title': title,
+    if (draft.isNotEmpty) 'draft': draft,
   };
 
   factory Session.fromJson(Map<String, dynamic> json) {
@@ -186,6 +200,7 @@ class Session extends Equatable {
           : DateTime.now(),
       workingDirectory: json['workingDirectory'] as String?,
       title: json['title'] as String?,
+      draft: json['draft'] as String? ?? '',
     );
   }
 }

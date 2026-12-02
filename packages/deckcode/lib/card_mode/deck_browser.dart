@@ -1,3 +1,4 @@
+import 'package:deckcode/theme/deck_button.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -642,8 +643,8 @@ class _DeckCardState extends State<_DeckCard> {
         },
         // Opaque: the card face inside ignores the pointer, so the tile
         // itself must take the tap.
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: DeckButton(
+          label: widget.card.title,
           onTap: () {
             // Where the card sits, so it can fly from here to the table.
             final box = _cardKey.currentContext?.findRenderObject();
@@ -829,7 +830,8 @@ class _FilterChipState extends State<_FilterChip> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
+      child: DeckButton(
+        selected: widget.selected,
         onTapDown: (_) => setState(() => _pressed = true),
         onTapCancel: () => setState(() => _pressed = false),
         onTap: () {

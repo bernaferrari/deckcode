@@ -1,3 +1,4 @@
+import 'package:deckcode/theme/deck_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
@@ -112,7 +113,7 @@ class PermissionSlip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'May I?',
+                'Agent permission request',
                 style: AppType.serif(
                   size: 12.5,
                   italic: true,
@@ -207,7 +208,8 @@ class _SlipButtonState extends State<_SlipButton> {
         _hovered = false;
         _pressed = false;
       }),
-      child: GestureDetector(
+      child: DeckButton(
+        label: option.name,
         onTapDown: (_) => setState(() => _pressed = true),
         onTapCancel: () => setState(() => _pressed = false),
         onTapUp: (_) => setState(() => _pressed = false),

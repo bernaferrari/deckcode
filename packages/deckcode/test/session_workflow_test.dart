@@ -126,6 +126,41 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
+  test(
+    'unsent drafts survive switching, closing the last session and restarting',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final c = ProviderContainer();
+      c.listen(terminalProvider, (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+      final terminal = c.read(terminalProvider.notifier);
+      final original = terminal.activeSession.id;
+      c.read(cardTableControllerProvider).draft = 'My unfinished question';
+      await terminal.createSession('New session');
+      expect(terminal.activeSession.id, isNot(original));
+      terminal.switchSession(original);
+      expect(
+        c.read(cardTableControllerProvider).draft,
+        'My unfinished question',
+      );
+      expect(c.read(terminalProvider).sessions, hasLength(1));
+      terminal.closeSession(original);
+      expect(terminal.activeSession.isBlank, isTrue);
+      expect(c.read(terminalProvider).closedSessions.single.id, original);
+      await Future<void>.delayed(Duration.zero);
+      c.dispose();
+      final next = ProviderContainer();
+      addTearDown(next.dispose);
+      next.listen(terminalProvider, (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+      next.read(terminalProvider.notifier).reopenSession(original);
+      expect(
+        next.read(cardTableControllerProvider).draft,
+        'My unfinished question',
+      );
+    },
+  );
+
   test('saved Minimal Diff preference survives a new table', () async {
     SharedPreferences.setMockInitialValues({
       'deckcode.progress.v1': jsonEncode({

@@ -1,3 +1,4 @@
+import 'package:deckcode/theme/deck_button.dart';
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
@@ -51,8 +52,8 @@ class _GoalBarState extends State<GoalBar> with SingleTickerProviderStateMixin {
   );
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     _sync();
   }
 
@@ -69,12 +70,13 @@ class _GoalBarState extends State<GoalBar> with SingleTickerProviderStateMixin {
         const Duration(seconds: 1),
         (_) => setState(() {}),
       );
-      _spin.repeat();
     } else if (!running && _tick != null) {
       _tick?.cancel();
       _tick = null;
-      _spin.stop();
     }
+    final spin = running && !MediaQuery.disableAnimationsOf(context);
+    if (spin && !_spin.isAnimating) _spin.repeat();
+    if (!spin && _spin.isAnimating) _spin.stop();
   }
 
   @override
@@ -453,7 +455,8 @@ class _SuggestedGoalState extends State<SuggestedGoal> {
             cursor: SystemMouseCursors.click,
             onEnter: (_) => setState(() => _hovered = true),
             onExit: (_) => setState(() => _hovered = false),
-            child: GestureDetector(
+            child: DeckButton(
+              label: 'Start goal: ${goal.title}',
               onTap: () {
                 HapticFeedback.mediumImpact();
                 widget.onStart();
@@ -572,7 +575,8 @@ class _BarActionState extends State<_BarAction> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
+        child: DeckButton(
+          label: widget.tooltip,
           onTap: () {
             HapticFeedback.selectionClick();
             widget.onTap();
