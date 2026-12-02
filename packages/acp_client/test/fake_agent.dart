@@ -26,6 +26,7 @@ void update(String sessionId, Map<String, dynamic> u) => send({
 Future<void> main() async {
   final needsAuth = Platform.environment['FAKE_NEEDS_AUTH'] == '1';
   var authed = false;
+  Object? waitingTurn;
 
   await for (final line
       in stdin.transform(utf8.decoder).transform(const LineSplitter())) {
@@ -105,7 +106,54 @@ Future<void> main() async {
         }
       case 'session/set_mode':
         send({'jsonrpc': '2.0', 'id': id, 'result': {}});
+      case 'session/cancel':
+        if (waitingTurn != null) {
+          final sid = msg['params']['sessionId'] as String;
+          update(sid, {
+            'sessionUpdate': 'agent_message_chunk',
+            'content': {'type': 'text', 'text': 'late cancelled text'},
+          });
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          send({
+            'jsonrpc': '2.0',
+            'id': waitingTurn,
+            'result': {'stopReason': 'cancelled'},
+          });
+          waitingTurn = null;
+        }
       case 'session/prompt':
+        if (Platform.environment['FAKE_WAITING_TURN'] == '1') {
+          final sid = msg['params']['sessionId'] as String;
+          waitingTurn = id;
+          update(sid, {
+            'sessionUpdate': 'agent_message_chunk',
+            'content': {'type': 'text', 'text': 'Progress so far'},
+          });
+          update(sid, {
+            'sessionUpdate': 'tool_call',
+            'toolCallId': 'pending-tool',
+            'title': 'Read note',
+            'status': 'in_progress',
+          });
+          unawaited(
+            request('session/request_permission', {
+              'sessionId': sid,
+              'toolCall': {'toolCallId': 'pending-tool'},
+              'options': [
+                {
+                  'optionId': 'once',
+                  'name': 'Allow once',
+                  'kind': 'allow_once',
+                },
+              ],
+            }),
+          );
+          if (Platform.environment['FAKE_CRASH'] == '1') {
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+            exit(17);
+          }
+          break;
+        }
         if (Platform.environment['FAKE_STOP_REASON'] case final reason?) {
           final params = msg['params'] as Map;
           update(params['sessionId'] as String, {

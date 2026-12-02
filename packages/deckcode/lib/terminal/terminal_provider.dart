@@ -25,8 +25,10 @@ class Terminal extends _$Terminal {
   final Map<String, StreamSubscription<Map<String, dynamic>>> _subscriptions =
       {};
   final Map<String, Completer<String?>> _permissionWaiters = {};
-  final Map<String, DateTime> _commandStartTimes = {};
-  Timer? _saveDebouncer;
+  // A running prompt stays in this map until it settles. Its timestamp is
+  // consumed by the first answer chunk to record time to first response.
+  final Map<String, DateTime?> _runningPrompts = {};
+  Timer? _saveTimer;
   final Map<String, String> _previousConversation = {};
   final Map<String, int> _promptGeneration = {};
 
@@ -37,7 +39,7 @@ class Terminal extends _$Terminal {
   @override
   TerminalState build() {
     ref.onDispose(() {
-      _saveDebouncer?.cancel();
+      _saveTimer?.cancel();
       for (final sub in _subscriptions.values) {
         unawaited(sub.cancel());
       }
@@ -116,11 +118,16 @@ class Terminal extends _$Terminal {
   }
 
   void _save({bool immediate = false}) {
-    _saveDebouncer?.cancel();
     if (immediate) {
+      _saveTimer?.cancel();
+      _saveTimer = null;
       unawaited(_writeSessions());
     } else {
-      _saveDebouncer = Timer(const Duration(seconds: 1), _writeSessions);
+      // A continuous stream must still reach disk while the agent is busy.
+      _saveTimer ??= Timer(const Duration(seconds: 1), () {
+        _saveTimer = null;
+        unawaited(_writeSessions());
+      });
     }
   }
 
@@ -131,7 +138,11 @@ class Terminal extends _$Terminal {
       // Only sessions something happened in are kept.
       final kept = snapshot.sessions.where((s) => !s.isBlank);
       final sessionsJson = jsonEncode([
-        for (final session in kept) session.toJson(),
+        for (final session in kept)
+          {
+            ...session.toJson(),
+            if (_runningPrompts.containsKey(session.id)) 'turnInProgress': true,
+          },
         for (final session in snapshot.closedSessions)
           {...session.toJson(), 'closed': true},
       ]);
@@ -315,6 +326,7 @@ class Terminal extends _$Terminal {
 
   Future<void> _disconnect(String sessionId) async {
     _previousConversation.remove(sessionId);
+    _runningPrompts.remove(sessionId);
     _promptGeneration.update(sessionId, (n) => n + 1, ifAbsent: () => 1);
     final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
     for (final m
@@ -485,9 +497,8 @@ class Terminal extends _$Terminal {
       if (adapter case final AcpConnection connection) {
         connection.exitCode?.then((code) {
           if (_adapters[targetId] != connection) return;
-          _adapters.remove(targetId);
-          _handlers.remove(targetId);
-          _subscriptions.remove(targetId)?.cancel();
+          // Retire this adapter and dismiss its pending permission slips.
+          unawaited(_disconnect(targetId));
           final why = _lastMeaningfulLine(connection.recentStderr) ?? '';
           _applySessionUpdate(
             targetId,
@@ -499,6 +510,7 @@ class Terminal extends _$Terminal {
                 _system(
                   '$agentName stopped (exit $code)${why.isEmpty ? '' : ': $why'}',
                   StatusType.error,
+                  endsTurnEarly: true,
                 ),
               ],
             ),
@@ -542,8 +554,9 @@ class Terminal extends _$Terminal {
       if (text != null && text.isNotEmpty) {
         ref.read(usageProvider.notifier).trackAgentMessage(text);
       }
-      final startTime = _commandStartTimes.remove(targetId);
+      final startTime = _runningPrompts[targetId];
       if (startTime != null) {
+        _runningPrompts[targetId] = null;
         thinkingDuration = DateTime.now().difference(startTime);
       }
     }
@@ -787,7 +800,8 @@ class Terminal extends _$Terminal {
       if (m.isPending) resolvePermission(m.id, null);
     }
     _promptGeneration.update(currentId, (n) => n + 1, ifAbsent: () => 1);
-    final interrupted = _commandStartTimes.remove(currentId) != null;
+    final interrupted = _runningPrompts.containsKey(currentId);
+    _runningPrompts.remove(currentId);
     _applySessionUpdate(
       currentId,
       (s) => s.copyWith(
@@ -800,7 +814,28 @@ class Terminal extends _$Terminal {
             : s.history,
       ),
     );
-    await _adapters[currentId]?.cancel();
+    final adapter = _adapters[currentId];
+    if (session.connectionState == ConnectionState.connecting) {
+      _connectGen.update(currentId, (n) => n + 1, ifAbsent: () => 1);
+    } else {
+      try {
+        await adapter?.cancel();
+        return;
+      } on TimeoutException {
+        // An unresponsive agent must be replaced before the next prompt.
+      } on AcpError {
+        // The process may have exited during cancellation.
+      }
+    }
+    if (!ref.mounted || !identical(_adapters[currentId], adapter)) return;
+    _applySessionUpdate(
+      currentId,
+      (s) => s.copyWith(
+        connectionState: ConnectionState.disconnected,
+        clearStatus: true,
+      ),
+    );
+    await _disconnect(currentId);
   }
 
   /// Returns `false` when the turn could not run or ended in an error.
@@ -1135,12 +1170,11 @@ class Terminal extends _$Terminal {
 
     ref.read(usageProvider.notifier).trackUserMessage(input);
 
-    // Record start time
-    _commandStartTimes[currentId] = DateTime.now();
-
     if (adapter != null &&
         session.isConnected &&
         identical(_adapters[currentId], adapter)) {
+      _runningPrompts[currentId] = DateTime.now();
+      _save(immediate: true);
       var ok = true;
       try {
         // Show processing indicator via statusMessage, NOT history
@@ -1279,8 +1313,9 @@ class Terminal extends _$Terminal {
         );
       } finally {
         if (current()) {
-          _commandStartTimes.remove(currentId);
+          _runningPrompts.remove(currentId);
           _applySessionUpdate(currentId, (s) => s.copyWith(clearStatus: true));
+          _save(immediate: true);
         }
       }
       return ok;

@@ -1,5 +1,6 @@
 import 'package:acp_client/acp_client.dart' show AcpConfigOption, AcpMode;
 import 'package:equatable/equatable.dart';
+import '../widgets/status_message.dart' show StatusType;
 import 'package:deckcode/terminal/models/chat_message.dart';
 
 enum ConnectionState { disconnected, connecting, connected, error }
@@ -176,20 +177,48 @@ class Session extends Equatable {
   };
 
   factory Session.fromJson(Map<String, dynamic> json) {
+    final history =
+        [
+              for (final raw in json['history'] as List? ?? const [])
+                ChatMessage.fromJson(raw as Map<String, dynamic>),
+            ]
+            .map(
+              (m) =>
+                  m is PermissionMessage && m.isPending ? m.resolve(null) : m,
+            )
+            .toList();
+    if (json['turnInProgress'] == true) {
+      final lastPrompt = history.lastIndexWhere((m) => m is UserMessage);
+      for (var i = lastPrompt + 1; i < history.length; i++) {
+        final m = history[i];
+        if (m is ToolCallMessage && m.status == ToolCallStatus.running) {
+          history[i] = m.copyWith(
+            status: ToolCallStatus.failed,
+            output: [
+              if (m.output case final output?) output,
+              'Final tool result unavailable.',
+            ].join('\n'),
+          );
+        }
+      }
+      history.add(
+        SystemMessage(
+          id: '${json['id']}-interrupted-${history.length}',
+          timestamp:
+              DateTime.tryParse('${json['lastActive']}') ?? DateTime.now(),
+          text:
+              'Deckcode closed before this turn finished. Check the workspace before retrying.',
+          type: StatusType.warning,
+          endsTurnEarly: true,
+        ),
+      );
+    }
     return Session(
       id: json['id'] as String,
       name: json['name'] as String,
       connectionState:
           ConnectionState.values[json['connectionState'] as int? ?? 0],
-      history:
-          (json['history'] as List?)
-              ?.map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
-              .map(
-                (m) =>
-                    m is PermissionMessage && m.isPending ? m.resolve(null) : m,
-              )
-              .toList() ??
-          [],
+      history: history,
       activeAgentName: json['activeAgentName'] as String?,
       selectedAgentId: json['selectedAgentId'] as String?,
       acpSessionId: json['acpSessionId'] as String?,

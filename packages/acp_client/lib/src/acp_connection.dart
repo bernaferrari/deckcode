@@ -136,6 +136,10 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
   final String clientVersion;
 
   Process? _process;
+  Future<void>? _starting;
+  Future<dynamic>? _promptResponse;
+  bool _cancelling = false;
+  bool _outputClosed = false;
   int _nextId = 0;
   final _pending = <int, Completer<dynamic>>{};
   // Notifications preceding an RPC response must reach the transcript first.
@@ -197,7 +201,14 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
   /// Completes when the agent process exits on its own.
   Future<int>? get exitCode => _process?.exitCode;
 
+  void _requireOpen() {
+    if (_closed || _outputClosed) {
+      throw const AcpError(AcpError.internal, 'Connection closed');
+    }
+  }
+
   Future<void> _start() async {
+    _requireOpen();
     final shellEnv = await ShellEnvironment.resolve();
     final executable = await ShellEnvironment.which(command);
     if (executable == null) {
@@ -206,7 +217,8 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
         '`$command` was not found on your PATH',
       );
     }
-    _process = await Process.start(
+    _requireOpen();
+    final process = await Process.start(
       executable,
       args,
       workingDirectory: workingDirectory,
@@ -214,6 +226,11 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
       runInShell: Platform.isWindows,
     );
 
+    if (_closed) {
+      process.kill();
+      _requireOpen();
+    }
+    _process = process;
     _process!.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .listen(_onStdout, onDone: _onExit);
@@ -240,6 +257,7 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
   }
 
   void _onExit() {
+    _outputClosed = true;
     if (_closed) return;
     _failPending(const AcpError(AcpError.internal, 'Agent closed its output'));
   }
@@ -292,6 +310,7 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
     }
 
     if (method != null) {
+      if (_closed || (_cancelling && method == 'session/update')) return;
       if (method == 'session/update') {
         final update = (msg['params'] as Map?)?['update'];
         if (update is Map && update['sessionUpdate'] == 'current_mode_update') {
@@ -310,6 +329,9 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
     final params = (rawParams as Map?)?.cast<String, dynamic>() ?? const {};
     try {
       final result = switch (method) {
+        'session/request_permission' when _cancelling || _closed => const {
+          'outcome': {'outcome': 'cancelled'},
+        },
         'session/request_permission' => await handler.requestPermission(params),
         'fs/read_text_file' => await handler.readTextFile(params),
         'fs/write_text_file' => await handler.writeTextFile(params),
@@ -342,7 +364,9 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
 
   @override
   Future<dynamic> sendRequest(String method, [dynamic params]) async {
-    if (_process == null) await _start();
+    _requireOpen();
+    if (_process == null) await (_starting ??= _start());
+    _requireOpen();
     final id = _nextId++;
     final completer = Completer<dynamic>();
     _pending[id] = completer;
@@ -357,7 +381,9 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
 
   @override
   Future<void> sendNotification(String method, [dynamic params]) async {
-    if (_process == null) await _start();
+    _requireOpen();
+    if (_process == null) await (_starting ??= _start());
+    _requireOpen();
     _write({
       'jsonrpc': '2.0',
       'method': method,
@@ -514,7 +540,10 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
     if (_sessionId == null) {
       throw const AcpError(AcpError.internal, 'No session; call createSession');
     }
-    final result = await sendRequest('session/prompt', {
+    if (_promptResponse != null) {
+      throw const AcpError(AcpError.internal, 'A turn is already running');
+    }
+    final response = sendRequest('session/prompt', {
       'sessionId': _sessionId,
       'prompt': [
         {'type': 'text', 'text': text},
@@ -527,15 +556,32 @@ class AcpConnection implements AcpAgentClient, AcpConfigurable {
             },
       ],
     });
-    return (result as Map?)?.cast<String, dynamic>() ??
-        const {'stopReason': 'end_turn'};
+    _promptResponse = response;
+    try {
+      final result = await response;
+      return (result as Map?)?.cast<String, dynamic>() ??
+          const {'stopReason': 'end_turn'};
+    } finally {
+      _promptResponse = null;
+    }
   }
 
   @override
   Future<void> cancel() async {
-    handler.cancelPending();
-    if (_sessionId == null) return;
-    await sendNotification('session/cancel', {'sessionId': _sessionId});
+    final response = _promptResponse;
+    if (response == null) return;
+    _cancelling = true;
+    try {
+      handler.cancelPending();
+      await sendNotification('session/cancel', {'sessionId': _sessionId});
+      // ACP signals that cancellation finished through the original prompt
+      // response. Starting the next turn earlier can mix their transcripts.
+      await response
+          .then<void>((_) {}, onError: (Object _) {})
+          .timeout(const Duration(seconds: 5));
+    } finally {
+      _cancelling = false;
+    }
   }
 
   @override

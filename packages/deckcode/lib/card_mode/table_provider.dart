@@ -1156,8 +1156,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
     if (_connectingTo == target && _connecting != null) return _connecting!;
     _connectingTo = target;
-    return _connecting = _connectTo(target, customAgent).whenComplete(() {
-      if (_connectingTo == target) {
+    final attempt = _connectTo(target, customAgent);
+    _connecting = attempt;
+    return attempt.whenComplete(() {
+      if (identical(_connecting, attempt)) {
         _connecting = null;
         _connectingTo = null;
       }
@@ -1295,16 +1297,17 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }
 
   Future<void> _steer(QueuedPlay play) async {
-    await _interrupt();
-    await _run(play, steered: true);
+    if (await _interrupt()) await _run(play, steered: true);
   }
 
-  Future<void> _interrupt() async {
-    _turn++;
+  Future<bool> _interrupt() async {
+    final turn = ++_turn;
+    _connecting = null;
+    _connectingTo = null;
     await ref
         .read(terminalProvider.notifier)
         .cancelActive(sessionId: workspace.id);
-    if (!_open) return;
+    if (!_open || turn != _turn) return false;
     state = state.copyWith(
       isExecuting: false,
       playedSteps: [
@@ -1318,6 +1321,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
               : step,
       ],
     );
+    return true;
   }
 
   void _playNextQueued() {
@@ -1519,6 +1523,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     );
     if (!current()) return false;
     if (!connected) {
+      _keepUnsent(play);
       for (var i = 0; i < stepsToRun.length; i++) {
         _updateStep(
           i,
@@ -1664,6 +1669,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     var ok = await _ensureAgentConnected(play.agent, agentId: play.agentId);
     if (!current()) return false;
     final shell = play.agentId == 'local';
+    if (!ok) _keepUnsent(play);
     if (ok) {
       final compiled = shell
           ? trimmed
@@ -1702,6 +1708,13 @@ class CardTableNotifier extends Notifier<CardTableState> {
           state.totalScore + (35 * (1.0 + activeJokers.length * 0.5)).round(),
     );
     return true;
+  }
+
+  /// Nothing reached the agent. Keep the original prompt, cards, and note
+  /// ahead of later work so Resume can retry after the connection is fixed.
+  void _keepUnsent(QueuedPlay play) {
+    if (play.isGoal) return; // The goal already has its own Resume action.
+    state = state.copyWith(queue: [play, ...state.queue], queuePaused: true);
   }
 
   void _updateStep(int index, PlayedCardStep Function(PlayedCardStep) update) {

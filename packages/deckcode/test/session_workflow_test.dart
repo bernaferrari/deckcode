@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:deckcode/terminal/models/session.dart' show Session;
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,6 +17,75 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  for (final crash in [false, true]) {
+    test(
+      crash
+          ? 'agent exit dismisses a pending permission'
+          : 'streamed work restores as interrupted and cancellation drains late replies',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final c = ProviderContainer();
+        c.listen(terminalProvider, (_, _) {});
+        addTearDown(c.dispose);
+        final terminal = c.read(terminalProvider.notifier);
+        await Future<void>.delayed(Duration.zero);
+        await terminal.connect(
+          'dart',
+          args: [File('../acp_client/test/fake_agent.dart').absolute.path],
+          env: {'FAKE_WAITING_TURN': '1', if (crash) 'FAKE_CRASH': '1'},
+        );
+        final submitted = terminal.submitCommand('Read the fixture');
+        final pending = Completer<void>();
+        final sub = c.listen(terminalProvider, (_, next) {
+          if (!pending.isCompleted &&
+              terminal.activeSession.pendingPermission != null)
+            pending.complete();
+        });
+        addTearDown(sub.close);
+        await pending.future.timeout(const Duration(seconds: 10));
+        if (!crash) {
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
+          final prefs = await SharedPreferences.getInstance();
+          final saved = jsonDecode(prefs.getString('sessions_v2')!) as List;
+          final session = Session.fromJson(
+            saved.single as Map<String, dynamic>,
+          );
+          expect(
+            session.history.whereType<AgentMessage>().single.text,
+            'Progress so far',
+          );
+          expect(session.pendingPermission, isNull);
+          expect(
+            session.history.whereType<SystemMessage>().last.endsTurnEarly,
+            isTrue,
+          );
+          expect(
+            session.history.whereType<ToolCallMessage>().single.status,
+            ToolCallStatus.failed,
+          );
+          await terminal.cancelActive();
+        }
+        expect(await submitted, isFalse);
+        // stdout EOF and process exit are distinct events.
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (terminal.activeSession.pendingPermission != null &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        expect(terminal.activeSession.pendingPermission, isNull);
+        expect(
+          terminal.activeSession.history.whereType<AgentMessage>().last.text,
+          'Progress so far',
+        );
+        expect(
+          terminal.activeSession.history.whereType<SystemMessage>().any(
+            (m) => m.endsTurnEarly,
+          ),
+          isTrue,
+        );
+      },
+    );
+  }
   test(
     'switching projects isolates shells, drafts and an already queued turn',
     () async {

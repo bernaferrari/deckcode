@@ -129,6 +129,26 @@ void main() {
     expect(state().queue, isEmpty);
   });
 
+  test(
+    'an unsent hand and note wait for explicit retry when connection fails',
+    () async {
+      table.selectAgent('missing-agent');
+      final card = state().hand.first;
+      table.toggleCardSelection(card.id);
+      await table.playSelectedHand(note: 'Keep this note');
+      expect(state().queuePaused, isTrue);
+      final play = state().queue.single;
+      expect(play.cards.single.id, card.id);
+      expect(play.note, 'Keep this note');
+      expect(terminal.prompts, isEmpty);
+      table.resumeQueue();
+      await settle();
+      await settle();
+      expect(state().queue.single.id, play.id);
+      expect(state().queuePaused, isTrue);
+    },
+  );
+
   test('a finished turn deals follow-up cards', () async {
     unawaited(table.playCustomPrompt('explain the parser'));
     await settle();
