@@ -257,7 +257,9 @@ class Terminal extends _$Terminal {
     if (closing == null || (state.sessions.length == 1 && closing.isBlank)) {
       return;
     }
+    final interrupted = _runningPrompts.containsKey(sessionId);
     _disconnect(sessionId);
+    final archived = state.sessions.firstWhere((s) => s.id == sessionId);
     final remaining = state.sessions.where((s) => s.id != sessionId).toList();
     if (remaining.isEmpty) {
       remaining.add(
@@ -277,7 +279,21 @@ class Terminal extends _$Terminal {
     state = state.copyWith(
       sessions: remaining,
       activeSessionId: activeId,
-      closedSessions: [...state.closedSessions, if (!closing.isBlank) closing],
+      closedSessions: [
+        ...state.closedSessions,
+        if (!archived.isBlank)
+          interrupted
+              ? archived.copyWith(
+                  history: archived.finishInterruptedTurn(
+                    _system(
+                      'Session closed during this turn.',
+                      StatusType.warning,
+                      endsTurnEarly: true,
+                    ),
+                  ),
+                )
+              : archived,
+      ],
     );
     _save(immediate: true);
   }
@@ -497,22 +513,22 @@ class Terminal extends _$Terminal {
       if (adapter case final AcpConnection connection) {
         connection.exitCode?.then((code) {
           if (_adapters[targetId] != connection) return;
-          // Retire this adapter and dismiss its pending permission slips.
+          final interrupted = _runningPrompts.containsKey(targetId);
           unawaited(_disconnect(targetId));
           final why = _lastMeaningfulLine(connection.recentStderr) ?? '';
+          final end = _system(
+            '$agentName stopped (exit $code)${why.isEmpty ? '' : ': $why'}',
+            StatusType.error,
+            endsTurnEarly: interrupted,
+          );
           _applySessionUpdate(
             targetId,
             (s) => s.copyWith(
               connectionState: ConnectionState.error,
               clearStatus: true,
-              history: [
-                ...s.history,
-                _system(
-                  '$agentName stopped (exit $code)${why.isEmpty ? '' : ': $why'}',
-                  StatusType.error,
-                  endsTurnEarly: true,
-                ),
-              ],
+              history: interrupted
+                  ? s.finishInterruptedTurn(end)
+                  : [...s.history, end],
             ),
           );
         });
@@ -807,10 +823,9 @@ class Terminal extends _$Terminal {
       (s) => s.copyWith(
         clearStatus: true,
         history: interrupted
-            ? [
-                ...s.history,
+            ? s.finishInterruptedTurn(
                 _system('Stopped.', StatusType.warning, endsTurnEarly: true),
-              ]
+              )
             : s.history,
       ),
     );

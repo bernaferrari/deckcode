@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/session.jpg" alt="A Deckcode session: the hand played as a plan in the top bar, the agent's answer with a diff and its score, and the next hand resting on the input">
+  <img src="docs/screenshots/session.png" alt="A Deckcode session: the hand played as a plan in the top bar, the agent's answer with a diff and its score, and the next hand resting on the input">
 </p>
 
 ---
@@ -22,7 +22,7 @@ There's still a plain text box. Cards are a faster way to say the usual things, 
 ## The table
 
 <p align="center">
-  <img src="docs/screenshots/table.jpg" alt="The opening table: Git Diff, Patch Bug and Review my change in three slots, read as a Safe Ship ×4.5, with the rest of the hand below and the deck on the left">
+  <img src="docs/screenshots/table.png" alt="The opening table: Git Diff, Patch Bug and Review my change in three slots, read as a Safe Ship ×4.5, with the rest of the hand below and the deck on the left">
 </p>
 
 Every card is a prompt, and its suit says what kind of move it is:
@@ -56,7 +56,7 @@ The scoring rewards good engineering, not volume: a small change that's tested b
 ## Drag, discard, draw
 
 <p align="center">
-  <img src="docs/screenshots/drag.jpg" alt="Dragging Add Tests after a run: the table steps back to four numbered slots and a Discard spot, slot 2 lit under the card, and its prompt spelled out below">
+  <img src="docs/screenshots/drag.png" alt="Dragging Add Tests after a run: the table steps back to four numbered slots and a Discard spot, slot 2 lit under the card, and its prompt spelled out below">
 </p>
 
 Click a card to add it to the input, or drag it. While a card is up, the table steps back and shows where it can go. The slot it would land in is lit, and the card's prompt and the hand it would make are spelled out. Let go anywhere else and it returns to the hand.
@@ -64,13 +64,13 @@ Click a card to add it to the input, or drag it. While a card is up, the table s
 **Discard** (**D**) throws away the card under the pointer and draws a new one. The deck sits on the left with the starter deck you're playing under it: Balanced, Bug Hunt, PR Rescue or Flutter Craft. Open it (**B**) to search every card and pull one directly. Hover a card to read its whole prompt beside the grid.
 
 <p align="center">
-  <img src="docs/screenshots/deck.jpg" alt="The deck: cards grouped by suit with search and filters, and Patch Bug's full prompt in a reading pane on the right">
+  <img src="docs/screenshots/deck.png" alt="The deck: cards grouped by suit with search and filters, and Patch Bug's full prompt in a reading pane on the right">
 </p>
 
 ## House rules
 
 <p align="center">
-  <img src="docs/screenshots/house-rules.jpg" alt="The House rules panel: Strict TDD, Minimal Diff, Staff Rigor, Zero New Deps and Auto-Verify, each with a switch">
+  <img src="docs/screenshots/house-rules.png" alt="The House rules panel: Strict TDD, Minimal Diff, Staff Rigor, Zero New Deps and Auto-Verify, each with a switch">
 </p>
 
 House rules are standing instructions added to every prompt while they're on: *Minimal Diff*, *Staff Rigor*, *Strict TDD*, *Zero New Deps*, *Auto-Verify*. Switch them from the top bar.

@@ -90,7 +90,10 @@ class LocalShellAdapter implements AcpAgentClient {
           _emitWorkdirUpdate(_currentCwd);
           return {'stopReason': 'end_turn'};
         } else {
-          return {'stopReason': 'error', 'error': 'cd: no such directory: $target'};
+          return {
+            'stopReason': 'error',
+            'error': 'cd: no such directory: $target',
+          };
         }
       } catch (e) {
         return {'stopReason': 'error', 'error': 'cd: $e'};
@@ -112,15 +115,21 @@ class LocalShellAdapter implements AcpAgentClient {
       void output(String chunk) {
         if (turn == _generation) _emitText(chunk);
       }
+
       const decoder = Utf8Decoder(allowMalformed: true);
       final drained = Future.wait([
         process.stdout.transform(decoder).forEach(output),
         process.stderr.transform(decoder).forEach(output),
       ]);
       final exit = await process.exitCode;
-      await drained.timeout(const Duration(seconds: 2), onTimeout: () => <void>[]);
+      await drained.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => <void>[],
+      );
       if (turn != _generation) return {'stopReason': 'cancelled'};
-      return exit == 0 ? {'stopReason': 'end_turn'} : {'stopReason': 'error', 'error': 'Exit code $exit'};
+      return exit == 0
+          ? {'stopReason': 'end_turn'}
+          : {'stopReason': 'error', 'error': 'Exit code $exit'};
     } catch (error) {
       return {'stopReason': 'error', 'error': error.toString()};
     } finally {
