@@ -91,6 +91,7 @@ class Composer extends StatelessWidget {
 
   String get _hint {
     if (busy) return 'Queue a follow-up for $agentLabel';
+    if (queuePaused) return 'Send a message now. The queue will stay paused.';
     if (cards.isNotEmpty) return 'Add a note to this hand (optional)';
     if (agentLabel == 'Demo agent') {
       return 'Try a simulated turn. Type a request or pick cards.';
@@ -170,7 +171,7 @@ class Composer extends StatelessWidget {
                   final mode = busy && !hasContent
                       ? ChipMode.stop
                       : hasContent
-                      ? (busy || queuePaused ? ChipMode.queue : ChipMode.send)
+                      ? (busy ? ChipMode.queue : ChipMode.send)
                       : ChipMode.idle;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -819,14 +820,25 @@ class _QueueTray extends StatelessWidget {
               if (paused) _InkLink(label: 'Resume queue', onTap: onResume),
             ],
           ),
-          for (final play in queue)
-            _QueueRow(
-              key: ValueKey(play.id),
-              play: play,
-              sendLabel: busy ? 'Steer now' : 'Send now',
-              onSendNow: () => onSendNow(play.id),
-              onRemove: () => onRemove(play.id),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 104),
+            child: ListView.builder(
+              primary: false,
+              shrinkWrap: true,
+              itemExtent: 26,
+              itemCount: queue.length,
+              itemBuilder: (context, index) {
+                final play = queue[index];
+                return _QueueRow(
+                  key: ValueKey(play.id),
+                  play: play,
+                  sendLabel: busy ? 'Steer now' : 'Send now',
+                  onSendNow: () => onSendNow(play.id),
+                  onRemove: () => onRemove(play.id),
+                );
+              },
             ),
+          ),
         ],
       ),
     );

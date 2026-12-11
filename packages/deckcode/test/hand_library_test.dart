@@ -45,6 +45,8 @@ void main() {
       final saved = TableProgress.fromJson(state().progress.toJson());
       expect(saved.pins, {'clubs_diff', 'spades_fix'});
       expect(saved.savedHands['Explain diff']!.first.prompt, 'Explain it');
+      // A shared card already in slot one must move to its saved slot.
+      table.placeCard('clubs_diff', 0);
       table.restoreHand('Explain diff');
       expect(state().selectedCards, cards);
       expect(state().isExecuting, isFalse);

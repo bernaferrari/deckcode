@@ -323,8 +323,18 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   /// Throws a card away, taking it off the table first when it is in a slot,
   /// so it arcs from wherever it is into the discard pile.
   void _discard(String cardId) {
-    CardAnchors.markDiscarding(cardId);
-    ref.read(cardTableControllerProvider).discardCard(cardId);
+    if (ref.read(cardTableControllerProvider).discardCard(cardId)) {
+      CardAnchors.markDiscarding(cardId);
+    } else if (ref.read(cardTableProvider).progress.pins.contains(cardId)) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Unpin this card before discarding it.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    }
   }
 
   AgentConfig? _resolveSelectedAgent(

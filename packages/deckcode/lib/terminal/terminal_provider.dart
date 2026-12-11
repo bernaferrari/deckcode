@@ -27,6 +27,7 @@ class Terminal extends _$Terminal {
   // consumed by the first answer chunk to record time to first response.
   final Map<String, DateTime?> _runningPrompts = {};
   Timer? _saveTimer;
+  void Function()? _pendingSave;
   final Map<String, String> _previousConversation = {};
   final Map<String, int> _promptGeneration = {};
 
@@ -37,7 +38,7 @@ class Terminal extends _$Terminal {
   @override
   TerminalState build() {
     ref.onDispose(() {
-      _saveTimer?.cancel();
+      flushSessions();
       for (final sub in _subscriptions.values) {
         unawaited(sub.cancel());
       }
@@ -46,7 +47,7 @@ class Terminal extends _$Terminal {
       }
       _adapters.clear();
     });
-    final saved = ref.read(sessionStoreProvider).load();
+    final saved = ref.watch(sessionStoreProvider).load();
     if (saved.open.isNotEmpty) {
       final latest = saved.open.reduce(
         (a, b) => a.lastActive.isAfter(b.lastActive) ? a : b,
@@ -80,30 +81,30 @@ class Terminal extends _$Terminal {
   }
 
   void _save({bool immediate = false}) {
+    // Capture immutable state now. Provider state and ref are no longer
+    // readable when the workspace is being disposed.
+    final snapshot = state;
+    final store = ref.read(sessionStoreProvider);
+    final running = _runningPrompts.keys.toSet();
+    _pendingSave = () => store.save(
+      snapshot.sessions,
+      snapshot.closedSessions,
+      snapshot.activeSessionId,
+      running,
+    );
     if (immediate) {
-      _saveTimer?.cancel();
-      _saveTimer = null;
-      _writeSessions();
+      flushSessions();
     } else {
-      // A continuous stream must still reach disk while the agent is busy.
-      _saveTimer ??= Timer(const Duration(seconds: 1), () {
-        _saveTimer = null;
-        _writeSessions();
-      });
+      _saveTimer ??= Timer(const Duration(seconds: 1), flushSessions);
     }
   }
 
-  void _writeSessions() {
-    if (!ref.mounted) return;
+  void flushSessions() {
+    _saveTimer?.cancel();
+    _saveTimer = null;
     try {
-      ref
-          .read(sessionStoreProvider)
-          .save(
-            state.sessions,
-            state.closedSessions,
-            state.activeSessionId,
-            _runningPrompts.keys.toSet(),
-          );
+      _pendingSave?.call();
+      _pendingSave = null;
     } catch (error) {
       print('Failed to save sessions: $error');
     }

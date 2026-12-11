@@ -238,6 +238,21 @@ void main() {
     },
   );
 
+  test(
+    'disposing a workspace flushes the last draft without waiting a second',
+    () {
+      final store = SessionStore(sqlite3.openInMemory());
+      addTearDown(store.close);
+      final c = ProviderContainer(
+        overrides: [sessionStoreProvider.overrideWithValue(store)],
+      );
+      final terminal = c.read(terminalProvider.notifier);
+      terminal.setDraft(terminal.activeSession.id, 'Last few words');
+      c.dispose();
+      expect(store.load().open.single.draft, 'Last few words');
+    },
+  );
+
   test('saved Minimal Diff preference survives a new table', () async {
     SharedPreferences.setMockInitialValues({
       'deckcode.progress.v1': jsonEncode({

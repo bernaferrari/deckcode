@@ -155,7 +155,9 @@ class TurnReport {
           break;
       }
     }
-    final lower = lastText.toLowerCase().trimRight();
+    // A question quoted in a change summary shouldn't block the queue.
+    final ending = lastText.trimRight().replaceFirst(RegExp(r'[*_]+$'), '');
+
     return TurnReport(
       edits: edits,
       commands: commands,
@@ -174,10 +176,12 @@ class TurnReport {
       answered: lastText.isNotEmpty,
       verified: results.isNotEmpty && results.values.every((passed) => passed),
       askedQuestion:
-          lower.endsWith('?') ||
-          lower.contains('would you like') ||
-          lower.contains('should i ') ||
-          lower.contains('want me to'),
+          ending.endsWith('?') ||
+          ending.endsWith('？') ||
+          RegExp(
+            r'(?:^|[.!?]\s+|\n)\s*(?:would you like|should i|want me to)\b',
+            caseSensitive: false,
+          ).hasMatch(ending),
       lastAgentText: lastText,
     );
   }

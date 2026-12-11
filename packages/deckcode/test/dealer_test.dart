@@ -83,6 +83,14 @@ void main() {
       expect(report.askedQuestion, isTrue);
     });
 
+    test('distinguishes a quoted prompt from a direct question', () {
+      bool asks(String text) =>
+          TurnReport.fromHistory([_agent(text)], since: 0).askedQuestion;
+      expect(asks('I updated the "Would you like help?" prompt.'), isFalse);
+      expect(asks('**Which version should I use?**'), isTrue);
+      expect(asks('继续吗？'), isTrue);
+    });
+
     test('a failing check after a passing one is not verified', () {
       final report = TurnReport.fromHistory([
         _tool('dart analyze', ToolCallStatus.completed),

@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import '../settings/settings_screen.dart';
 import 'keyboard_shortcuts_dialog.dart';
 import 'package:flutter/services.dart';
@@ -38,10 +40,24 @@ class _AppScreenState extends ConsumerState<AppScreen> {
 
   // Global focus node for keyboard shortcuts
   final _focusNode = FocusNode();
-  // Global input focus node (to be passed to input widgets)
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    void flush() => ref.read(terminalProvider.notifier).flushSessions();
+    _lifecycle = AppLifecycleListener(
+      onInactive: flush,
+      onExitRequested: () async {
+        flush();
+        return AppExitResponse.exit;
+      },
+    );
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _focusNode.dispose();
     super.dispose();
   }

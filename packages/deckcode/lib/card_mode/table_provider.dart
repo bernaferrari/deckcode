@@ -142,7 +142,6 @@ class GoalRun {
     status: GoalRunStatus.running,
     banked: banked,
     since: now,
-    turns: turns,
   );
 
   GoalRun withTurn() => GoalRun(
@@ -321,7 +320,8 @@ class CardTableState {
       selectedAgentId: selectedAgentId ?? this.selectedAgentId,
       repoSnapshot: repoSnapshot ?? this.repoSnapshot,
       queue: queue ?? this.queue,
-      queuePaused: queuePaused ?? this.queuePaused,
+      queuePaused:
+          (queue ?? this.queue).isNotEmpty && (queuePaused ?? this.queuePaused),
       discardPile: discardPile ?? this.discardPile,
       reshuffles: reshuffles ?? this.reshuffles,
       goalRun: clearGoalRun ? null : (goalRun ?? this.goalRun),
@@ -879,7 +879,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
     _burned.removeAll(ids);
     state = state.copyWith(
       hand: hand,
-      selectedCardIds: ids.toList(),
+      slotIds: [
+        ...ids,
+        ...List<String?>.filled(maxSelectable - ids.length, null),
+      ],
       discardPile: state.discardPile.where((id) => !ids.contains(id)).toList(),
     );
   }
@@ -1285,6 +1288,15 @@ class CardTableNotifier extends Notifier<CardTableState> {
     return session.isConnected && session.acpAgentKey == id;
   }
 
+  TurnReport _reportSince(int since) {
+    final history = ref
+        .read(terminalProvider)
+        .sessions
+        .firstWhere((s) => s.id == workspace.id)
+        .history;
+    return TurnReport.fromHistory(history, since: since);
+  }
+
   int get _historyLength {
     final terminal = ref.read(terminalProvider);
     return terminal.sessions
@@ -1361,7 +1373,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
   Future<void> _dispatch(QueuedPlay play, {required bool steer}) async {
     if (!_open) return;
     ref.read(terminalProvider.notifier).nameFirstPlay(workspace.id, play.label);
-    if (!state.isExecuting && !state.queuePaused) return _run(play);
+    // A paused queue only holds existing work. Replies must be able to
+    // reach the agent without resuming a hand that needs a decision.
+    if (!state.isExecuting) return _run(play);
     if (steer) return _steer(play);
     state = state.copyWith(queue: [...state.queue, play]);
   }
@@ -1378,10 +1392,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }
 
   void removeQueued(String id) {
-    final queue = state.queue.where((p) => p.id != id).toList();
+    if (state.queue.any((p) => p.id == id && p.isGoal)) {
+      pauseGoal(because: 'Removed from the queue');
+      return;
+    }
     state = state.copyWith(
-      queue: queue,
-      queuePaused: queue.isEmpty ? false : state.queuePaused,
+      queue: state.queue.where((p) => p.id != id).toList(),
     );
   }
 
@@ -1482,11 +1498,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
     required bool ok,
     required int turn,
   }) {
-    final terminal = ref.read(terminalProvider);
-    final history = terminal.sessions
-        .firstWhere((s) => s.id == workspace.id)
-        .history;
-    final report = TurnReport.fromHistory(history, since: since);
+    final report = _reportSince(since);
+    if (report.askedQuestion && state.queue.isNotEmpty) {
+      state = state.copyWith(queuePaused: true);
+    }
     if (ok && report.passedCommands.contains(state.failure?.command)) {
       state = state.copyWith(clearFailure: true);
     }
@@ -1554,8 +1569,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final run = state.goalRun;
     final goal = state.goal;
     if (run == null || run.running || goal == null) return;
-    state = state.copyWith(goalRun: run.resume(DateTime.now()).withTurn());
-    if (!state.isExecuting && state.queue.isEmpty) {
+    final ready = !state.isExecuting && state.queue.isEmpty;
+    final resumed = run.resume(DateTime.now());
+    state = state.copyWith(goalRun: ready ? resumed.withTurn() : resumed);
+    if (ready) {
       await _dispatch(_goalPlay(goal, first: false), steer: false);
     }
   }
@@ -1658,6 +1675,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
           ? displayParts.join('  ·  ')
           : '${displayParts.join('  ·  ')}\n${play.note}';
 
+      final stepStart = _historyLength;
       final ok = await terminal.submitCommand(
         steered && i == 0 && !shell
             ? '$_steerPreamble$compiledPrompt'
@@ -1684,6 +1702,24 @@ class CardTableNotifier extends Notifier<CardTableState> {
         ),
       );
       if (!ok) return false;
+      if (i + 1 < stepsToRun.length && !shell) {
+        if (_reportSince(stepStart).askedQuestion) {
+          final remaining = QueuedPlay(
+            id: play.id,
+            cards: [...combo.contextCards, ...stepsToRun.skip(i + 1)],
+            jokers: play.jokers,
+            note: play.note,
+            agent: play.agent,
+            agentId: play.agentId,
+          );
+          state = state.copyWith(
+            queue: [remaining, ...state.queue],
+            queuePaused: true,
+            playedSteps: state.playedSteps.take(i + 1).toList(),
+          );
+          return true;
+        }
+      }
     }
 
     state = state.copyWith(handsPlayed: state.handsPlayed + 1);

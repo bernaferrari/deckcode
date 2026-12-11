@@ -86,7 +86,7 @@ All five rules are available immediately. Minimal Diff starts on for a new user.
 
 ## Goals
 
-In a Git repository the input can suggest a goal such as *Review, check and commit*. Hover to see the checks. A running goal shows progress and elapsed time above the input. It pauses on a failed turn, a detected question or after eight turns.
+In a Git repository the input can suggest a goal such as *Review, check and commit*. Hover to see the checks. A running goal shows progress and elapsed time above the input. It pauses on a failed turn, a detected question or after eight turns. Resuming gives the goal another eight turns and preserves elapsed time.
 
 Deckcode uses reported tool activity, review receipts and local Git state as evidence. Edits reopen verification. A failed check needs a successful rerun. A review requires a reported finding or result, and a push needs the original branch tip to be caught up with its tracked upstream. Agents that omit tool details may leave checks open.
 
@@ -106,7 +106,7 @@ Deckcode uses reported tool activity, review receipts and local Git state as evi
 
 - **Pick the model** from the input: the agent on the left, its models in a searchable list, and reasoning effort beside them.
 - **Sessions by project** in the sidebar, each with the project's own icon when it has one. The top bar shows where you are, *project / session*. A draft, a name or a first prompt keeps the session. Deckcode stores messages in SQLite under Application Support. On first launch it imports previous sessions and retains the old preferences as a recovery copy.
-- **Steer or queue.** Type while the agent works to queue a follow-up; **⌘⏎** interrupts it with your message instead.
+- **Steer or queue.** Type while the agent works to queue a follow-up. **⌘⏎** interrupts it with your message. If Deckcode detects a question halfway through a hand, the remaining cards wait at the front of the queue. Reply normally, then choose **Resume queue** when ready.
 - **Permission requests** appear inline: **Y** to allow, **N** to decline.
 - **A terminal** beside the table (**`**). Start a prompt with `!` or `$` to run it as a shell command.
 - **Your repo in the top bar**: branch, lines changed and the changed files. From there you can ask the agent to commit or review, or switch branches.

@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:deckcode/card_mode/composer.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
@@ -57,7 +60,27 @@ class _FakeTerminal extends Terminal {
     if (turn case final t? when !t.isCompleted) t.complete(false);
   }
 
-  void finishTurn() => turn!.complete(true);
+  void finishTurn({String? answer}) {
+    if (answer != null) {
+      final session = activeSession;
+      state = state.copyWith(
+        sessions: [
+          session.copyWith(
+            history: [
+              ...session.history,
+              AgentMessage(
+                id: 'answer',
+                timestamp: DateTime.now(),
+                text: answer,
+                agentName: 'Fake',
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    turn!.complete(true);
+  }
 }
 
 void main() {
@@ -81,6 +104,44 @@ void main() {
 
   Future<void> settle() => Future<void>.delayed(Duration.zero);
 
+  testWidgets('long queues scroll without pushing the input off screen', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Composer(
+            controller: controller,
+            focusNode: focus,
+            cards: const [],
+            queue: List.generate(
+              30,
+              (i) => QueuedPlay(id: '$i', text: 'Task $i'),
+            ),
+            queuePaused: true,
+            busy: false,
+            agentLabel: 'Demo agent',
+            onSubmit: ({required steer}) {},
+            onStop: () {},
+            onRemoveCard: (_) {},
+            onSendQueuedNow: (_) {},
+            onRemoveQueued: (_) {},
+            onResumeQueue: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Task 0').hitTestable(), findsOneWidget);
+    await tester.drag(find.text('Task 0'), const Offset(0, -850));
+    await tester.pumpAndSettle();
+    expect(find.text('Task 29').hitTestable(), findsOneWidget);
+    expect(find.byType(EditableText).hitTestable(), findsOneWidget);
+  });
+
   test('a prompt sent while the agent works waits in the queue', () async {
     unawaited(table.playCustomPrompt('first'));
     await settle();
@@ -96,6 +157,72 @@ void main() {
     expect(state().queue, isEmpty);
     expect(terminal.prompts.last, contains('second'));
     expect(state().isExecuting, isTrue);
+  });
+
+  test('sending the last paused item releases the next prompt', () async {
+    unawaited(table.playCustomPrompt('first'));
+    await settle();
+    await table.playCustomPrompt('second');
+    await table.cancelExecution();
+    final send = table.sendQueuedNow(state().queue.single.id);
+    await settle();
+    terminal.finishTurn();
+    await send;
+    expect(state().queue, isEmpty);
+    expect(state().queuePaused, isFalse);
+    unawaited(table.playCustomPrompt('third'));
+    await settle();
+    expect(terminal.prompts.last, contains('third'));
+  });
+
+  test(
+    'a question holds remaining steps with their note and context',
+    () async {
+      for (final id in ['clubs_diff', 'spades_fix', 'diamonds_tests']) {
+        table.toggleCardSelection(id);
+      }
+      unawaited(table.playSelectedHand(note: 'Keep the API'));
+      await settle();
+      await table.playCustomPrompt('Later');
+      terminal.finishTurn(answer: 'Which version should I support?');
+      await settle();
+      await settle();
+      expect(terminal.prompts, hasLength(1));
+      expect(state().isExecuting, isFalse);
+      expect(state().queuePaused, isTrue);
+      expect(state().queue.last.text, 'Later');
+      expect(state().queue.first.cards.map((c) => c.id), [
+        'clubs_diff',
+        'diamonds_tests',
+      ]);
+      final reply = table.playCustomPrompt('Support version 3');
+      await settle();
+      expect(terminal.prompts.last, contains('Support version 3'));
+      terminal.finishTurn();
+      await reply;
+      expect(state().queuePaused, isTrue);
+      expect(state().queue, hasLength(2));
+      table.resumeQueue();
+      await settle();
+      expect(terminal.prompts.last, contains('@git'));
+      expect(terminal.prompts.last, contains('Keep the API'));
+      expect(terminal.prompts.last, contains('Write focused unit tests'));
+    },
+  );
+
+  test('a resumed goal gets a fresh run budget and retains elapsed time', () {
+    final now = DateTime(2026);
+    final paused = GoalRun(
+      goalId: 'g',
+      status: GoalRunStatus.running,
+      turns: GoalEngine.maxGoalTurns,
+      since: now,
+    ).pause(now.add(const Duration(seconds: 10)));
+    final resumed = paused
+        .resume(now.add(const Duration(seconds: 20)))
+        .withTurn();
+    expect(resumed.turns, 1);
+    expect(resumed.banked, const Duration(seconds: 10));
   });
 
   test('steering interrupts the turn and sends right away', () async {
