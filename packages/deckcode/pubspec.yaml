@@ -3,7 +3,7 @@ description: Play your coding agent like a hand of cards.
 
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.1.0+2
 resolution: workspace
 
 environment:

@@ -110,6 +110,9 @@ class TurnReport {
   });
 
   bool get didWork => edits > 0 || commands > 0;
+  bool get checkFailed => failedCommands.any(looksLikeVerification);
+  bool get earnedResult =>
+      !askedQuestion && !checkFailed && (verified || hasReview);
 
   factory TurnReport.fromHistory(
     Iterable<ChatMessage> history, {
@@ -117,10 +120,11 @@ class TurnReport {
   }) {
     var edits = 0;
     var commands = 0;
-    final failed = <String>[];
+    // A later successful retry retires the original failure, even when
+    // the agent changes the display label for the same command.
+    final failed = <(ToolKind, String), String>{};
     final commandsByName = <String, bool>{};
-    final checks = <ToolCallMessage>[];
-    final results = <String, bool>{};
+    final results = <String, ToolCallMessage>{};
     var editedSinceCheck = false;
     var reviewed = false;
     var lastText = '';
@@ -130,21 +134,30 @@ class TurnReport {
           if (status == ToolCallStatus.running) continue;
           final success = status == ToolCallStatus.completed;
           final kind = activityOf(m);
-          if (!success) failed.add(m.commandOrTitle);
+          final command = toolCommand(m.commandOrTitle);
+          final key = (kind, command);
+          if (success) {
+            failed.remove(key);
+          } else {
+            failed[key] = m.commandOrTitle;
+          }
           if (kind == ToolKind.edit && success) {
             edits++;
-            results.clear();
-            commandsByName.clear();
+            // Edits invalidate earlier passes. A failing check stays open
+            // until that specific check passes on the changed code.
+            results.removeWhere(
+              (_, call) => call.status == ToolCallStatus.completed,
+            );
+            commandsByName.removeWhere((_, passed) => passed);
             editedSinceCheck = true;
             reviewed = false;
           }
           if (kind == ToolKind.run) {
             commands++;
-            final command = toolCommand(m.commandOrTitle);
             commandsByName[command] = success;
             if (looksLikeVerification(command)) {
-              checks.add(m);
-              results[command] = success;
+              results.remove(command);
+              results[command] = m;
               editedSinceCheck = false;
             }
           }
@@ -161,7 +174,7 @@ class TurnReport {
     return TurnReport(
       edits: edits,
       commands: commands,
-      failedTitles: failed,
+      failedTitles: failed.values.toList(),
       passedCommands: [
         for (final e in commandsByName.entries)
           if (e.value) e.key,
@@ -170,11 +183,15 @@ class TurnReport {
         for (final e in commandsByName.entries)
           if (!e.value) e.key,
       ],
-      checks: checks,
+      checks: results.values.toList(),
       editedSinceCheck: editedSinceCheck,
       reviewed: reviewed,
       answered: lastText.isNotEmpty,
-      verified: results.isNotEmpty && results.values.every((passed) => passed),
+      verified:
+          results.isNotEmpty &&
+          results.values.every(
+            (call) => call.status == ToolCallStatus.completed,
+          ),
       askedQuestion:
           ending.endsWith('?') ||
           ending.endsWith('？') ||

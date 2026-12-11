@@ -20,6 +20,7 @@ class TableProgress {
   final int goalsCleared;
   final Set<String> pins;
   final Map<String, String> projectDecks;
+  final Map<String, String> recentHands;
   final Map<String, PromptCard> forged;
   final Set<String> favorites;
   final bool sound;
@@ -36,6 +37,7 @@ class TableProgress {
     this.goalsCleared = 0,
     this.pins = const {},
     this.projectDecks = const {},
+    this.recentHands = const {},
     this.forged = const {},
     this.favorites = const {},
     this.sound = false,
@@ -53,6 +55,7 @@ class TableProgress {
     int? goalsCleared,
     Set<String>? pins,
     Map<String, String>? projectDecks,
+    Map<String, String>? recentHands,
     Map<String, PromptCard>? forged,
     Set<String>? favorites,
     bool? sound,
@@ -68,6 +71,7 @@ class TableProgress {
     goalsCleared: goalsCleared ?? this.goalsCleared,
     pins: pins ?? this.pins,
     projectDecks: projectDecks ?? this.projectDecks,
+    recentHands: recentHands ?? this.recentHands,
     forged: forged ?? this.forged,
     favorites: favorites ?? this.favorites,
     sound: sound ?? this.sound,
@@ -89,6 +93,7 @@ class TableProgress {
     'verifiedHands': verifiedHands,
     'favorites': favorites.toList(),
     'projectDecks': projectDecks,
+    'recentHands': recentHands,
     'forged': [for (final card in forged.values) encodeCard(card)],
     'savedHands': {
       for (final e in savedHands.entries)
@@ -172,6 +177,11 @@ class TableProgress {
       sound: json['sound'] == true,
       practiced: json['practiced'] == true,
       verifiedHands: json['verifiedHands'] as int? ?? 0,
+      recentHands: {
+        if (json['recentHands'] case final Map recent)
+          for (final e in recent.entries)
+            if (e.key is String && hands.containsKey(e.value)) e.key: e.value,
+      },
       projectDecks: {
         if (json['projectDecks'] case final Map decks)
           for (final e in decks.entries)

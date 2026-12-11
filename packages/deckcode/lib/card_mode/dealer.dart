@@ -232,7 +232,7 @@ class Dealer {
           title: 'Review my change',
           subtitle: repo.shortSummary.replaceFirst(' · ', '\n'),
           prompt:
-              'Review my uncommitted changes (`git diff HEAD`) like a strict '
+              'Review tracked changes and untracked source files. Inspect Git status and both staged and unstaged changes like a strict '
               'reviewer: correctness, edge cases, naming, anything missing. '
               'List issues by severity with file and line references.',
           emoji: '🔍',
@@ -320,32 +320,25 @@ class Dealer {
       source: CardSource.loot,
     );
 
-    if (report.failedTitles.isNotEmpty && !report.verified) {
-      final what = report.failedTitles.last;
-      out.add(
+    // Only the user knows the answer. Do not offer blanket consent or
+    // ask the agent to start unrelated work while it waits.
+    if (report.askedQuestion) return const [];
+    if (report.checkFailed ||
+        report.failedTitles.isNotEmpty && !report.verified) {
+      final what =
+          report.failedCommands.where(looksLikeVerification).lastOrNull ??
+          report.failedTitles.last;
+      return [
         loot(
           'fix',
           suit: CardSuit.spades,
           title: 'Fix what broke',
           subtitle: '${_clip(what, 24)} failed',
           prompt:
-              'In your last turn, `$what` failed. Find out why, fix it, and '
-              'run it again to confirm.',
+              'Investigate the failure of $what. Fix its cause and rerun that exact check to confirm the result.',
           iconId: 'bug',
         ),
-      );
-    }
-    if (report.askedQuestion) {
-      out.add(
-        loot(
-          'yes',
-          suit: CardSuit.special,
-          title: 'Yes, go ahead',
-          subtitle: 'It asked you something',
-          prompt: 'Yes, go ahead with what you proposed.',
-          iconId: 'check_circle',
-        ),
-      );
+      ];
     }
     if (report.edits > 0 && !report.verified) {
       out.add(
@@ -408,17 +401,25 @@ class Dealer {
         ),
       );
     }
-    if (!report.didWork && report.lastAgentText.isNotEmpty) {
-      out.add(
-        loot(
-          'doit',
-          suit: CardSuit.spades,
-          title: 'Now build it',
-          subtitle: 'Turn the answer into code',
-          prompt: 'Good. Now implement what you described, end to end.',
-          iconId: 'hammer',
-        ),
-      );
+    if (!report.didWork &&
+        !report.hasReview &&
+        report.lastAgentText.isNotEmpty) {
+      if (RegExp(
+        r'^(?:#{0,4}\s*(?:plan|proposed changes|next steps)\b|1[.)]\s+)',
+        multiLine: true,
+        caseSensitive: false,
+      ).hasMatch(report.lastAgentText)) {
+        out.add(
+          loot(
+            'doit',
+            suit: CardSuit.spades,
+            title: 'Now build it',
+            subtitle: 'Turn the answer into code',
+            prompt: 'Good. Now implement what you described, end to end.',
+            iconId: 'hammer',
+          ),
+        );
+      }
       out.add(
         PromptCard.repeat(
           lastPrompt: lastPrompt,

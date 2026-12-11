@@ -20,6 +20,7 @@ void main() {
   setUp(
     () => SharedPreferences.setMockInitialValues({
       'flutter.sidebar_compact': false,
+      'deckcode.progress.v1': '{"practiced":true}',
     }),
   );
 

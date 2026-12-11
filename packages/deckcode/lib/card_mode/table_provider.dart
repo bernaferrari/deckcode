@@ -1,7 +1,8 @@
 import '../terminal/session_workspace.dart';
 import 'dart:math';
+import 'hand_suggestion.dart';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:acp_client/acp_client.dart';
 import 'package:deckcode/card_mode/card_deck.dart';
@@ -614,16 +615,22 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }
 
   @visibleForTesting
-  void debugSetRepo(RepoSnapshot repo) =>
-      state = state.copyWith(repoSnapshot: repo);
+  void debugSetRepo(RepoSnapshot repo) => _applyRepo(repo);
 
   int _scan = 0;
 
   Future<void> refreshRepoRadar() async {
     final scan = ++_scan;
-    final snapshot = await RepoRadar.inspect(_workingDirectory);
+    // A fresh window must not inherit the repository that launched the app.
+    final directory = _workingDirectory;
+    final snapshot = directory == null
+        ? const RepoSnapshot()
+        : await RepoRadar.inspect(directory);
     if (!_open || scan != _scan) return;
+    _applyRepo(snapshot);
+  }
 
+  void _applyRepo(RepoSnapshot snapshot) {
     var goal = state.goal;
     if (goal != null &&
         (!snapshot.isGitRepo || snapshot.branch != goal.startBranch)) {
@@ -733,7 +740,15 @@ class CardTableNotifier extends Notifier<CardTableState> {
       failure: state.failure,
     ).where((c) => !_dismissed.contains(_dismissKey(c)));
     final live = <PromptCard>[];
-    for (final c in [..._loot, ...repoCards]) {
+    final urgent = repoCards.where(
+      (card) => card.id == 'repo_fail' || card.id == 'repo_conflicts',
+    );
+    final hasReview = _loot.any((card) => card.id.startsWith('loot_review_'));
+    for (final c in [
+      ...urgent,
+      ..._loot,
+      ...repoCards.where((c) => !hasReview || c.id != 'repo_review'),
+    ]) {
       if (live.length >= Dealer.maxLiveCards) break;
       if (!state.selectedCardIds.contains(c.id) &&
           {
@@ -761,7 +776,13 @@ class CardTableNotifier extends Notifier<CardTableState> {
         if (!_isLive(card) && !pins.contains(card.id)) card,
     ];
 
-    var hand = [...live, ...keptLive, ...rest];
+    // A radar refresh must never rewrite a prompt already on the table.
+    var hand = [
+      for (final card in live)
+        if (selected.contains(card.id)) before[card.id] ?? card else card,
+      ...keptLive,
+      ...rest,
+    ];
     // Over size: drop unselected deck cards from the end.
     for (
       var i = hand.length - 1;
@@ -783,7 +804,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
         hand.length != state.hand.length ||
         hand.indexed.any((e) {
           final old = before[e.$2.id];
-          return old == null ||
+          return state.hand[e.$1].id != e.$2.id ||
+              old == null ||
               old.subtitle != e.$2.subtitle ||
               old.prompt != e.$2.prompt;
         });
@@ -893,6 +915,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
         .replace(
           _progress.copyWith(
             savedHands: {..._progress.savedHands}..remove(name),
+            recentHands: {..._progress.recentHands}
+              ..removeWhere((_, saved) => saved == name),
             favorites: {..._progress.favorites}..remove(name),
           ),
         );
@@ -901,6 +925,32 @@ class CardTableNotifier extends Notifier<CardTableState> {
   void restoreHand(String name) {
     final cards = _progress.savedHands[name];
     if (cards == null) return;
+    _stage(cards);
+  }
+
+  HandSuggestion? get suggestion {
+    if (state.isExecuting ||
+        state.selectedAgentId == 'local' ||
+        state.selectedCardIds.isNotEmpty ||
+        state.queuePaused) {
+      return null;
+    }
+    final recent = _progress.recentHands[_workingDirectory];
+    return HandSuggestion.choose(
+      repo: state.repoSnapshot,
+      hand: state.hand,
+      goal: state.goal,
+      recentName: recent,
+      recentCards: _progress.savedHands[recent],
+    );
+  }
+
+  void stageSuggestion() {
+    final choice = suggestion;
+    if (choice != null) _stage(choice.cards);
+  }
+
+  void _stage(List<PromptCard> cards) {
     final ids = cards.map((c) => c.id).toSet();
     final others = state.hand.where((c) => !ids.contains(c.id));
     final retained = [
@@ -1372,6 +1422,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   Future<void> playCheckout() async {
     if (state.selectedAgentId != 'demo' ||
+        state.goalRun != null ||
         state.isExecuting ||
         state.queue.isNotEmpty) {
       return;
@@ -1534,8 +1585,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
   Future<void> _run(QueuedPlay play, {bool steered = false}) async {
     final turn = ++_turn;
     bool current() => _open && turn == _turn;
-    if (play.id.startsWith('checkout_')) dismissPractice();
-    _noticeHabits(play);
+    if (play.id.startsWith('checkout_')) {
+      dismissPractice();
+    } else {
+      _noticeHabits(play);
+    }
     final since = _historyLength;
     var ok = false;
     try {
@@ -1581,6 +1635,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
     required bool ok,
     required int turn,
   }) {
+    // A sample run is isolated from the project's goals and saved hands.
+    if (play.id.startsWith('checkout_')) return;
     final report = _reportSince(since);
     if (report.askedQuestion && state.queue.isNotEmpty) {
       state = state.copyWith(queuePaused: true);
@@ -1590,12 +1646,31 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
 
     if (ok) {
-      if (report.verified && play.cards.isNotEmpty && play.agentId != 'demo') {
-        ref
-            .read(tableProgressProvider.notifier)
-            .replace(
-              _progress.copyWith(verifiedHands: _progress.verifiedHands + 1),
-            );
+      if (play.agentId != 'demo' &&
+          play.cards.isNotEmpty &&
+          !report.askedQuestion &&
+          !report.checkFailed) {
+        final dir = _workingDirectory;
+        final saved = _progress.savedHands.entries
+            .where((e) => listEquals(e.value, play.cards))
+            .firstOrNull;
+        final remember =
+            dir != null &&
+            saved != null &&
+            _progress.recentHands[dir] != saved.key;
+        if (remember || report.verified) {
+          ref
+              .read(tableProgressProvider.notifier)
+              .replace(
+                _progress.copyWith(
+                  verifiedHands:
+                      _progress.verifiedHands + (report.verified ? 1 : 0),
+                  recentHands: remember
+                      ? {..._progress.recentHands, dir: saved.key}
+                      : null,
+                ),
+              );
+        }
       }
       _loot = Dealer.lootCards(
         report,
@@ -1700,6 +1775,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     required bool steered,
     required bool Function() current,
   }) async {
+    final handStart = _historyLength;
     final activeJokers = play.jokers;
     final combo = ComboDetector.evaluate(play.cards);
     final stepsToRun = combo.steps;
@@ -1816,7 +1892,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
 
     state = state.copyWith(handsPlayed: state.handsPlayed + 1);
-    _discoverCombo(combo.name);
+    final result = _reportSince(handStart);
+    if (!result.checkFailed && !result.askedQuestion) {
+      _discoverCombo(combo.name);
+    }
     return true;
   }
 

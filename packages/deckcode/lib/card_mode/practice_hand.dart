@@ -1,3 +1,4 @@
+import 'project_picker.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import '../projects/projects_provider.dart';
 import '../settings/settings_screen.dart';
 import '../terminal/terminal_provider.dart';
 import '../theme/app_type.dart';
+import '../theme/deck_icons.dart';
 import 'card_visuals.dart';
 import 'playing_card.dart';
 import 'table_provider.dart';
@@ -25,41 +27,14 @@ Future<void> _chooseProjectAgent(WidgetRef ref, String path) async {
   final detection = settings.checkInstalled();
   final choice = await showDialog<String>(
     context: context,
-    builder: (ctx) => SimpleDialog(
-      title: Text('Play in ${Project(path).name}'),
-      children: [
-        FutureBuilder<void>(
-          future: detection,
-          builder: (_, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const LinearProgressIndicator();
-            }
-            final data = ref.read(settingsProvider);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final agent in data.agents.where(
-                  (a) =>
-                      data.installed[a.id] == true ||
-                      (!a.isKnown && a.isEnabled),
-                ))
-                  SimpleDialogOption(
-                    onPressed: () => Navigator.pop(ctx, agent.id),
-                    child: Text('Use ${agent.name}'),
-                  ),
-              ],
-            );
-          },
-        ),
-        SimpleDialogOption(
-          onPressed: () => Navigator.pop(ctx, 'settings'),
-          child: const Text('Set up another agent…'),
-        ),
-        SimpleDialogOption(
-          onPressed: () => Navigator.pop(ctx, 'demo'),
-          child: const Text('Keep the demo agent'),
-        ),
-      ],
+    builder: (ctx) => FutureBuilder<void>(
+      future: detection,
+      builder: (_, snapshot) => ProjectAgentDialog(
+        project: Project(path),
+        settings: snapshot.connectionState == ConnectionState.done
+            ? ref.read(settingsProvider)
+            : null,
+      ),
     ),
   );
   if (!context.mounted || choice == null) return;
@@ -80,82 +55,147 @@ Future<void> _chooseProjectAgent(WidgetRef ref, String path) async {
   }
 }
 
-class PracticeHand extends ConsumerWidget {
+/// One sample hand. Inspecting the sample never changes the real selection.
+class PracticeHand extends ConsumerStatefulWidget {
   const PracticeHand({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        'PRACTICE HAND    /    SIMULATED',
-        style: AppType.mono(size: 11, color: CardVisuals.gold),
-      ),
-      const SizedBox(height: 10),
-      Text(
-        'Someone broke checkout.',
-        style: AppType.serif(size: 32, color: CardVisuals.chalk),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        r'Free delivery starts at $50. A $50 cart still pays $5.',
-        style: AppType.sans(size: 15, color: CardVisuals.chalk),
-      ),
-      const SizedBox(height: 26),
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (i, card) in CardTableNotifier.checkoutCards.indexed)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 7),
-              child: Transform.rotate(
-                angle: (i - 1) * .06,
-                child: Tooltip(
-                  message: card.prompt,
-                  child: PlayingCard(
-                    card: card,
-                    onTap: () {
-                      final table = ref.read(cardTableControllerProvider);
-                      table.pullCard(card);
-                      table.toggleCardSelection(card.id);
-                    },
-                  ),
+  ConsumerState<PracticeHand> createState() => _PracticeHandState();
+}
+
+class _PracticeHandState extends ConsumerState<PracticeHand> {
+  int? _pinned;
+  int? _hover;
+  static const _steps = [
+    'Read the sample diff to find the changed delivery rule.',
+    'Include carts worth exactly \$50 in free delivery.',
+    'Test just below, at and just above the threshold.',
+  ];
+  @override
+  Widget build(BuildContext context) {
+    final index = _hover ?? _pinned;
+    final table = ref.read(cardTableControllerProvider);
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: 680,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'PRACTICE HAND',
+                style: AppType.mono(
+                  size: 12,
+                  letterSpacing: 2,
+                  color: CardVisuals.gold,
+                  weight: FontWeight.w600,
                 ),
               ),
-            ),
-        ],
+              const SizedBox(height: 14),
+              Text(
+                'Someone broke checkout.',
+                style: AppType.serif(
+                  size: 39,
+                  letterSpacing: -1,
+                  color: CardVisuals.chalk,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                r'Free delivery starts at $50. Why does a $50 cart still pay $5?',
+                style: AppType.sans(size: 17, color: CardVisuals.chalk),
+              ),
+              const SizedBox(height: 38),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, card)
+                      in CardTableNotifier.checkoutCards.indexed)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        9,
+                        i == 1 ? 0 : 12,
+                        9,
+                        i == 1 ? 12 : 0,
+                      ),
+                      child: Transform.rotate(
+                        angle: (i - 1) * .085,
+                        child: PlayingCard(
+                          card: card,
+                          isHovered: index == i,
+                          onHover: () => setState(() => _hover = i),
+                          onHoverExit: () {
+                            if (_hover == i) setState(() => _hover = null);
+                          },
+                          onTap: () =>
+                              setState(() => _pinned = _pinned == i ? null : i),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  index == null
+                      ? 'Read the diff, fix the bug and check the result.'
+                      : _steps[index],
+                  style: AppType.sans(size: 15, color: CardVisuals.chalk),
+                ),
+              ),
+              const SizedBox(height: 22),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: CardVisuals.stock,
+                      foregroundColor: CardVisuals.inkBlack,
+                      minimumSize: const Size(202, 46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const DeckIcon(DeckGlyph.play, size: 16),
+                    onPressed: table.playCheckout,
+                    label: Text(
+                      'Play checkout demo',
+                      style: AppType.sans(size: 15, weight: FontWeight.w600),
+                    ),
+                  ),
+                  OpenProjectButton(onPressed: () => openPracticeProject(ref)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  Text(
+                    'The demo runs locally without changing files.',
+                    style: AppType.sans(
+                      size: 13,
+                      color: CardVisuals.chalkMuted,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: table.dismissPractice,
+                    child: Text(
+                      'Skip demo',
+                      style: AppType.sans(size: 14, color: CardVisuals.chalk),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
-      const SizedBox(height: 24),
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: CardVisuals.stock,
-              foregroundColor: CardVisuals.inkBlack,
-            ),
-            onPressed: () {
-              ref.read(cardTableControllerProvider).playCheckout();
-            },
-            child: const Text('Play checkout demo'),
-          ),
-          const SizedBox(width: 12),
-          TextButton(
-            onPressed: () => openPracticeProject(ref),
-            child: Text(
-              'Open your project',
-              style: AppType.sans(size: 14, color: CardVisuals.chalk),
-            ),
-          ),
-          TextButton(
-            onPressed: () =>
-                ref.read(cardTableControllerProvider).dismissPractice(),
-            child: Text(
-              'Skip demo',
-              style: AppType.sans(size: 13, color: CardVisuals.chalk),
-            ),
-          ),
-        ],
-      ),
-    ],
-  );
+    );
+  }
 }

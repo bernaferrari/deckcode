@@ -94,7 +94,7 @@ class Composer extends StatelessWidget {
     if (queuePaused) return 'Send a message now. The queue will stay paused.';
     if (cards.isNotEmpty) return 'Add a note to this hand (optional)';
     if (agentLabel == 'Demo agent') {
-      return 'Try a simulated turn. Type a request or pick cards.';
+      return 'Type a request to try the demo agent.';
     }
     return 'Ask $agentLabel anything, or pick a few cards';
   }

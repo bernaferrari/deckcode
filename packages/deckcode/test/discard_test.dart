@@ -8,7 +8,11 @@ import 'package:deckcode/card_mode/table_provider.dart';
 import 'package:deckcode/card_mode/playing_card.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'deckcode.progress.v1': '{"practiced":true}',
+    }),
+  );
 
   testWidgets('hovering a card offers to discard it from the hand actions', (
     tester,

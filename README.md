@@ -10,14 +10,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/session.png" alt="A Deckcode session: the hand played as a plan in the top bar, the agent's answer with a diff and its score, and the next hand resting on the input">
+  <img src="docs/screenshots/checkout.png" alt="The practice hand for a checkout bug with Git Diff, Patch Bug and Add Tests">
 </p>
 
 ---
 
 Most of what you ask a coding agent is the same dozen requests: look at the diff, fix the bug, add tests, review it, commit. Deckcode turns those into cards. You pick a few, the table tells you what they make, and you play the hand. The agent does the work; you watch it, steer it, and keep going.
 
-There's still a plain text box. Cards are a faster way to say the usual things, not the only way to say anything.
+You can also type a request or add a note to a hand.
 
 ## Try it on macOS
 
@@ -25,9 +25,15 @@ There's still a plain text box. Cards are a faster way to say the usual things, 
 
 Choose **Play checkout demo** to see why a $50 cart still pays for delivery. The simulated agent fixes the comparison and reports three sample checks. The practice hand runs locally without a CLI or API key. **Skip demo** goes straight to the table. To replay it, choose the Demo agent and open the starter deck menu.
 
-Choose **Open your project** to select a folder and an installed agent. Inspect a finished card by clicking its result under the answer. You'll see the tool output the agent reported and can copy its response.
+Choose **Open Project…** to select a folder and an installed agent. Inspect a finished card by clicking its result under the answer. You'll see the tool output the agent reported and can copy its response.
 
 In **Settings → Updates**, you can opt into automatic downloads. Deckcode checks GitHub at launch up to once a day and compares the disk image with the SHA-256 digest from the release. You decide when to install it.
+
+## A quick review
+
+Open a project with staged changes. When the table suggests **Review staged changes**, press **Space** to select *Staged Diff → Staff Review*. Inspect the cards, add a note if you like, then press **Enter** to send. **Esc** clears the selection. These shortcuts work when the table has focus. In the text box, Space types a space.
+
+The suggestion changes with the project. Mixed changes get both diffs. A failed command or merge conflict takes priority. On a clean branch, Deckcode can offer the last saved hand you played successfully in that folder or help you catch up on recent commits.
 
 ## The table
 
@@ -75,9 +81,15 @@ Click the cards icon beside House rules to see discovered combinations, verified
 
 A hand describes the plan. For example, *Find Bugs → Patch Bug* is **Hunt & Fix**. Add shared context and a check after the patch to make **Safe Ship**. A **Full House** also needs a craft step.
 
-The score comes from the transcript. Answers, changes, reported reviews and passing checks each earn chips once per turn. A failed tool costs five chips. Repeated edits and extra house rules earn no extra chips. Checking the latest edits earns a bonus. The final request can earn the combination multiplier when it reports a review or passes its checks.
+A reported review earns 20 chips. Passing checks earn 20 more. Each can count once per turn. The final request in a combination can multiply those chips.
 
-Click the chip count in the top bar for the session breakdown. The screenshots show an earlier version of the scoring.
+An edit invalidates earlier passes. A failed check stays open for the rest of the turn until that command passes, even if a different command succeeds. Interrupted turns, unanswered questions and turns with outstanding check failures earn zero.
+
+Click the chip count for the session breakdown. Hover over a bar to see what earned the chips.
+
+<p align="center">
+  <img src="docs/screenshots/results.png" alt="The checkout demo shows three cart totals, passing checks and the receipt for Add Tests">
+</p>
 
 ## Drag, discard, draw
 

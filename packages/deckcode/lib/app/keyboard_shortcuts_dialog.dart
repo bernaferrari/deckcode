@@ -67,6 +67,11 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                   children: [
                     _buildSection(context, 'At the table', [
                       (
+                        'Select suggested hand',
+                        'Stage a suggestion without sending it',
+                        const SingleActivator(LogicalKeyboardKey.space),
+                      ),
+                      (
                         'Play hand or send',
                         'Send the selected cards or typed prompt',
                         const SingleActivator(LogicalKeyboardKey.enter),

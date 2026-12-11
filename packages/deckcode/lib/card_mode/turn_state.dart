@@ -135,51 +135,23 @@ class HandScore {
     )) {
       return none;
     }
-    final report = TurnReport.fromHistory(turn);
-    if (!report.answered && !report.didWork && report.failedTitles.isEmpty) {
-      return none;
-    }
+    return fromReport(TurnReport.fromHistory(turn), hand: hand);
+  }
+
+  String get explanation => [
+    for (final (name, value) in chipItems) '$name  +$value',
+    for (final (name, value) in multItems) '$name  ×${value + 1}',
+  ].join('\n');
+
+  static HandScore fromReport(TurnReport report, {PlayedHand? hand}) {
+    if (!report.earnedResult) return none;
     final chipItems = <(String, int)>[
-      if (report.answered) ('Answered', 5),
-      if (report.edits > 0) ('Made changes', 10),
-      if (report.hasReview) ('Review reported', 15),
-      if (report.verified) ('Checks passed', 30),
-      if (report.failedTitles.isNotEmpty) ('Tool failure', -5),
+      if (report.hasReview) ('Review reported', 20),
+      if (report.verified) ('Checks passed', 20),
     ];
     final multItems = <(String, double)>[
-      if (report.verified && report.edits > 0) ('Verified its work', 1.0),
-      if (hand != null &&
-          hand.mult > 1 &&
-          (report.verified || report.hasReview))
-        (hand.name, hand.mult - 1),
+      if (hand != null && hand.mult > 1) (hand.name, hand.mult - 1),
     ];
     return HandScore(chipItems, multItems);
   }
-
-  /// Every turn in [history], in order, with its prompt.
-  static List<(UserMessage, HandScore)> perTurn(List<ChatMessage> history) {
-    final out = <(UserMessage, HandScore)>[];
-    var start = -1;
-    for (var i = 0; i <= history.length; i++) {
-      if (i == history.length || history[i] is UserMessage) {
-        if (start != -1 && i - start > 1) {
-          final user = history[start] as UserMessage;
-          out.add((
-            user,
-            ofTurn(
-              history.sublist(start + 1, i),
-              activeRules: user.activeRules,
-              hand: user.hand,
-            ),
-          ));
-        }
-        start = i;
-      }
-    }
-    return out;
-  }
-
-  /// Every turn in [history], added up.
-  static int sessionTotal(List<ChatMessage> history) =>
-      perTurn(history).fold(0, (total, entry) => total + entry.$2.total);
 }

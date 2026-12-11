@@ -1,3 +1,6 @@
+import 'project_picker.dart';
+import '../terminal/widgets/rich_message.dart';
+import 'table_dialog.dart';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -11,12 +14,14 @@ import 'turn_report.dart';
 class CardReceipt extends StatelessWidget {
   final UserMessage user;
   final List<ChatMessage> events;
+  final TurnReport report;
   final bool animate;
   final VoidCallback? onOpen;
   const CardReceipt({
     super.key,
     required this.user,
     required this.events,
+    required this.report,
     required this.animate,
     this.onOpen,
   });
@@ -24,7 +29,6 @@ class CardReceipt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hand = user.hand!;
-    final report = TurnReport.fromHistory(events);
     final stopped = events.whereType<SystemMessage>().any(
       (e) => e.endsTurnEarly,
     );
@@ -44,7 +48,12 @@ class CardReceipt extends StatelessWidget {
         .map((e) => e.text)
         .join('\n\n');
     final facts = [
-      if (stopped) 'Stopped' else if (failed) 'Tool failed',
+      if (stopped)
+        'Stopped'
+      else if (report.checkFailed)
+        'Check failed'
+      else if (failed)
+        'Tool failed',
       if (reads > 0) '$reads ${reads == 1 ? 'read' : 'reads'}',
       if (report.edits > 0)
         '${report.edits} ${report.edits == 1 ? "edit" : "edits"}',
@@ -62,105 +71,126 @@ class CardReceipt extends StatelessWidget {
     final accent = failed ? CardVisuals.inkRed : CardVisuals.inkBlack;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(
-              begin: animate && !MediaQuery.disableAnimationsOf(context)
-                  ? 0
-                  : 1,
-              end: 1,
-            ),
-            duration: const Duration(milliseconds: 260),
-            builder: (context, t, child) => Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.001)
-                ..rotateX((1 - t) * math.pi / 2),
-              child: child,
-            ),
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                backgroundColor: CardVisuals.stock,
-                foregroundColor: accent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(7),
-                ),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(
+                begin: animate && !MediaQuery.disableAnimationsOf(context)
+                    ? 0
+                    : 1,
+                end: 1,
               ),
-              icon: Transform.rotate(
-                angle: failed ? -.15 : 0,
-                child: DeckIcon(
-                  failed ? DeckGlyph.close : DeckGlyph.file,
-                  size: 17,
-                ),
+              duration: const Duration(milliseconds: 260),
+              builder: (context, t, child) => Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.001)
+                  ..rotateX((1 - t) * math.pi / 2),
+                child: child,
               ),
-              label: Text(
-                '$title   ·   ${facts.join("  ·  ")}',
-                style: AppType.sans(
-                  size: 12,
-                  weight: FontWeight.w600,
-                  color: accent,
-                ),
-              ),
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: Text(title),
-                  content: SizedBox(
-                    width: 540,
-                    child: SelectionArea(
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: [
-                          if (hand.demo)
-                            const Text(
-                              'Simulated checkout · No project files changed',
-                            ),
-                          Text(user.text),
-                          const Divider(),
-                          for (final tool in tools) ...[
-                            Text(
-                              '${tool.status.name}   ${tool.commandOrTitle}',
-                              style: AppType.mono(
-                                size: 12,
-                                color: CardVisuals.gold,
-                              ),
-                            ),
-                            if (tool.output case final text?) Text(text),
-                            const SizedBox(height: 10),
-                          ],
-                          Text(answer),
-                        ],
-                      ),
-                    ),
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  backgroundColor: CardVisuals.stock,
+                  foregroundColor: accent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(7),
                   ),
-                  actions: [
-                    if (answer.isNotEmpty)
-                      TextButton(
-                        onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: answer));
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        },
-                        child: const Text('Copy answer'),
+                ),
+                icon: Transform.rotate(
+                  angle: failed ? -.15 : 0,
+                  child: DeckIcon(
+                    failed ? DeckGlyph.close : DeckGlyph.file,
+                    size: 17,
+                  ),
+                ),
+                label: Text(
+                  '$title   ·   ${facts.join("  ·  ")}',
+                  style: AppType.sans(
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: accent,
+                  ),
+                ),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (ctx) => TableDialog(
+                    title: Text(title),
+                    content: SizedBox(
+                      width: 540,
+                      child: SelectionArea(
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            if (hand.demo)
+                              const Text(
+                                'Simulated checkout · No project files changed',
+                              ),
+                            Text(user.text),
+                            const Divider(),
+                            for (final tool in tools) ...[
+                              Text(
+                                '${tool.status.name}   ${tool.commandOrTitle}',
+                                style: AppType.mono(
+                                  size: 12,
+                                  color: CardVisuals.gold,
+                                ),
+                              ),
+                              if (tool.output case final text?)
+                                Container(
+                                  margin: const EdgeInsets.only(top: 4),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black26,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    text,
+                                    style: AppType.mono(
+                                      size: 12,
+                                      color: CardVisuals.chalk,
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(height: 10),
+                            ],
+                            if (answer.isNotEmpty)
+                              RichMessageBubble(
+                                content: answer,
+                                showActions: false,
+                              ),
+                          ],
+                        ),
                       ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Done'),
                     ),
-                  ],
+                    actions: [
+                      if (answer.isNotEmpty)
+                        TextButton(
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: answer),
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                          child: const Text('Copy answer'),
+                        ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Done'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          if (hand.demo && report.verified && onOpen != null)
-            TextButton(
-              onPressed: onOpen,
-              child: const Text('Open your project'),
-            ),
-        ],
+            if (hand.demo && report.verified && !stopped && onOpen != null)
+              OpenProjectButton(compact: true, onPressed: onOpen!),
+          ],
+        ),
       ),
     );
   }

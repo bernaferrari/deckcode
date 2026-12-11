@@ -1,11 +1,16 @@
+import 'package:acp_client/acp_client.dart';
+import 'package:deckcode/app/settings_provider.dart';
+import 'package:deckcode/card_mode/project_picker.dart';
+import 'package:deckcode/projects/projects_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'dart:io';
-import 'package:flutter/widgets.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:deckcode/app/app.dart';
 import 'package:deckcode/card_mode/card_receipt.dart';
+import 'package:deckcode/card_mode/playing_card.dart';
 import 'render_harness.dart';
 
 void main() {
@@ -39,17 +44,55 @@ void main() {
     }
 
     await advance(50);
+    expect(find.byType(PlayingCard), findsNWidgets(3));
+    expect(find.text('Open Project…'), findsOneWidget);
     await shoot(tester, 'practice');
     await tester.tap(find.text('Play checkout demo'));
     await advance(275);
     await shoot(tester, 'results');
     expect(find.textContaining('Checks passed'), findsWidgets);
-    expect(find.text('Open your project'), findsOneWidget);
-    await tester.tap(find.byType(CardReceipt).last);
+    expect(find.text('Open Project…'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CardReceipt).last,
+        matching: find.textContaining('Checks passed'),
+      ),
+    );
     await advance(60);
     expect(find.text('Copy answer'), findsWidgets);
+    await shoot(tester, 'receipt');
     await tester.tap(find.text('Done').last);
     await advance(15);
+    await tester.tap(find.byTooltip('My collection'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('My collection'), findsOneWidget);
+    await shoot(tester, 'collection');
+    await tester.tap(find.text('Done').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final choice = showDialog<String>(
+      context: tester.element(find.byType(CardReceipt).last),
+      builder: (_) => const ProjectAgentDialog(
+        project: Project('/sample/checkout'),
+        settings: SettingsState(
+          agents: [
+            AgentConfig(
+              id: 'claude-code',
+              name: 'Claude Code',
+              command: 'claude',
+            ),
+            AgentConfig(id: 'codex', name: 'Codex', command: 'codex'),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await shoot(tester, 'choose-agent');
+    await tester.tap(find.text('Codex').last);
+    await tester.pump();
+    expect(await choice, 'codex');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 2));
   }, skip: renderDir == null);

@@ -1,3 +1,4 @@
+import 'table_dialog.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
@@ -164,7 +165,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
       if (!mounted) return;
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => TableDialog(
           title: const Text('Review imported prompts'),
           content: SizedBox(
             width: 520,
@@ -217,7 +218,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
     final progress = ref.watch(tableProgressProvider);
     final table = ref.read(cardTableControllerProvider);
     final theme = Theme.of(context).textTheme;
-    return AlertDialog(
+    return TableDialog(
       title: const Text('My collection'),
       content: SizedBox(
         width: 610,
@@ -225,7 +226,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
           shrinkWrap: true,
           children: [
             Text(
-              '${progress.verifiedHands} verified hands   ·   ${progress.goalsCleared} goals cleared   ·   ${progress.combos.length} combinations found',
+              '${progress.verifiedHands} verified ${progress.verifiedHands == 1 ? "hand" : "hands"}   ·   ${progress.goalsCleared} ${progress.goalsCleared == 1 ? "goal" : "goals"} cleared   ·   ${progress.combos.length} ${progress.combos.length == 1 ? "combination" : "combinations"} found',
             ),
             const SizedBox(height: 14),
             Wrap(
@@ -376,7 +377,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
   Future<bool> confirm(String title) async =>
       await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => TableDialog(
           title: Text('Remove “$title”?'),
           content: const Text(
             'Existing copies in other hands and sessions will stay.',

@@ -135,7 +135,7 @@ class _ScorePanel extends StatelessWidget {
               ),
             ),
             Text(
-              '${hands.length} ${hands.length == 1 ? 'hand' : 'hands'}'
+              '${hands.length} ${hands.length == 1 ? 'scored turn' : 'scored turns'}'
               '  ·  best $best  ·  average $avg',
               style: AppType.sans(size: 12.5, color: CardVisuals.chalkMuted),
             ),
@@ -149,8 +149,8 @@ class _ScorePanel extends StatelessWidget {
               children: [
                 Text(
                   hands.length > shown.length
-                      ? 'Last ${shown.length} hands'
-                      : 'First hand',
+                      ? 'Last ${shown.length} scored turns'
+                      : 'First scored turn',
                   style: faint,
                 ),
                 const Spacer(),
@@ -172,7 +172,7 @@ class _Bars extends StatelessWidget {
   const _Bars({required this.hands, required this.best});
 
   static String _label(UserMessage m) {
-    final name = m.hand?.name;
+    final name = m.hand?.card ?? m.hand?.name;
     if (name != null && name.isNotEmpty) return name;
     final text = m.text.split('\n').first.trim();
     return text.length > 40 ? '${text.substring(0, 39)}…' : text;
@@ -201,7 +201,7 @@ class _Bars extends StatelessWidget {
                 Tooltip(
                   message:
                       'Hand ${i + 1}  ·  ${_label(user)}\n'
-                      '${score.chips} × ${score.mult} ${score.chips * score.mult == score.total ? "=" : "≈"} '
+                      '${score.explanation}\n'
                       '${score.total} chips',
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,

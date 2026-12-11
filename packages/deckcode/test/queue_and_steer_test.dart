@@ -1,3 +1,7 @@
+import 'package:flutter/services.dart';
+import 'package:deckcode/card_mode/card_mode_screen.dart';
+import 'package:deckcode/card_mode/repo_radar.dart';
+import 'package:deckcode/card_mode/hand_suggestion.dart';
 import 'dart:async';
 
 import 'package:deckcode/card_mode/composer.dart';
@@ -107,6 +111,82 @@ void main() {
   tearDown(() => container.dispose());
 
   Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+  test(
+    'mixed diffs take priority over a recent hand, then clean projects offer it again',
+    () {
+      final saved = [fullDeck.first];
+      HandSuggestion? choose(RepoSnapshot repo) => HandSuggestion.choose(
+        repo: repo,
+        hand: [],
+        recentName: 'Daily',
+        recentCards: saved,
+      );
+      expect(
+        choose(
+          const RepoSnapshot(
+            isGitRepo: true,
+            changedFileCount: 2,
+            stagedFileCount: 1,
+            unstagedStat: 'other.dart',
+          ),
+        )!.cards.map((c) => c.id),
+        ['clubs_staged', 'clubs_diff', 'diamonds_review'],
+      );
+      expect(choose(const RepoSnapshot(isGitRepo: true))!.cards, saved);
+    },
+  );
+
+  test('new conflicts leave the staged prompt alone', () async {
+    await table.reload();
+    void conflict(String path) => table.debugSetRepo(
+      RepoSnapshot(isGitRepo: true, changedFileCount: 1, conflicted: [path]),
+    );
+    conflict('old.dart');
+    table.stageSuggestion();
+    expect(state().selectedCards.single.prompt, contains('old.dart'));
+    conflict('new.dart');
+    expect(state().selectedCards.single.prompt, contains('old.dart'));
+  });
+
+  testWidgets('Space previews the staged review and Enter sends it once', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: const CardModeScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    table.dismissPractice();
+    table.debugSetRepo(
+      const RepoSnapshot(
+        isGitRepo: true,
+        changedFileCount: 1,
+        stagedFileCount: 1,
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(state().selectedCardIds, ['clubs_staged', 'diamonds_review']);
+    expect(terminal.prompts, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(terminal.prompts.single, contains('@git:staged'));
+    expect(terminal.prompts.single, contains('Review the current changes'));
+    terminal.finishTurn();
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
 
   testWidgets('long queues scroll without pushing the input off screen', (
     tester,
@@ -334,6 +414,15 @@ void main() {
 
   test('a goal run keeps going, pauses, resumes, and stops', () async {
     await table.reload();
+    expect(state().goal, isNull);
+    table.debugSetRepo(
+      const RepoSnapshot(
+        isGitRepo: true,
+        changedFileCount: 1,
+        branch: 'test',
+        head: 'before',
+      ),
+    );
     expect(state().goal, isNotNull);
 
     final firstTurn = table.startGoal();
@@ -357,6 +446,8 @@ void main() {
     sub.close();
     expect(terminal.prompts, hasLength(2));
     expect(state().goalRun?.running, isFalse);
+    await table.playCheckout();
+    expect(terminal.prompts, hasLength(2));
 
     unawaited(table.resumeGoal());
     await settle();

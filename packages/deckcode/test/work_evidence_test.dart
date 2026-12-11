@@ -1,3 +1,4 @@
+import 'package:deckcode/card_mode/turn_timeline.dart';
 import 'dart:io';
 import 'package:deckcode/card_mode/card_deck.dart';
 import 'package:deckcode/card_mode/dealer.dart';
@@ -21,9 +22,102 @@ PromptCard card(String id) => fullDeck.firstWhere((c) => c.id == id);
 void main() {
   final edit = tool('Update source', kind: 'edit');
   final check = tool('flutter test');
+  test('only completed work pays, interrupted work remains inspectable', () {
+    final timeline = TurnTimeline();
+    UserMessage user(String id) =>
+        UserMessage(id: id, timestamp: DateTime(2026), text: 'verify');
+    final first = [user('1'), check];
+    timeline.update(first, working: true);
+    expect(timeline.scores, isEmpty);
+    timeline.update(first, working: false);
+    expect(timeline.scores.single.$2.total, 20);
+    final fold = timeline.entries.whereType<WorkFold>().single;
+    final next = [...first, user('2'), check];
+    timeline.update(next, working: true);
+    expect(timeline.entries.whereType<WorkFold>().single, same(fold));
+    final stop = SystemMessage(
+      id: 'stop',
+      timestamp: DateTime(2026),
+      text: 'Stopped',
+      endsTurnEarly: true,
+    );
+    timeline.update([...next, stop], working: false);
+    expect(timeline.scores.length, 1);
+    expect(timeline.entries.whereType<WorkFold>().last.tools, 1);
+    expect(timeline.entries.last, same(stop));
+    timeline.update([
+      first.first,
+      tool('flutter test', failed: true),
+    ], working: false);
+    expect(timeline.scores, isEmpty);
+  });
   final land = GoalEngine.goalOptions(
     const RepoSnapshot(isGitRepo: true, head: 'a', changedFileCount: 2),
   ).first;
+  test(
+    'an edit invalidates successes without erasing outstanding failures',
+    () {
+      final events = [
+        tool('flutter test', failed: true),
+        edit,
+        tool('dart analyze'),
+      ];
+      final report = TurnReport.fromHistory(events);
+      expect(report.verified, isFalse);
+      expect(report.failedCommands, ['flutter test']);
+      expect(
+        GoalEngine.checkTurn(
+          land,
+          report,
+          ok: true,
+        ).needs(GoalCheckKind.verify),
+        isTrue,
+      );
+      expect(HandScore.ofTurn(events).total, 0);
+      final repaired = [...events, check];
+      expect(TurnReport.fromHistory(repaired).failedTitles, isEmpty);
+      expect(TurnReport.fromHistory(repaired).checks.map((m) => m.toolName), [
+        'dart analyze',
+        'flutter test',
+      ]);
+      expect(
+        HandScore.ofTurn(repaired).total,
+        HandScore.ofTurn([edit, check]).total,
+      );
+    },
+  );
+  test('a question or a bare answer earns no chips', () {
+    for (final text in ['Done', 'Which runtime?']) {
+      final answer = AgentMessage(
+        id: 'answer',
+        timestamp: DateTime(2026),
+        agentName: 'test',
+        text: text,
+      );
+      expect(HandScore.ofTurn([answer]).total, 0);
+    }
+  });
+  test(
+    'a question never gets an automatic yes or an implementation suggestion',
+    () {
+      final cards = Dealer.lootCards(
+        const TurnReport(askedQuestion: true, lastAgentText: 'Which target?'),
+        const RepoSnapshot(),
+        lastPrompt: 'Check',
+        turn: 1,
+      );
+      expect(cards, isEmpty);
+    },
+  );
+  test('a failed check stays the focus ahead of unrelated suggestions', () {
+    final cards = Dealer.lootCards(
+      TurnReport.fromHistory([edit, tool('dart test', failed: true)]),
+      const RepoSnapshot(),
+      lastPrompt: 'Fix',
+      turn: 1,
+    );
+    expect(cards.single.prompt, contains('dart test'));
+  });
   test('checking before an edit does not verify that edit', () {
     final events = [check, edit];
     final report = TurnReport.fromHistory(events);

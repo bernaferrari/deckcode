@@ -19,7 +19,11 @@ Future<void> settle(WidgetTester tester, [int frames = 20]) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'deckcode.progress.v1': '{"practiced":true}',
+    }),
+  );
 
   testWidgets('render the main screens', (tester) async {
     await loadAppFonts();

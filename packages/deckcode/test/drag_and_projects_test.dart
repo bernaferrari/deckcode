@@ -9,7 +9,11 @@ import 'package:deckcode/projects/projects_provider.dart';
 import 'package:deckcode/terminal/models/session.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'deckcode.progress.v1': '{"practiced":true}',
+    }),
+  );
 
   group('placeCard', () {
     test('cards keep the slot they land in, and trade places when moved', () {

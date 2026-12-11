@@ -122,9 +122,20 @@ void main() {
       expect(loot.map((c) => c.title), contains('Commit it'));
     });
 
-    test('an answer with no work offers to build it', () {
-      final loot = Dealer.lootCards(
+    test('an explanation alone does not imply a request to edit files', () {
+      final cards = Dealer.lootCards(
         const TurnReport(lastAgentText: 'Here is how it works.'),
+        const RepoSnapshot(),
+        lastPrompt: 'Explain',
+        turn: 1,
+      );
+      expect(cards.map((c) => c.title), isNot(contains('Now build it')));
+    });
+    test('an explicit plan offers to build it', () {
+      final loot = Dealer.lootCards(
+        const TurnReport(
+          lastAgentText: 'Plan\n1. Inspect the settings\n2. Update them.',
+        ),
         const RepoSnapshot(),
         lastPrompt: 'explain',
         turn: 1,

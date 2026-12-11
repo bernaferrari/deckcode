@@ -1,3 +1,6 @@
+import 'card_hand.dart';
+import 'package:flutter/foundation.dart';
+import 'turn_timeline.dart';
 import 'turn_report.dart';
 import 'dart:async';
 import 'package:deckcode/theme/deck_icons.dart';
@@ -12,29 +15,6 @@ import 'package:deckcode/theme/app_type.dart';
 import 'card_visuals.dart';
 import 'score_tally.dart';
 import 'turn_state.dart';
-
-/// Consecutive tool calls, shown as one line.
-class ToolRun {
-  final List<ToolCallMessage> calls;
-  const ToolRun(this.calls);
-}
-
-/// History with each streak of tool calls folded into a [ToolRun].
-List<Object> foldToolRuns(List<ChatMessage> history) {
-  final out = <Object>[];
-  for (final m in history) {
-    if (m is ToolCallMessage) {
-      if (out.lastOrNull case ToolRun(:final calls)) {
-        calls.add(m);
-        continue;
-      }
-      out.add(ToolRun([m]));
-    } else {
-      out.add(m);
-    }
-  }
-  return out;
-}
 
 /// "Read 2 files, ran a command" for a run of tool calls.
 String describeToolRun(List<ToolCallMessage> calls) {
@@ -384,6 +364,206 @@ class _TurnStatusLineState extends State<TurnStatusLine> {
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 4),
       child: Align(alignment: Alignment.centerLeft, child: line),
+    );
+  }
+}
+
+class WorkFoldView extends StatefulWidget {
+  final WorkFold fold;
+  final bool open;
+  final VoidCallback onToggle;
+  final Widget Function(Object item) build;
+
+  const WorkFoldView({
+    super.key,
+    required this.fold,
+    required this.open,
+    required this.onToggle,
+    required this.build,
+  });
+
+  @override
+  State<WorkFoldView> createState() => _WorkFoldViewState();
+}
+
+class _WorkFoldViewState extends State<WorkFoldView> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = widget.fold;
+    final evidence = fold.evidence;
+    final checks = evidence.checks;
+    final secs = fold.took.inSeconds;
+    final label = secs < 1
+        ? 'Worked briefly'
+        : 'Worked for ${formatSeconds(fold.took)}';
+    final color = CardVisuals.chalk.withValues(alpha: _hovered ? 1 : 0.8);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (evidence.editedSinceCheck)
+            Text(
+              checks.isEmpty
+                  ? 'No verification recorded'
+                  : 'Changes made since the last check',
+              style: AppType.sans(size: 13, color: CardVisuals.chalk),
+            ),
+          for (final check in checks)
+            Text(
+              '${check.status == ToolCallStatus.failed ? "Failed" : "Passed"} · ${toolCommand(check.commandOrTitle)}',
+              style: AppType.mono(
+                size: 13,
+                color: check.status == ToolCallStatus.failed
+                    ? CardVisuals.alarm
+                    : CardVisuals.chalk,
+              ),
+            ),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onToggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label, style: AppType.sans(size: 13, color: color)),
+                    if (fold.tools > 0)
+                      Text(
+                        '  ·  ${fold.tools == 1 ? '1 tool' : '${fold.tools} tools'}',
+                        style: AppType.sans(size: 13, color: color),
+                      ),
+                    if (fold.score.total > 0 && fold.score.mult == 1) ...[
+                      Text(
+                        '  ·  ',
+                        style: AppType.sans(
+                          size: 13,
+                          color: CardVisuals.chalk.withValues(alpha: 0.32),
+                        ),
+                      ),
+                      Tooltip(
+                        message: fold.score.explanation,
+                        child: Opacity(
+                          opacity: 0.8,
+                          child: ChipBadge(
+                            value: fold.score.total,
+                            size: 11,
+                            gain: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: widget.open ? 0.25 : 0,
+                      duration: const Duration(milliseconds: 160),
+                      child: DeckIcon(
+                        DeckGlyph.chevronRight,
+                        size: 13,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topLeft,
+            child: widget.open
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final item in fold.items) widget.build(item),
+                        // Opened, a small hand shows how its chips were
+                        // won; a big one already shows that below.
+                        if (fold.score.total > 0 && fold.score.mult == 1)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: HandTally(
+                                chips: fold.score.chips,
+                                mult: fold.score.mult,
+                                chipItems: fold.score.chipItems,
+                                multItems: fold.score.multItems,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fades the transcript out where the hand rests over it, and further while
+/// the hand is raised, so text never shows between the cards. The fade is a
+/// mask on the text itself, so the table's lighting shows through untouched.
+class FeedFade extends StatelessWidget {
+  final ValueListenable<bool> raised;
+  final bool sunk;
+  final Widget child;
+  const FeedFade({
+    super.key,
+    required this.raised,
+    required this.sunk,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: raised,
+      builder: (context, up, child) => TweenAnimationBuilder<double>(
+        tween: Tween(
+          end: up
+              ? 240
+              : sunk
+              ? CardHand.sunkReserve
+              : CardHand.restReserve,
+        ),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        builder: (context, fade, child) => ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) {
+            final h = bounds.height <= 0 ? 1.0 : bounds.height;
+            final top = (14 / h).clamp(0.0, 0.2);
+            // A long, gentle fade that ends just where the cards begin.
+            final solid = (1 - (fade - 60) / h).clamp(top, 1.0);
+            final bottom = (solid - 48 / h).clamp(top, solid);
+            return LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [
+                Color(0x00000000),
+                Color(0xFF000000),
+                Color(0xFF000000),
+                Color(0x00000000),
+              ],
+              stops: [0, top, bottom, solid],
+            ).createShader(bounds);
+          },
+          child: child,
+        ),
+        child: child,
+      ),
+      child: child,
     );
   }
 }
