@@ -26,7 +26,8 @@ class _FlipPreviewState extends State<_FlipPreview>
   @override
   void didUpdateWidget(_FlipPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.card.suit != widget.card.suit) {
+    if (oldWidget.card.suit != widget.card.suit &&
+        !MediaQuery.disableAnimationsOf(context)) {
       // Turn from whatever is showing right now.
       _from = _c.value < 0.5 && _c.isAnimating ? _from : oldWidget.card;
       _c.forward(from: 0);
@@ -63,13 +64,16 @@ class _FlipPreviewState extends State<_FlipPreview>
 
 /// Forge a reusable card, with a live preview of the printed face.
 class ForgeCardDialog extends StatefulWidget {
-  final void Function(String title, String prompt, CardSuit suit) onForge;
+  final void Function(String title, String prompt, CardSuit suit, String emoji)
+  onForge;
+  final String initialPrompt;
   final String initialTitle;
 
   const ForgeCardDialog({
     super.key,
     required this.onForge,
     this.initialTitle = '',
+    this.initialPrompt = '',
   });
 
   @override
@@ -80,7 +84,10 @@ class _ForgeCardDialogState extends State<ForgeCardDialog> {
   late final _titleController = TextEditingController(
     text: widget.initialTitle,
   );
-  final _promptController = TextEditingController();
+  late final _promptController = TextEditingController(
+    text: widget.initialPrompt,
+  );
+  String _emoji = '✨';
   CardSuit _suit = CardSuit.spades;
 
   @override
@@ -109,6 +116,7 @@ class _ForgeCardDialogState extends State<ForgeCardDialog> {
       _titleController.text.trim(),
       _promptController.text.trim(),
       _suit,
+      _emoji,
     );
     Navigator.pop(context);
   }
@@ -169,7 +177,8 @@ class _ForgeCardDialogState extends State<ForgeCardDialog> {
       title: title.isEmpty ? 'Untitled' : title,
       subtitle: forgedSubtitle(firstLine),
       prompt: _promptController.text,
-      emoji: '',
+      emoji: _emoji,
+      source: CardSource.forged,
     );
 
     return Dialog(
@@ -230,6 +239,33 @@ class _ForgeCardDialogState extends State<ForgeCardDialog> {
                       ],
                     ),
                     const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        for (final mark in const [
+                          '✨',
+                          '🦊',
+                          '🌵',
+                          '🧩',
+                          '🪄',
+                          '🔍',
+                          '🪲',
+                          '🛠️',
+                        ])
+                          ChoiceChip(
+                            label: Text(mark),
+                            showCheckmark: false,
+                            selected: _emoji == mark,
+                            onSelected: (_) => setState(() => _emoji = mark),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            labelPadding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
                     _label('Name', note: 'printed on the card'),
                     TextField(
                       controller: _titleController,

@@ -119,6 +119,62 @@ class Dealer {
       );
     }
 
+    final sensitive = repo.changedFiles
+        .where(
+          (path) => RegExp(
+            r'(^|[/_.-])(auth(?:entication|orization)?|login|oauth|session|permissions?|tokens?|passwords?)([/_.-]|$)',
+            caseSensitive: false,
+          ).hasMatch(path),
+        )
+        .toList();
+    if (sensitive.isNotEmpty) {
+      out.add(
+        PromptCard(
+          id: 'repo_auth',
+          suit: CardSuit.diamonds,
+          rank: CardRank.ace,
+          title: 'Review access',
+          subtitle: _clip(_base(sensitive.first), 22),
+          prompt:
+              'Review the changes to ${sensitive.take(8).join(", ")} for unintended access, session handling and missing permission checks. Report findings and relevant regression tests. Do not edit files.',
+          emoji: '🔐',
+          role: CardRole.verify,
+          source: CardSource.repo,
+        ),
+      );
+    }
+    if (repo.apiChanged) {
+      out.add(
+        const PromptCard(
+          id: 'repo_api',
+          suit: CardSuit.diamonds,
+          rank: CardRank.king,
+          title: 'Find callers',
+          subtitle: 'Declaration changed',
+          prompt:
+              'Inspect the changed declarations in the diff. Identify affected callers, compatibility risks and tests that need updating. Report only, without edits.',
+          emoji: '🔍',
+          role: CardRole.verify,
+          source: CardSource.repo,
+        ),
+      );
+    }
+    if (repo.changedFileCount >= 10 ||
+        repo.insertions + repo.deletions >= 500) {
+      out.add(
+        PromptCard(
+          id: 'repo_commits',
+          suit: CardSuit.hearts,
+          rank: CardRank.jack,
+          title: 'Plan commits',
+          subtitle: '${repo.changedFileCount} files · ${repo.diffStat}',
+          prompt:
+              'Group the diff into small, independently reviewable commits. Explain the order and list the files and hunks for each. Do not stage or commit anything.',
+          emoji: '🗂',
+          source: CardSource.repo,
+        ),
+      );
+    }
     if (repo.todos.isNotEmpty) {
       final first = repo.todos.first;
       final list = repo.todos
@@ -322,6 +378,19 @@ class Dealer {
               'on. Report the findings with file and line references.',
           role: CardRole.verify,
           iconId: 'magnifying_glass',
+        ),
+      );
+    }
+    if (report.edits > 0 && !report.askedQuestion) {
+      out.add(
+        loot(
+          'edges',
+          suit: CardSuit.diamonds,
+          title: 'Try the edges',
+          subtitle: 'Exercise boundary cases',
+          prompt:
+              'Check the behavior just changed at its boundaries. Try empty inputs, unexpected ordering and failure recovery where relevant. Report reproducible gaps with a minimal test case.',
+          role: CardRole.verify,
         ),
       );
     }

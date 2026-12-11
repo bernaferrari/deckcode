@@ -64,7 +64,9 @@ class _PlayingCardState extends State<PlayingCard> {
 
   @override
   Widget build(BuildContext context) {
-    final hovered = widget.isHovered || _hover;
+    final hovered =
+        !MediaQuery.disableAnimationsOf(context) &&
+        (widget.isHovered || _hover);
     final lift = widget.isSelected ? 0.8 : (hovered ? 1.0 : 0.0);
     final width = widget.compact
         ? PlayingCard.compactWidth
@@ -359,7 +361,17 @@ class CardFace extends StatelessWidget {
                   : MainAxisAlignment.start,
               children: [
                 if (!minimal) ...[
-                  SuitPip(suit: card.suit, size: compact ? 20 : 24, color: ink),
+                  if (card.source == CardSource.forged)
+                    SizedBox(
+                      height: compact ? 20 : 24,
+                      child: FittedBox(child: Text(card.emoji)),
+                    )
+                  else
+                    SuitPip(
+                      suit: card.suit,
+                      size: compact ? 20 : 24,
+                      color: ink,
+                    ),
                   SizedBox(height: compact ? 8 : 10),
                 ],
                 Text.rich(

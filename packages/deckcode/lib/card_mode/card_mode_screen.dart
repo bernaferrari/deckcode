@@ -1,4 +1,9 @@
 import 'play_slots.dart';
+import 'card_receipt.dart';
+import 'collection.dart';
+import 'feedback.dart';
+import 'playing_card.dart';
+import 'practice_hand.dart';
 import 'forge_card_dialog.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -98,6 +103,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   }
 
   Timer? _repoTimer;
+  final _scoreKey = GlobalKey();
 
   static const _digitKeys = [
     LogicalKeyboardKey.digit1,
@@ -476,13 +482,17 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
   }
 
-  void _openForgeCardDialog({String initialTitle = ''}) {
+  void _openForgeCardDialog({
+    String initialTitle = '',
+    String initialPrompt = '',
+  }) {
     showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) => ForgeCardDialog(
         initialTitle: initialTitle,
-        onForge: (title, prompt, suit) {
+        initialPrompt: initialPrompt,
+        onForge: (title, prompt, suit, emoji) {
           ref
               .read(cardTableControllerProvider)
               .forgeCustomCard(
@@ -490,6 +500,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 prompt: prompt,
                 suit: suit,
                 subtitle: forgedSubtitle(prompt),
+                emoji: emoji,
               );
         },
       ),
@@ -541,6 +552,34 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   @override
   Widget build(BuildContext context) {
     final table = ref.watch(cardTableProvider);
+    final still = MediaQuery.disableAnimationsOf(context);
+    ref.listen(cardTableProvider, (old, next) {
+      if (old == null) return;
+      if (next.progress.sound) {
+        if (next.selectedCards.length > old.selectedCards.length) {
+          playCue('paper');
+        }
+        if (next.discardPile.length > old.discardPile.length) playCue('felt');
+      }
+      if (old.isExecuting &&
+          !next.isExecuting &&
+          next.playedSteps.isNotEmpty &&
+          next.playedSteps.every(
+            (s) => s.status == CardExecutionStatus.completed,
+          )) {
+        final history = ref
+            .read(terminalProvider.notifier)
+            .activeSession
+            .history;
+        final score = HandScore.of(history);
+        if (score.total > 0) {
+          if (next.progress.sound) playCue('chip');
+          if (!still) {
+            flyChips(context, _scoreKey, score.mult >= 3);
+          }
+        }
+      }
+    });
     final enabledAgents = ref.watch(settingsProvider).enabledAgents;
 
     final sessionData = ref.watch(
@@ -571,8 +610,33 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 
     final shellOpen = ref.watch(shellProvider.select((s) => s.isOpen));
 
+    final repeat = repeatSuggestion(history, table.progress.forged.values);
     final tableColumn = Column(
       children: [
+        if (table.progress.favorites.isNotEmpty || repeat != null)
+          SizedBox(
+            height: 34,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              shrinkWrap: true,
+              children: [
+                if (repeat != null)
+                  TextButton.icon(
+                    icon: const DeckIcon(DeckGlyph.sparkle),
+                    onPressed: () =>
+                        _openForgeCardDialog(initialPrompt: repeat),
+                    label: const Text('Forge repeated request'),
+                  ),
+                for (final name in table.progress.favorites)
+                  TextButton.icon(
+                    icon: const DeckIcon(DeckGlyph.cards),
+                    onPressed: () =>
+                        ref.read(cardTableControllerProvider).restoreHand(name),
+                    label: Text(name),
+                  ),
+              ],
+            ),
+          ),
         Expanded(
           child: _buildPlayfield(
             table: table,
@@ -823,6 +887,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     ),
                     const SizedBox(width: 14),
                     ScoreButton(
+                      key: _scoreKey,
                       hands: HandScore.perTurn(
                         ref.watch(
                           terminalProvider.select(
@@ -861,6 +926,18 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 ),
               ],
               const SizedBox(width: 12),
+              Tooltip(
+                message: 'My collection',
+                child: _HeaderIcon(
+                  icon: DeckGlyph.cards,
+                  active: false,
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const CollectionBook(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
               HouseRules(
                 jokers: table.jokers,
                 triggerCount: _playCount,
@@ -906,6 +983,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       onSelected: (value) {
         if (value.startsWith('saved:')) {
           ref.read(cardTableControllerProvider).restoreHand(value.substring(6));
+        } else if (value == '__demo__') {
+          ref.read(cardTableControllerProvider).playCheckout();
         } else if (value == '__export_yaml__') {
           _copyDeckYaml(table);
         } else {
@@ -941,6 +1020,14 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 color: CardVisuals.inkMutedOnStock,
               ),
             ),
+          ),
+        if (table.selectedAgentId == 'demo' &&
+            !table.isExecuting &&
+            table.queue.isEmpty)
+          _paperItem(
+            value: '__demo__',
+            title: 'Play checkout demo',
+            subtitle: 'Simulate a fix and three checks',
           ),
         _paperItem(
           value: '__export_yaml__',
@@ -1152,7 +1239,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   // ---------------------------------------------------------------------------
   // Before the first run: four slots printed on the felt.
 
-  Widget _buildTableLayout(CardTableState table) {
+  Widget _buildTableLayout(CardTableState table, bool practice) {
     final selected = table.selectedCards;
     final combo = table.currentCombo;
     return Align(
@@ -1162,62 +1249,65 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         clipBehavior: Clip.none,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              PlaySlots(
-                slots: table.slotCards,
-                inHand: {for (final c in table.hand) c.id},
-                combo: combo,
-                upgrade: table.currentUpgrade,
-                enabled: true,
-                armed: _dragOverTable,
-                onPlace: (id, index) =>
-                    ref.read(cardTableControllerProvider).placeCard(id, index),
-                onReturn: (id) =>
-                    ref.read(cardTableControllerProvider).returnCard(id),
-              ),
-              const SizedBox(height: 12),
-              _hoverLine(table),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: 640,
-                  maxWidth: 640,
-                  minHeight: 70,
-                ),
-                child: Center(
-                  child: selected.isEmpty
-                      ? Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 14,
-                          children: [
-                            Text(
-                              'Pick cards 1–${table.handInReach.length}, then press Enter',
-                              style: AppType.sans(
-                                size: 14,
-                                color: CardVisuals.chalk,
+          child: practice && selected.isEmpty
+              ? const PracticeHand()
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PlaySlots(
+                      slots: table.slotCards,
+                      inHand: {for (final c in table.hand) c.id},
+                      combo: combo,
+                      upgrade: table.currentUpgrade,
+                      enabled: true,
+                      armed: _dragOverTable,
+                      onPlace: (id, index) => ref
+                          .read(cardTableControllerProvider)
+                          .placeCard(id, index),
+                      onReturn: (id) =>
+                          ref.read(cardTableControllerProvider).returnCard(id),
+                    ),
+                    const SizedBox(height: 12),
+                    _hoverLine(table),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 640,
+                        maxWidth: 640,
+                        minHeight: 70,
+                      ),
+                      child: Center(
+                        child: selected.isEmpty
+                            ? Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 14,
+                                children: [
+                                  Text(
+                                    'Pick cards 1–${table.handInReach.length}, then press Enter',
+                                    style: AppType.sans(
+                                      size: 14,
+                                      color: CardVisuals.chalk,
+                                    ),
+                                  ),
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: CardVisuals.stock,
+                                      foregroundColor: CardVisuals.inkBlack,
+                                    ),
+                                    onPressed: _selectSampleHand,
+                                    child: const Text('Deal a sample hand'),
+                                  ),
+                                ],
+                              )
+                            : ComboLine(
+                                combo: combo,
+                                cards: selected,
+                                upgrade: table.currentUpgrade,
                               ),
-                            ),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: CardVisuals.stock,
-                                foregroundColor: CardVisuals.inkBlack,
-                              ),
-                              onPressed: _selectSampleHand,
-                              child: const Text('Deal a sample hand'),
-                            ),
-                          ],
-                        )
-                      : ComboLine(
-                          combo: combo,
-                          cards: selected,
-                          upgrade: table.currentUpgrade,
-                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -1295,6 +1385,11 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       onRaisedChanged: (raised) => _handRaised.value = raised,
     );
 
+    final practice =
+        table.selectedAgentId == 'demo' &&
+        !table.progress.practiced &&
+        ref.watch(projectsProvider).isEmpty &&
+        table.progress.savedHands.isEmpty;
     final felt = _buildDropZone(
       table: table,
       hasRun: hasRun,
@@ -1318,7 +1413,11 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 key: const ValueKey('table'),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
-                  child: _buildTableLayout(table),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: CardAnchors.dragging,
+                    builder: (_, dragging, _) =>
+                        _buildTableLayout(table, practice && !dragging),
+                  ),
                 ),
               ),
       ),
@@ -1481,6 +1580,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     : TurnStatusLine(turn: turn);
               } else {
                 child = switch (entries[index]) {
+                  final CardReceipt receipt => receipt,
                   final _WorkFold fold => _WorkFoldView(
                     key: ValueKey('fold_${fold.id}'),
                     fold: fold,
@@ -1600,6 +1700,15 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
           );
         }
         out.add(interrupted);
+        if (user.hand?.card != null) {
+          out.add(
+            CardReceipt(
+              user: user,
+              events: body.whereType<ChatMessage>().toList(),
+              animate: user.id == _liveTurnId,
+            ),
+          );
+        }
         continue;
       }
       var cut = body.length;
@@ -1637,6 +1746,17 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       for (final (i, m) in answer.indexed) {
         out.add(
           _Answer(m, replyText: i == answer.length - 1 ? replyText : null),
+        );
+      }
+      if (user.hand?.card != null && body.isNotEmpty) {
+        out.add(
+          CardReceipt(
+            key: ValueKey('receipt_${user.id}'),
+            user: user,
+            events: flat,
+            animate: user.id == _liveTurnId,
+            onOpen: () => openPracticeProject(ref),
+          ),
         );
       }
       // A footer only when it has something to say: a big hand's sum, the
@@ -2418,7 +2538,11 @@ class _HeaderIconState extends State<_HeaderIcon> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: DeckButton(
-        label: widget.active ? 'Close terminal' : 'Open terminal',
+        label: widget.icon == DeckGlyph.cards
+            ? 'My collection'
+            : widget.active
+            ? 'Close terminal'
+            : 'Open terminal',
         selected: widget.active,
         onTap: widget.onTap,
         child: AnimatedContainer(

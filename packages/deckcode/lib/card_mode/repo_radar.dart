@@ -40,6 +40,7 @@ class RepoSnapshot {
   final int? ahead;
   final List<String> changedFiles;
   final List<String> conflicted;
+  final bool apiChanged;
   final List<TodoHit> todos;
   final List<BigFile> bigFiles;
 
@@ -59,6 +60,7 @@ class RepoSnapshot {
     this.ahead,
     this.changedFiles = const [],
     this.conflicted = const [],
+    this.apiChanged = false,
     this.todos = const [],
     this.bigFiles = const [],
   });
@@ -195,6 +197,7 @@ class RepoRadar {
         ahead: ahead,
         changedFiles: changed,
         conflicted: conflicted,
+        apiChanged: touchesApi(results[4].stdout.toString()),
         todos: parseAddedTodos(() {
           final diff = results[4].stdout.toString();
           return diff.length > _maxDiffChars
@@ -206,6 +209,18 @@ class RepoRadar {
     } catch (_) {
       return const RepoSnapshot(isGitRepo: false);
     }
+  }
+
+  // A changed declaration is a hint. Only examine changed lines, not
+  // surrounding context, and bound the work on generated diffs.
+  static bool touchesApi(String diff) {
+    final declaration = RegExp(
+      r'^[+-](?:export\s+|pub\s+(?:fn|struct|enum|trait)\s+|public\s+|(?:class|enum|typedef|interface|def|func)\s+[A-Za-z]|[A-Z]\w*(?:<[^>]+>)?\??\s+[a-z]\w*\(|(?:void|int|double|bool)\s+[a-z]\w*\()',
+      multiLine: true,
+    );
+    return declaration.hasMatch(
+      diff.length > _maxDiffChars ? diff.substring(0, _maxDiffChars) : diff,
+    );
   }
 
   static List<Object> _fileStamp(String root, String path) {

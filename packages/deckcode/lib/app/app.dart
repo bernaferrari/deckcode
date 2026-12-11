@@ -1,6 +1,7 @@
 import 'dart:ui' show AppExitResponse;
 
 import '../settings/settings_screen.dart';
+import '../settings/updates.dart';
 import 'keyboard_shortcuts_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:auto_route/auto_route.dart';
@@ -46,6 +47,9 @@ class _AppScreenState extends ConsumerState<AppScreen> {
   void initState() {
     super.initState();
     void flush() => ref.read(terminalProvider.notifier).flushSessions();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Updates.onLaunch(context);
+    });
     _lifecycle = AppLifecycleListener(
       onInactive: flush,
       onExitRequested: () async {

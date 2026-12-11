@@ -1081,7 +1081,10 @@ class Terminal extends _$Terminal {
 
     // Context Injection for @file mentions
 
-    promptText = await resolvePrompt(promptText, session.workingDirectory);
+    if (hand?.demo == true && adapter is! DemoAgentAdapter) return false;
+    if (adapter is! DemoAgentAdapter) {
+      promptText = await resolvePrompt(promptText, session.workingDirectory);
+    }
 
     if (!current()) return false;
     // Echo user input with images

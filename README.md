@@ -19,6 +19,16 @@ Most of what you ask a coding agent is the same dozen requests: look at the diff
 
 There's still a plain text box. Cards are a faster way to say the usual things, not the only way to say anything.
 
+## Try it on macOS
+
+[Download Deckcode](https://github.com/bernaferrari/deckcode/releases/latest/download/Deckcode.dmg) for Apple silicon or Intel, or [watch a 20-second hand](https://bernaferrari.github.io/deckcode/). Open the disk image and drag Deckcode to Applications. This build has no Developer ID signature or notarization. macOS may block it. The [release page](https://github.com/bernaferrari/deckcode/releases/latest) includes a SHA-256 checksum. You can also [build from source](#running-it).
+
+Choose **Play checkout demo** to see why a $50 cart still pays for delivery. The simulated agent fixes the comparison and reports three sample checks. The practice hand runs locally without a CLI or API key. **Skip demo** goes straight to the table. To replay it, choose the Demo agent and open the starter deck menu.
+
+Choose **Open your project** to select a folder and an installed agent. Inspect a finished card by clicking its result under the answer. You'll see the tool output the agent reported and can copy its response.
+
+In **Settings → Updates**, you can opt into automatic downloads. Deckcode checks GitHub at launch up to once a day and compares the disk image with the SHA-256 digest from the release. You decide when to install it.
+
 ## The table
 
 <p align="center">
@@ -51,6 +61,15 @@ Pick cards and click **Preview** in the composer. You can read the prompts, insp
 - **Pin to hand** keeps up to two deck cards available across plays, redraws and deck changes. Unpin a card in Preview before discarding it.
 - **Save hand** remembers the order of deck and forged cards. Open the starter deck menu to load it again, then add a note or change the house rules. Loading a hand never sends it. Open Preview again to update or forget it.
 - Repo cards, follow-ups and skills depend on the current workspace and stay out of saved hands.
+
+## My collection
+
+Click the cards icon beside House rules to see discovered combinations, verified hands and completed goals. Hover over a combination for its recipe. Switch on **Table sounds** here for quiet cues when picking, discarding and completing cards.
+
+- Star saved hands to put them within reach above the table. Deckcode remembers the starter deck you select for each project folder.
+- Press **F** to forge a card with a suit, illustration and prompt. It stays in the deck across launches. Repeat a typed request in a session and the table offers to turn it into a card.
+- Check the hands you want to share, then choose **Export selected**. The resulting `.deck.json` file contains built-in card IDs and the full prompts of custom cards. Review custom prompts for private information before sharing. **Import deck** lets you inspect the prompts first. It keeps both copies when names collide and never sends a request.
+- The dealer looks for changes to access-related files, declarations and large diffs. It can suggest finding callers, checking edge cases or planning smaller commits. A restored agent session idle for eight hours can offer a recap.
 
 ## What earns chips
 
@@ -146,6 +165,8 @@ Run the tests from the same folder:
 ```bash
 flutter test
 ```
+
+Use `tool/package_macos.sh` from the app package after fetching dependencies to build and verify a disk image in `build/distribution`. To capture the practice hand video, set `FILM_DIR` and `RENDER_DIR` to empty directories when running `flutter test test/render/checkout_test.dart`. Encode the numbered PNGs in `FILM_DIR` at 20 frames per second.
 
 The preview comes from the widget render suite. The other screenshots come from the real app, driven from inside by an integration test against a small demo repo. It runs on in-memory settings, so yours are left alone:
 

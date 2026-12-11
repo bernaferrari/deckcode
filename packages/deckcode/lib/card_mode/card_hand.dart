@@ -447,8 +447,9 @@ class _CardHandState extends State<CardHand>
                     builder: (context, _) => Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        for (final (i, l) in _leaving.indexed)
-                          _buildLeavingCard(l, i, geometry),
+                        if (!MediaQuery.disableAnimationsOf(context))
+                          for (final (i, l) in _leaving.indexed)
+                            _buildLeavingCard(l, i, geometry),
                       ],
                     ),
                   ),
@@ -653,20 +654,25 @@ class _CardHandState extends State<CardHand>
     final isSelected = selectionIdx != -1;
 
     final centerDelta = index - (cardCount - 1) / 2;
-    final left = g.centerX + centerDelta * g.stepX - g.cardWidth / 2;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final distance = index - (_hoveredIndex ?? index);
+    final nudge = still || distance == 0
+        ? 0.0
+        : distance.sign * (distance.abs() == 1 ? 7.0 : 3.0);
+    final left = g.centerX + centerDelta * g.stepX - g.cardWidth / 2 + nudge;
     final arcDrop = math.pow(centerDelta.abs(), 2) * 1.6;
-    final hoverLift = isHovered ? 14.0 : 0.0;
+    final hoverLift = isHovered && !still ? 14.0 : 0.0;
     // Low enough to stay out of the way, high enough to read each card.
     final drop = widget.peek ? math.min(arcDrop, 8.0) : arcDrop;
     final rest = 16.0 - drop + (isSelected ? 24.0 : 0.0);
     final bottom = rest + hoverLift;
-    final angle = (isHovered || isSelected)
+    final angle = (!still && isHovered || isSelected)
         ? 0.0
         : g.startAngle + index * g.fanAngle;
     _lastPlace[card.id] = (left: left, bottom: bottom, angle: angle);
     CardAnchors.angles[card.id] = angle * math.pi / 180;
 
-    final t = _dealProgress(card.id);
+    final t = still ? 1.0 : _dealProgress(card.id);
     final dealing = t < 1;
     final e = Curves.easeOutCubic.transform(t);
 
@@ -771,7 +777,9 @@ class _CardHandState extends State<CardHand>
     // from still counts as over it and the hover does not bounce between
     // neighbours.
     return AnimatedPositioned(
-      duration: g.resizing ? Duration.zero : const Duration(milliseconds: 260),
+      duration: still || g.resizing
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       left: left,
       bottom: rest,
@@ -785,7 +793,9 @@ class _CardHandState extends State<CardHand>
         },
         onExit: (_) => _leaveCard(index),
         child: AnimatedPadding(
-          duration: Duration(milliseconds: isHovered ? 240 : 180),
+          duration: still
+              ? Duration.zero
+              : Duration(milliseconds: isHovered ? 160 : 130),
           curve: isHovered ? Curves.easeOutBack : Curves.easeOutCubic,
           padding: EdgeInsets.only(bottom: hoverLift),
           child: face,

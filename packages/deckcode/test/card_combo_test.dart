@@ -169,6 +169,9 @@ void main() {
 
         expect(find.text('New session'), findsOneWidget);
         expect(find.text('House rules'), findsOneWidget);
+        expect(find.text('Play checkout demo'), findsOneWidget);
+        await tester.tap(find.text('Skip demo'));
+        await tester.pump();
         expect(find.text('Deal a sample hand'), findsOneWidget);
 
         // Select 3 cards programmatically via notifier to verify live Combo HUD

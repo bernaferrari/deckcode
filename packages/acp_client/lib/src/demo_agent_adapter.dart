@@ -91,7 +91,10 @@ class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
     final activeJokers = _extractJokers(text);
 
     // 1. Think out loud before acting
-    for (final word in _thoughtFor(text, scenario, activeJokers).split(' ')) {
+    final thought = text.endsWith(checkoutNote)
+        ? scenario.planSteps.first
+        : _thoughtFor(text, scenario, activeJokers);
+    for (final word in thought.split(' ')) {
       if (_cancelled) return {'stopReason': 'cancelled'};
       _emitThoughtChunk('$word ');
       await _pause(28 + _random.nextInt(30));
@@ -165,7 +168,64 @@ class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
         .toList();
   }
 
+  // Keep the onboarding hand independent of the current folder and house rules.
+  static const checkoutNote = r'Checkout demo · Free delivery starts at $50.';
   _DemoScenario _pickScenario(String prompt) {
+    if (prompt.endsWith(checkoutNote)) {
+      if (prompt.contains('Write focused unit tests')) {
+        return const _DemoScenario(
+          planSteps: [
+            'Check both sides of the threshold',
+            'Run checkout tests',
+          ],
+          tools: [
+            _DemoTool(
+              title: 'edit · test/checkout_test.dart',
+              output:
+                  'expect(delivery(4999), 500);\nexpect(delivery(5000), 0);\nexpect(delivery(5001), 0);',
+            ),
+            _DemoTool(
+              title: 'run_command · dart test test/checkout_test.dart',
+              output: '+3: All tests passed!',
+            ),
+          ],
+          responseMarkdown: r'''**3 checks passed** in the sample checkout.
+
+| Cart | Delivery |
+|---|---|
+| $49.99 | $5.00 |
+| $50.00 | Free |
+| $50.01 | Free |
+
+The new boundary test catches the original bug.''',
+        );
+      }
+      return const _DemoScenario(
+        planSteps: [
+          'Read the checkout diff',
+          'Restore free delivery at the threshold',
+        ],
+        tools: [
+          _DemoTool(
+            title: 'run_command · git diff lib/checkout.dart',
+            output:
+                '- return cents >= 5000 ? 0 : 500;\n+ return cents > 5000 ? 0 : 500;',
+          ),
+          _DemoTool(
+            title: 'edit · lib/checkout.dart',
+            output: 'Restored the inclusive comparison.',
+          ),
+        ],
+        responseMarkdown:
+            r'''A cart worth **exactly $50** was charged $5 for delivery. The comparison excluded the threshold.
+
+```diff
+- return cents > 5000 ? 0 : 500;
++ return cents >= 5000 ? 0 : 500;
+```''',
+      );
+    }
+
     final lower = prompt.toLowerCase();
     // A step's prompt comes last, after any attached context and house
     // rules, so its own words decide. Kinds are tried most specific first:

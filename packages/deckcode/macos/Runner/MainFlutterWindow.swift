@@ -102,6 +102,19 @@ class MainFlutterWindow: NSWindow {
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self else { return result(nil) }
       switch call.method {
+      case "version":
+        result(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString"))
+      case "reveal":
+        if let path = call.arguments as? String {
+          NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        }
+        result(nil)
+      case "playCue":
+        if let bytes = call.arguments as? FlutterStandardTypedData,
+           let sound = NSSound(data: bytes.data) {
+          sound.play()
+        }
+        result(nil)
       case "startDrag":
         if let event = NSApp.currentEvent { self.performDrag(with: event) }
         result(nil)

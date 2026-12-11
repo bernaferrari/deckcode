@@ -1,3 +1,4 @@
+import 'updates.dart';
 import 'dart:ui';
 import 'package:deckcode/services/settings_service.dart';
 import 'package:deckcode/card_mode/card_deck.dart';
@@ -61,7 +62,7 @@ class _SettingsDialog extends StatelessWidget {
   }
 }
 
-enum _Section { agents, appearance }
+enum _Section { agents, appearance, updates }
 
 @RoutePage(name: 'SettingsRoute')
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -120,6 +121,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 selected: _section == _Section.appearance,
                 onTap: () => setState(() => _section = _Section.appearance),
               ),
+              _NavRow(
+                glyph: DeckGlyph.refresh,
+                label: 'Updates',
+                selected: _section == _Section.updates,
+                onTap: () => setState(() => _section = _Section.updates),
+              ),
             ],
           ),
         ),
@@ -141,6 +148,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           'Agents',
                           'Switch on the ones you use. The Demo agent and '
                               'Local shell are always there.',
+                          colorScheme,
+                        ),
+                        _Section.updates => _title(
+                          'Updates',
+                          'Downloads are checked against the release checksum.',
                           colorScheme,
                         ),
                         _Section.appearance => _title(
@@ -176,6 +188,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           padding: const EdgeInsets.fromLTRB(28, 0, 28, 28),
                           children: switch (_section) {
                             _Section.agents => _agents(settings, colorScheme),
+                            _Section.updates => [const UpdatePanel()],
                             _Section.appearance => [
                               _buildColorPicker(context, ref),
                               const SizedBox(height: 26),

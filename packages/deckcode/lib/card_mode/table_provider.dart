@@ -10,7 +10,8 @@ import 'package:deckcode/card_mode/playing_card.dart';
 import 'package:deckcode/card_mode/repo_radar.dart';
 import 'package:deckcode/card_mode/shell_provider.dart';
 import 'package:deckcode/card_mode/table_progress.dart';
-import 'package:deckcode/terminal/models/chat_message.dart' show PlayedHand;
+import 'package:deckcode/terminal/models/chat_message.dart'
+    show PlayedHand, UserMessage;
 import 'package:deckcode/terminal/terminal_provider.dart';
 
 /// Represents a card currently placed on the Play Mat
@@ -438,8 +439,41 @@ class CardTableNotifier extends Notifier<CardTableState> {
     ).wait;
     if (!_open) return;
     final progress = ref.read(tableProgressProvider);
+    final remembered = progress.projectDecks[dir];
+    if (!_loaded &&
+        remembered != null &&
+        state.selectedCards.isEmpty &&
+        !state.isExecuting &&
+        starterDecks.any((d) => d.id == remembered)) {
+      selectDeck(remembered, remember: false);
+    }
     _skills = skills;
     _rulesFile = rules;
+    if (!_loaded) {
+      final history = ref
+          .read(terminalProvider)
+          .sessions
+          .firstWhere((s) => s.id == workspace.id)
+          .history;
+      final last = history.whereType<UserMessage>().lastOrNull;
+      if (last != null &&
+          DateTime.now().difference(last.timestamp).inHours >= 8 &&
+          state.selectedAgentId != 'demo') {
+        _loot = [
+          const PromptCard(
+            id: 'loot_return',
+            suit: CardSuit.clubs,
+            rank: CardRank.ace,
+            title: 'Pick up here',
+            subtitle: 'Resume this session',
+            prompt:
+                'Summarize where we stopped in this session. Compare the current working tree with the last changes, identify unfinished work and suggest one next step. Do not make edits.',
+            emoji: '📖',
+            source: CardSource.loot,
+          ),
+        ];
+      }
+    }
     _loaded = true;
     state = state.copyWith(progress: progress, jokers: _jokersFor(progress));
     _offerHouseRules();
@@ -859,6 +893,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
         .replace(
           _progress.copyWith(
             savedHands: {..._progress.savedHands}..remove(name),
+            favorites: {..._progress.favorites}..remove(name),
           ),
         );
   }
@@ -887,11 +922,21 @@ class CardTableNotifier extends Notifier<CardTableState> {
     );
   }
 
-  void selectDeck(String deckId) {
+  void selectDeck(String deckId, {bool remember = true}) {
     final deck = starterDecks.firstWhere(
       (d) => d.id == deckId,
       orElse: () => starterDecks.first,
     );
+    final dir = _workingDirectory;
+    if (remember && dir != null) {
+      ref
+          .read(tableProgressProvider.notifier)
+          .replace(
+            _progress.copyWith(
+              projectDecks: {..._progress.projectDecks, dir: deck.id},
+            ),
+          );
+    }
     final live = state.hand
         .where((c) => _isLive(c) || state.progress.pins.contains(c.id))
         .toList();
@@ -960,6 +1005,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   /// Every card that could be pulled into the hand: the deck, then skills.
   List<PromptCard> get catalog => [
+    ..._progress.forged.values,
     ...fullDeck,
     for (final s in _skills) Dealer.skillCard(s),
   ];
@@ -1125,15 +1171,21 @@ class CardTableNotifier extends Notifier<CardTableState> {
     required String prompt,
     required CardSuit suit,
     String subtitle = 'Custom move',
+    String emoji = '✨',
   }) {
     final custom = PromptCard.custom(
       title: title.trim(),
       subtitle: subtitle,
       prompt: prompt.trim(),
-      emoji: '✨',
+      emoji: emoji,
       suit: suit,
     );
 
+    ref
+        .read(tableProgressProvider.notifier)
+        .replace(
+          _progress.copyWith(forged: {..._progress.forged, custom.id: custom}),
+        );
     pullCard(custom);
     final selected = [...state.selectedCardIds];
     if (selected.length < maxSelectable) {
@@ -1307,6 +1359,33 @@ class CardTableNotifier extends Notifier<CardTableState> {
         0;
   }
 
+  static final checkoutCards = [
+    for (final id in ['clubs_diff', 'spades_fix', 'diamonds_tests'])
+      fullDeck.firstWhere((card) => card.id == id),
+  ];
+
+  void dismissPractice() {
+    ref
+        .read(tableProgressProvider.notifier)
+        .replace(_progress.copyWith(practiced: true));
+  }
+
+  Future<void> playCheckout() async {
+    if (state.selectedAgentId != 'demo' ||
+        state.isExecuting ||
+        state.queue.isNotEmpty) {
+      return;
+    }
+    await _dispatch(
+      QueuedPlay(
+        id: 'checkout_${DateTime.now().microsecondsSinceEpoch}',
+        cards: checkoutCards,
+        note: DemoAgentAdapter.checkoutNote,
+      ),
+      steer: false,
+    );
+  }
+
   /// Plays the selected cards. While the agent is busy the hand joins the
   /// queue, or with [steer] replaces the running turn.
   Future<void> playSelectedHand({
@@ -1455,6 +1534,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   Future<void> _run(QueuedPlay play, {bool steered = false}) async {
     final turn = ++_turn;
     bool current() => _open && turn == _turn;
+    if (play.id.startsWith('checkout_')) dismissPractice();
     _noticeHabits(play);
     final since = _historyLength;
     var ok = false;
@@ -1462,7 +1542,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
       ok = play.text != null
           ? await _runPrompt(play, steered: steered, current: current)
           : await _runHand(play, steered: steered, current: current);
-      if (current() && ok && state.repoSnapshot.isGitRepo) {
+      if (current() &&
+          ok &&
+          play.agentId != 'demo' &&
+          state.repoSnapshot.isGitRepo) {
         await refreshRepoRadar();
       }
     } finally {
@@ -1507,6 +1590,13 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
 
     if (ok) {
+      if (report.verified && play.cards.isNotEmpty && play.agentId != 'demo') {
+        ref
+            .read(tableProgressProvider.notifier)
+            .replace(
+              _progress.copyWith(verifiedHands: _progress.verifiedHands + 1),
+            );
+      }
       _loot = Dealer.lootCards(
         report,
         state.repoSnapshot,
@@ -1684,9 +1774,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
         activeRules: activeJokers.length,
         displayText: display,
         // Only the final request can earn the planned combination.
-        hand: i == stepsToRun.length - 1
-            ? PlayedHand(name: combo.name, mult: combo.baseMultiplier)
-            : null,
+        hand: PlayedHand(
+          name: combo.name,
+          card: stepCard.title,
+          demo: play.id.startsWith('checkout_'),
+          mult: i == stepsToRun.length - 1 ? combo.baseMultiplier : 1,
+        ),
       );
       stopwatch.stop();
       if (!current()) return false;

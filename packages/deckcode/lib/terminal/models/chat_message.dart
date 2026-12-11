@@ -88,15 +88,29 @@ class PlayedHand {
   final String name;
   final double mult;
 
-  const PlayedHand({required this.name, required this.mult});
+  final String? card;
+  final bool demo;
+  const PlayedHand({
+    required this.name,
+    required this.mult,
+    this.card,
+    this.demo = false,
+  });
 
-  Map<String, dynamic> toJson() => {'name': name, 'mult': mult};
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'mult': mult,
+    if (card != null) 'card': card,
+    if (demo) 'demo': true,
+  };
 
   static PlayedHand? fromJson(Object? json) {
     if (json is! Map) return null;
     return PlayedHand(
       name: json['name']?.toString() ?? '',
       mult: (json['mult'] as num?)?.toDouble() ?? 1,
+      card: json['card'] as String?,
+      demo: json['demo'] == true,
     );
   }
 }

@@ -14,6 +14,7 @@ dependencies:
     path: ../acp_client
   flutter:
     sdk: flutter
+  crypto: ^3.0.7
   equatable: ^2.0.7
   file_selector: ^1.1.0
   path: ^1.9.0

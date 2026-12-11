@@ -1,0 +1,167 @@
+import 'dart:math' as math;
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import '../terminal/models/chat_message.dart';
+import '../theme/app_type.dart';
+import 'card_visuals.dart';
+import '../theme/deck_icons.dart';
+import 'turn_report.dart';
+
+/// A receipt is derived from one recorded request, including on session restore.
+class CardReceipt extends StatelessWidget {
+  final UserMessage user;
+  final List<ChatMessage> events;
+  final bool animate;
+  final VoidCallback? onOpen;
+  const CardReceipt({
+    super.key,
+    required this.user,
+    required this.events,
+    required this.animate,
+    this.onOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hand = user.hand!;
+    final report = TurnReport.fromHistory(events);
+    final stopped = events.whereType<SystemMessage>().any(
+      (e) => e.endsTurnEarly,
+    );
+    final failed =
+        stopped || report.failedTitles.isNotEmpty && !report.verified;
+    final title = hand.card ?? hand.name;
+    final tools = events.whereType<ToolCallMessage>().toList();
+    final reads = tools
+        .where(
+          (tool) =>
+              tool.status == ToolCallStatus.completed &&
+              activityOf(tool) == ToolKind.read,
+        )
+        .length;
+    final answer = events
+        .whereType<AgentMessage>()
+        .map((e) => e.text)
+        .join('\n\n');
+    final facts = [
+      if (stopped) 'Stopped' else if (failed) 'Tool failed',
+      if (reads > 0) '$reads ${reads == 1 ? 'read' : 'reads'}',
+      if (report.edits > 0)
+        '${report.edits} ${report.edits == 1 ? "edit" : "edits"}',
+      if (report.verified && !stopped)
+        'Checks passed'
+      else if (report.hasReview)
+        'Review reported',
+      if (reads == 0 &&
+          report.edits == 0 &&
+          !report.verified &&
+          !report.hasReview &&
+          !failed)
+        if (report.answered) 'Answer ready' else 'No result',
+    ];
+    final accent = failed ? CardVisuals.inkRed : CardVisuals.inkBlack;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(
+              begin: animate && !MediaQuery.disableAnimationsOf(context)
+                  ? 0
+                  : 1,
+              end: 1,
+            ),
+            duration: const Duration(milliseconds: 260),
+            builder: (context, t, child) => Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.001)
+                ..rotateX((1 - t) * math.pi / 2),
+              child: child,
+            ),
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                backgroundColor: CardVisuals.stock,
+                foregroundColor: accent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(7),
+                ),
+              ),
+              icon: Transform.rotate(
+                angle: failed ? -.15 : 0,
+                child: DeckIcon(
+                  failed ? DeckGlyph.close : DeckGlyph.file,
+                  size: 17,
+                ),
+              ),
+              label: Text(
+                '$title   ·   ${facts.join("  ·  ")}',
+                style: AppType.sans(
+                  size: 12,
+                  weight: FontWeight.w600,
+                  color: accent,
+                ),
+              ),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(title),
+                  content: SizedBox(
+                    width: 540,
+                    child: SelectionArea(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          if (hand.demo)
+                            const Text(
+                              'Simulated checkout · No project files changed',
+                            ),
+                          Text(user.text),
+                          const Divider(),
+                          for (final tool in tools) ...[
+                            Text(
+                              '${tool.status.name}   ${tool.commandOrTitle}',
+                              style: AppType.mono(
+                                size: 12,
+                                color: CardVisuals.gold,
+                              ),
+                            ),
+                            if (tool.output case final text?) Text(text),
+                            const SizedBox(height: 10),
+                          ],
+                          Text(answer),
+                        ],
+                      ),
+                    ),
+                  ),
+                  actions: [
+                    if (answer.isNotEmpty)
+                      TextButton(
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: answer));
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        },
+                        child: const Text('Copy answer'),
+                      ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Done'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (hand.demo && report.verified && onOpen != null)
+            TextButton(
+              onPressed: onOpen,
+              child: const Text('Open your project'),
+            ),
+        ],
+      ),
+    );
+  }
+}

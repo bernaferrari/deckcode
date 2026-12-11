@@ -52,7 +52,7 @@ void main() {
     final start = tester.getCenter(
       find
           .byWidgetPredicate((w) => w is PlayingCard && w.card.id == card.id)
-          .first,
+          .last,
     );
     final g = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await g.addPointer(location: start);

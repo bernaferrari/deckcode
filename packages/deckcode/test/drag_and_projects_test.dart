@@ -102,7 +102,7 @@ void main() {
     }
 
     final first = container.read(cardTableProvider).hand.first;
-    final card = find.text(first.title).first;
+    final card = find.text(first.title).last;
     await tester.drag(card, const Offset(300, -360));
     await tester.pump(const Duration(milliseconds: 500));
 

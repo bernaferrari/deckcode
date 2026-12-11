@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deckcode · Play your coding agent like a hand of cards</title>
+<meta name="description" content="A macOS app for Claude Code, Codex and other ACP agents. Turn a diff, a fix and a test into a reusable hand.">
+<meta name="theme-color" content="#f7f3e9">
+<meta property="og:image" content="https://bernaferrari.github.io/deckcode/screenshots/checkout.png">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Caslon;src:url(fonts/LibreCaslonText-VF.ttf);font-display:swap}
+@font-face{font-family:Caslon;src:url(fonts/LibreCaslonText-Italic-VF.ttf);font-style:italic;font-display:swap}
+@font-face{font-family:Plex;src:url(fonts/IBMPlexSans-Regular.ttf);font-display:swap}
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1280px,90%);color:#182b23;background:#f7f3e9;font:17px/1.5 Plex,sans-serif}
+header,footer,nav,.brand,figcaption{display:flex;align-items:center;justify-content:space-between;gap:24px}
+header,footer{padding:24px 0;font-size:15px}
+header{border-bottom:1px solid #182b2336}
+.brand{font:25px Caslon,Georgia,serif;gap:9px}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:#9f332b}
+nav a{text-decoration:none}
+main{display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:4%;padding:clamp(55px,9vw,130px) 0}
+h1{font:clamp(44px,5.2vw,76px)/1.06 Caslon,Georgia,serif;letter-spacing:-.052em;margin:0;text-wrap:balance}
+em{color:#9f332b}
+p{max-width:39ch;margin:22px 0 28px;color:#435249}
+.download{display:inline-flex;align-items:center;gap:15px;padding:15px 23px;border-radius:10px;background:#133f30;color:white;text-decoration:none;font-size:17px;box-shadow:0 3px 0 #08271d}
+.download:hover{color:white;background:#1b513f}
+small{display:block;margin-top:14px;color:#526157;font-size:13px}
+figure{margin:0;min-width:0}
+video{display:block;width:100%;height:auto;aspect-ratio:8/5;border-radius:13px;background:#173929;box-shadow:0 20px 40px -16px #16352b59,0 3px 6px #16352b26}
+figcaption{margin-top:20px;font:13px Plex,sans-serif;color:#566459}
+aside{display:grid;grid-template-columns:repeat(3,1fr);gap:6%;padding:42px 0;border-block:1px solid #182b2336}
+h2{font:24px Caslon,Georgia,serif;margin:0}
+h2 span{margin-right:9px}
+article:last-child span{color:#aa3028}
+article p{font-size:16px;margin:12px 0 0;max-width:36ch}
+footer{font-size:14px;color:#526157}
+@media(max-width:880px){main,aside{grid-template-columns:1fr;gap:32px}main{padding:48px 0}h1{max-width:14ch;font-size:clamp(43px,8.7vw,64px)}article p,p{max-width:55ch}nav{gap:14px}header{padding:17px 0}.brand{font-size:20px}.brand img{width:32px;height:32px}footer{flex-wrap:wrap;gap:8px}figcaption{gap:10px}}
+@media(max-width:480px){nav a:first-child{display:none}body{width:89%}figcaption{font-size:12px}h1{font-size:11vw}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><img width="42" height="42" src="icon.png" alt="">Deckcode</div>
+<nav><a href="https://github.com/bernaferrari/deckcode#the-table">How to play</a><a href="https://github.com/bernaferrari/deckcode">GitHub ↗</a></nav>
+</header>
+<main>
+<section>
+<h1>Play your coding agent <em>like a hand of cards.</em></h1>
+<p>Pick a diff, a fix and a test. Play them in order with Claude Code, Codex or another ACP agent. Save the hand for next time.</p>
+<a class="download" href="https://github.com/bernaferrari/deckcode/releases/latest/download/Deckcode.dmg">Download for macOS <span aria-hidden="true">↓</span></a>
+<small>Apple silicon and Intel · Unsigned DMG<br>Try the built-in demo without an API key.</small>
+</section>
+<figure>
+<video controls playsinline muted preload="metadata" poster="screenshots/checkout.png" aria-label="Simulated checkout repair. The agent fixes the free delivery threshold and checks three cart totals." src="checkout.mp4"></video>
+<figcaption><span>Git Diff → Patch Bug → Add Tests</span><span>20s · Simulated</span></figcaption>
+</figure>
+</main>
+<aside aria-label="Playing a hand">
+<article><h2><span>♣</span>Start with context</h2><p>Deckcode reads the working tree and suggests moves based on what changed. Preview the prompts before you play.</p></article>
+<article><h2><span>♠</span>Steer the work</h2><p>Add a note, queue a follow-up or interrupt a turn. When the agent asks a question, the remaining cards wait.</p></article>
+<article><h2><span>♦</span>Check the result</h2><p>Open a played card to inspect the tool output and copy the answer. Save your favorites or <a download href="starter.deck.json">try three starter hands</a>.</p></article>
+</aside>
+<footer><span>Deckcode by Bernardo Ferrari</span><a href="https://github.com/bernaferrari/deckcode/releases/latest">Release notes and checksum ↗</a></footer>
+</body>
+</html>

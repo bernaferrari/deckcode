@@ -257,7 +257,7 @@ class PromptCard {
         };
 
     return PromptCard(
-      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+      id: 'custom_${DateTime.now().microsecondsSinceEpoch}',
       suit: suit,
       rank: CardRank.queen,
       title: title,

@@ -1,0 +1,8 @@
+{
+  "format": "deckcode/1",
+  "hands": {
+    "Preflight review": ["clubs_staged", "diamonds_bugs", "diamonds_review"],
+    "Hunt and verify": ["clubs_diff", "diamonds_bugs", "spades_fix", "diamonds_tests"],
+    "Explain the PR": ["clubs_diff", "hearts_pr"]
+  }
+}

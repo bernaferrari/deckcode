@@ -19,6 +19,12 @@ class TableProgress {
   final Set<String> combos;
   final int goalsCleared;
   final Set<String> pins;
+  final Map<String, String> projectDecks;
+  final Map<String, PromptCard> forged;
+  final Set<String> favorites;
+  final bool sound;
+  final bool practiced;
+  final int verifiedHands;
   final Map<String, List<PromptCard>> savedHands;
 
   const TableProgress({
@@ -29,6 +35,12 @@ class TableProgress {
     this.combos = const {},
     this.goalsCleared = 0,
     this.pins = const {},
+    this.projectDecks = const {},
+    this.forged = const {},
+    this.favorites = const {},
+    this.sound = false,
+    this.practiced = false,
+    this.verifiedHands = 0,
     this.savedHands = const {},
   });
 
@@ -40,6 +52,12 @@ class TableProgress {
     Set<String>? combos,
     int? goalsCleared,
     Set<String>? pins,
+    Map<String, String>? projectDecks,
+    Map<String, PromptCard>? forged,
+    Set<String>? favorites,
+    bool? sound,
+    bool? practiced,
+    int? verifiedHands,
     Map<String, List<PromptCard>>? savedHands,
   }) => TableProgress(
     ownedJokers: ownedJokers ?? this.ownedJokers,
@@ -49,6 +67,12 @@ class TableProgress {
     combos: combos ?? this.combos,
     goalsCleared: goalsCleared ?? this.goalsCleared,
     pins: pins ?? this.pins,
+    projectDecks: projectDecks ?? this.projectDecks,
+    forged: forged ?? this.forged,
+    favorites: favorites ?? this.favorites,
+    sound: sound ?? this.sound,
+    practiced: practiced ?? this.practiced,
+    verifiedHands: verifiedHands ?? this.verifiedHands,
     savedHands: savedHands ?? this.savedHands,
   );
 
@@ -60,23 +84,50 @@ class TableProgress {
     'combos': combos.toList(),
     'goalsCleared': goalsCleared,
     'pins': pins.toList(),
+    'sound': sound,
+    'practiced': practiced,
+    'verifiedHands': verifiedHands,
+    'favorites': favorites.toList(),
+    'projectDecks': projectDecks,
+    'forged': [for (final card in forged.values) encodeCard(card)],
     'savedHands': {
       for (final e in savedHands.entries)
-        e.key: [
-          for (final card in e.value)
-            if (card.source == CardSource.forged)
-              {
-                'id': card.id,
-                'title': card.title,
-                'subtitle': card.subtitle,
-                'prompt': card.prompt,
-                'suit': card.suit.index,
-              }
-            else
-              card.id,
-        ],
+        e.key: [for (final card in e.value) encodeCard(card)],
     },
   };
+
+  static Object encodeCard(PromptCard card) => card.source == CardSource.forged
+      ? {
+          'id': card.id,
+          'title': card.title,
+          'subtitle': card.subtitle,
+          'prompt': card.prompt,
+          'suit': card.suit.index,
+          'emoji': card.emoji,
+        }
+      : card.id;
+
+  static PromptCard decodeCard(dynamic value) {
+    if (value is String) return fullDeck.firstWhere((card) => card.id == value);
+    if (value is! Map ||
+        value['id'] is! String ||
+        !(value['id'] as String).startsWith('custom_') ||
+        value['title'] is! String ||
+        (value['emoji'] != null &&
+            (value['emoji'] is! String || value['emoji'].length > 24)) ||
+        value['prompt'] is! String ||
+        value['title'].trim().isEmpty ||
+        value['prompt'].trim().isEmpty) {
+      throw const FormatException('Invalid custom card');
+    }
+    return PromptCard.custom(
+      title: value['title'],
+      prompt: value['prompt'],
+      emoji: value['emoji'] ?? '✨',
+      subtitle: value['subtitle'],
+      suit: CardSuit.values[value['suit']],
+    ).copyWith(id: value['id']);
+  }
 
   factory TableProgress.fromJson(Map<String, dynamic> json) {
     Map<String, int> counts(Object? raw) => {
@@ -94,17 +145,7 @@ class TableProgress {
         if (e.key is! String || e.value is! List) continue;
         try {
           final cards = [
-            for (final value in e.value as List)
-              if (value is String)
-                fullDeck.firstWhere((card) => card.id == value)
-              else
-                PromptCard.custom(
-                  title: value['title'],
-                  prompt: value['prompt'],
-                  emoji: '✨',
-                  subtitle: value['subtitle'],
-                  suit: CardSuit.values[value['suit']],
-                ).copyWith(id: value['id']),
+            for (final value in e.value as List) decodeCard(value),
           ];
           if (cards.isNotEmpty &&
               cards.length <= 4 &&
@@ -116,7 +157,28 @@ class TableProgress {
         }
       }
     }
+    final forged = <String, PromptCard>{};
+    if (json['forged'] case final List list) {
+      for (final value in list) {
+        try {
+          final card = decodeCard(value);
+          if (card.source == CardSource.forged) forged[card.id] = card;
+        } catch (_) {
+          continue;
+        }
+      }
+    }
     return TableProgress(
+      sound: json['sound'] == true,
+      practiced: json['practiced'] == true,
+      verifiedHands: json['verifiedHands'] as int? ?? 0,
+      projectDecks: {
+        if (json['projectDecks'] case final Map decks)
+          for (final e in decks.entries)
+            if (e.key is String && e.value is String) e.key: e.value,
+      },
+      favorites: names(json['favorites']).where(hands.containsKey).toSet(),
+      forged: forged,
       pins: names(
         json['pins'],
       ).where((id) => fullDeck.any((c) => c.id == id)).take(2).toSet(),

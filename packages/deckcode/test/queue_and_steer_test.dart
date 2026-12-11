@@ -19,17 +19,21 @@ class _FakeTerminal extends Terminal {
   Completer<bool>? turn;
 
   @override
-  TerminalState build() => TerminalState(
-    sessions: [
-      model.Session(
-        id: 's',
-        name: 'Test',
-        connectionState: model.ConnectionState.connected,
-        acpAgentKey: 'demo',
-      ),
-    ],
-    activeSessionId: 's',
-  );
+  TerminalState build() {
+    // Keep the real save timer and store lifecycle when overriding sessions.
+    super.build();
+    return TerminalState(
+      sessions: [
+        model.Session(
+          id: 's',
+          name: 'Test',
+          connectionState: model.ConnectionState.connected,
+          acpAgentKey: 'demo',
+        ),
+      ],
+      activeSessionId: 's',
+    );
+  }
 
   @override
   Future<void> connect(
