@@ -104,7 +104,9 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                 ],
               ),
               Text(
-                'Preview of this hand. Files and Git context refresh before each request.',
+                count == 1
+                    ? 'Files and Git context refresh when you send.'
+                    : 'Requests run in order. A question pauses the hand. Files and Git context refresh before each request.',
                 style: caption,
               ),
               const SizedBox(height: 16),

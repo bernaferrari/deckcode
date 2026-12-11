@@ -24,12 +24,21 @@ class HistoryScreen extends ConsumerWidget {
       ),
       body: state.closedSessions.isEmpty
           ? Center(
-              child: Text(
-                'Sessions you close will appear here.',
-                style: TextStyle(
-                  fontFamily: 'PlexSans',
-                  color: colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Sessions you close will appear here.',
+                    style: TextStyle(
+                      fontFamily: 'PlexSans',
+                      color: colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Back to table'),
+                  ),
+                ],
               ),
             )
           : ListView.builder(

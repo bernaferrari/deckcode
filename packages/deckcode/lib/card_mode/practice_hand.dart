@@ -1,59 +1,10 @@
-import 'project_picker.dart';
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import '../app/settings_provider.dart';
-import '../projects/projects_provider.dart';
-import '../settings/settings_screen.dart';
-import '../terminal/terminal_provider.dart';
 import '../theme/app_type.dart';
 import '../theme/deck_icons.dart';
 import 'card_visuals.dart';
 import 'playing_card.dart';
 import 'table_provider.dart';
-
-Future<void> openPracticeProject(WidgetRef ref) async {
-  final context = ref.context;
-  final path = await getDirectoryPath(confirmButtonText: 'Open');
-  if (!context.mounted || path == null) return;
-  await _chooseProjectAgent(ref, path);
-}
-
-Future<void> _chooseProjectAgent(WidgetRef ref, String path) async {
-  final context = ref.context;
-  // Opening the folder replaces this widget. Finish choosing the agent
-  // before switching workspaces so the dialog survives detection.
-  final settings = ref.read(settingsProvider.notifier);
-  final detection = settings.checkInstalled();
-  final choice = await showDialog<String>(
-    context: context,
-    builder: (ctx) => FutureBuilder<void>(
-      future: detection,
-      builder: (_, snapshot) => ProjectAgentDialog(
-        project: Project(path),
-        settings: snapshot.connectionState == ConnectionState.done
-            ? ref.read(settingsProvider)
-            : null,
-      ),
-    ),
-  );
-  if (!context.mounted || choice == null) return;
-  if (choice == 'settings') {
-    await showSettingsDialog(context);
-    if (context.mounted) await _chooseProjectAgent(ref, path);
-    return;
-  }
-  if (choice != 'demo') await settings.toggleAgent(choice, true);
-  if (!context.mounted) return;
-  ref.read(projectsProvider.notifier).add(path);
-  final terminal = ref.read(terminalProvider.notifier);
-  await terminal.createSession('New session', workingDirectory: path);
-  if (context.mounted) {
-    ref.read(cardTableControllerProvider).selectAgent(choice);
-  } else {
-    terminal.selectAgent(terminal.activeSession.id, choice);
-  }
-}
 
 /// One sample hand. Inspecting the sample never changes the real selection.
 class PracticeHand extends ConsumerStatefulWidget {
@@ -145,30 +96,21 @@ class _PracticeHandState extends ConsumerState<PracticeHand> {
                 ),
               ),
               const SizedBox(height: 22),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: CardVisuals.stock,
-                      foregroundColor: CardVisuals.inkBlack,
-                      minimumSize: const Size(202, 46),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: const DeckIcon(DeckGlyph.play, size: 16),
-                    onPressed: table.playCheckout,
-                    label: Text(
-                      'Play checkout demo',
-                      style: AppType.sans(size: 15, weight: FontWeight.w600),
-                    ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: CardVisuals.stock,
+                  foregroundColor: CardVisuals.inkBlack,
+                  minimumSize: const Size(202, 46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  OpenProjectButton(onPressed: () => openPracticeProject(ref)),
-                ],
+                ),
+                icon: const DeckIcon(DeckGlyph.play, size: 16),
+                onPressed: table.playCheckout,
+                label: Text(
+                  'Play checkout demo',
+                  style: AppType.sans(size: 15, weight: FontWeight.w600),
+                ),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -177,7 +119,7 @@ class _PracticeHandState extends ConsumerState<PracticeHand> {
                 spacing: 4,
                 children: [
                   Text(
-                    'The demo runs locally without changing files.',
+                    'Local simulation. No files change.',
                     style: AppType.sans(
                       size: 13,
                       color: CardVisuals.chalkMuted,

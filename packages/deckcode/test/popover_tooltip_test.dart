@@ -12,7 +12,9 @@ void main() {
   testWidgets('house rules: a rule tooltip survives the panel rebuilding', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'deckcode.progress.v1': '{"practiced":true}',
+    });
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

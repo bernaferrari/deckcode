@@ -107,7 +107,7 @@ void main() {
         lastPrompt: 'fix it',
         turn: 3,
       );
-      expect(loot.map((c) => c.title), contains('Prove it works'));
+      expect(loot.single.title, 'Prove it works');
       expect(loot.every((c) => c.id.endsWith('_3')), isTrue);
       expect(loot.length, lessThanOrEqualTo(Dealer.maxLiveCards));
     });

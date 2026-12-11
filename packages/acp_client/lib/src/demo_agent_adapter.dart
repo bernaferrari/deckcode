@@ -253,7 +253,31 @@ The new boundary test catches the original bug.''',
         .trim()
         .split('\n\n')
         .last;
-    var kind = kindOf(ask);
+    // The verification card mentions fixing failures. It checks the patch
+    // already made instead of replaying the patch scenario.
+    if (ask.startsWith('verify the latest changes')) {
+      return const _DemoScenario(
+        planSteps: [
+          '- [x] Replay a streamed response',
+          '- [x] Check the sample project',
+        ],
+        tools: [
+          _DemoTool(
+            title: 'run_command · flutter test test/streaming_test.dart',
+            output: '1 test passed. Each chunk updated the visible text.',
+          ),
+          _DemoTool(
+            title: 'run_command · dart analyze',
+            output: 'No issues found.',
+          ),
+        ],
+        responseMarkdown:
+            '**Both sample checks passed.** The message updated after each chunk and the analyzer found no issues.',
+      );
+    }
+    var kind = ask.startsWith('after reviewing the diff,')
+        ? 'review'
+        : kindOf(ask);
     // Looking for bugs is not fixing them: a hunt reports what it found and
     // leaves the patch to the step that asks for one.
     if (kind == 'bug' &&
@@ -356,7 +380,7 @@ All assertions pass cleanly (`Exit code: 0`, 0 skipped).''',
         planSteps: [
           '- [x] Inspect recent git diff and state equality',
           '- [x] Reproduce edge case in session streaming updates',
-          '- [x] Patch root cause and confirm analyzer clean',
+          '- [x] Update the session equality check',
         ],
         tools: [
           _DemoTool(
@@ -378,7 +402,7 @@ Found a subtle state-equality bug where in-place token streaming kept `history.l
 + List<Object?> get props => [id, name, connectionState, history, statusMessage];
 ```
 
-Checked with the analyzer and a streaming replay: every chunk now triggers an update.''',
+The sample patch is ready. Replay a streamed response to check that each chunk appears.''',
       );
     }
 
@@ -400,15 +424,11 @@ Checked with the analyzer and a streaming replay: every chunk now triggers an up
             output: 'Analyzing deckcode... No issues found!',
           ),
         ],
-        responseMarkdown: '''### Code Review Summary
+        responseMarkdown: '''### Sample review
 
-**What looks strong**
-- Clean separation between card domain models (`PromptCard`, `JokerCard`, `HandCombo`) and 3D presentation widgets.
-- Sequential hand execution reuses the ACP transport cleanly without blocking the UI thread.
+Review completed: the new selection order looks correct. One boundary case needs a test.
 
-**Suggested polish**
-1. Guard against rapid double-taps on **Play Hand** while a hand is already executing.
-2. Add keyboard shortcut `⌘↵` directly on the table so power users never leave the keyboard.''',
+In `card_mode_screen.dart`, try selecting a fifth card while all four slots are full. Check that the original selection stays intact.''',
       );
     }
 

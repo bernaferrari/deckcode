@@ -45,13 +45,13 @@ void main() {
 
     await advance(50);
     expect(find.byType(PlayingCard), findsNWidgets(3));
-    expect(find.text('Open Project…'), findsOneWidget);
+    expect(find.text('Open folder'), findsOneWidget);
     await shoot(tester, 'practice');
     await tester.tap(find.text('Play checkout demo'));
     await advance(275);
     await shoot(tester, 'results');
     expect(find.textContaining('Checks passed'), findsWidgets);
-    expect(find.text('Open Project…'), findsOneWidget);
+    expect(find.text('Open folder'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(CardReceipt).last,

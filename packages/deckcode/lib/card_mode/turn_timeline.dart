@@ -71,12 +71,14 @@ class CardResult {
 class TurnTimeline {
   List<ChatMessage>? _history;
   bool _working = false;
+  bool awaitingAnswer = false;
   List<Object> entries = const [];
   List<(UserMessage, HandScore)> scores = const [];
   Map<String, _CompletedTurn> _finished = {};
 
   void update(List<ChatMessage> history, {required bool working}) {
     if (identical(history, _history) && working == _working) return;
+    awaitingAnswer = false;
     final rows = <Object>[];
     final earned = <(UserMessage, HandScore)>[];
     final finished = <String, _CompletedTurn>{};
@@ -103,6 +105,7 @@ class TurnTimeline {
         }
       }
       if (finished[user.id] case final turn?) {
+        if (end == history.length) awaitingAnswer = turn.awaitingAnswer;
         rows.addAll(turn.rows);
         if (turn.score.total > 0) earned.add((user, turn.score));
       }
@@ -121,6 +124,7 @@ class _CompletedTurn {
   final List<ChatMessage> events;
   final rows = <Object>[];
   late final HandScore score;
+  late final bool awaitingAnswer;
 
   bool matches(List<ChatMessage> history, int start, int end) {
     if (!identical(history[start], user) || end - start - 1 != events.length) {
@@ -138,6 +142,7 @@ class _CompletedTurn {
         .where((e) => e.endsTurnEarly)
         .lastOrNull;
     final evidence = TurnReport.fromHistory(events);
+    awaitingAnswer = interrupted == null && evidence.askedQuestion;
     score = interrupted == null
         ? HandScore.fromReport(evidence, hand: user.hand)
         : HandScore.none;

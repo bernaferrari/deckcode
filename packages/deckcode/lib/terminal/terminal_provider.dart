@@ -118,6 +118,7 @@ class Terminal extends _$Terminal {
     String? command,
     List<String> args = const [],
     String? workingDirectory,
+    String? agentId,
   }) async {
     final cwd = workingDirectory ?? activeSession.workingDirectory;
 
@@ -129,13 +130,36 @@ class Terminal extends _$Terminal {
           .firstOrNull;
       if (reuse != null) {
         state = state.copyWith(activeSessionId: reuse.id);
+        if (agentId != null) selectAgent(reuse.id, agentId);
         _dropBlank(except: reuse.id);
         return;
       }
     }
 
     final newId = const Uuid().v4();
-    final newSession = Session(id: newId, name: name, workingDirectory: cwd);
+    // New conversations in a folder keep its most recent agent. Never
+    // carry that choice into an unrelated project.
+    if (command == null && agentId == null && cwd != null) {
+      if (activeSession.workingDirectory == cwd) {
+        agentId = activeSession.selectedAgentId;
+      }
+      if (agentId == null) {
+        Session? latest;
+        for (final s in state.sessions) {
+          if (s.workingDirectory != cwd || s.selectedAgentId == null) continue;
+          if (latest == null || s.lastActive.isAfter(latest.lastActive)) {
+            latest = s;
+          }
+        }
+        agentId = latest?.selectedAgentId;
+      }
+    }
+    final newSession = Session(
+      id: newId,
+      name: name,
+      workingDirectory: cwd,
+      selectedAgentId: agentId,
+    );
 
     state = state.copyWith(
       sessions: [...state.sessions, newSession],

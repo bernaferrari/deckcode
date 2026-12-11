@@ -1,5 +1,4 @@
 import '../terminal/session_workspace.dart';
-import 'dart:math';
 import 'hand_suggestion.dart';
 
 import 'package:flutter/foundation.dart' show visibleForTesting, listEquals;
@@ -354,8 +353,6 @@ class CardTableState {
 }
 
 class CardTableNotifier extends Notifier<CardTableState> {
-  final _random = Random();
-
   final SessionWorkspace workspace;
   String get draft =>
       ref
@@ -400,6 +397,20 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final initialDeck = starterDecks.first;
     workspace.retainWhileOpen(ref);
     ref.listen(sessionShellProvider(workspace), _onShellChanged);
+    // A folder selected from the picker can reuse a blank, already open table.
+    ref.listen(
+      terminalProvider.select(
+        (terminal) => terminal.sessions
+            .where((s) => s.id == workspace.id)
+            .firstOrNull
+            ?.selectedAgentId,
+      ),
+      (_, id) {
+        if (id != null && state.selectedAgentId != id) {
+          state = state.copyWith(selectedAgentId: id);
+        }
+      },
+    );
     ref.listen(tableProgressProvider, (previous, progress) {
       state = state.copyWith(progress: progress, jokers: _jokersFor(progress));
       if (previous?.pins != progress.pins && progress.pins.isNotEmpty) {
@@ -838,24 +849,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
     };
     final out = <PromptCard>[];
 
-    final hasSkill = hand.any((c) => c.source == CardSource.skill);
-    final skills = _skills
-        .where((s) => !inHand.contains('skill_${s.name}'))
+    // Refill in the chosen deck's order, followed by the catalog.
+    // Skills remain searchable without displacing a familiar card.
+    final candidates = CardDeck()
+        .drawForDeck(state.activeDeck, count: fullDeck.length)
+        .where((c) => !inHand.contains(c.id))
         .toList();
-    if (!hasSkill && skills.isNotEmpty && _random.nextDouble() < 0.35) {
-      final local = skills.where((s) => s.inProject).toList();
-      final pool = local.isNotEmpty && _random.nextBool() ? local : skills;
-      out.add(Dealer.skillCard(pool[_random.nextInt(pool.length)]));
-    }
-
-    final preferred = state.activeDeck.cardIds.toSet();
-    final candidates = fullDeck.where((c) => !inHand.contains(c.id)).toList()
-      ..shuffle(_random)
-      ..sort(
-        (a, b) => (preferred.contains(b.id) ? 1 : 0).compareTo(
-          preferred.contains(a.id) ? 1 : 0,
-        ),
-      );
     final hasContext = hand.any((c) => c.role == CardRole.context);
     if (!hasContext) {
       final ctx = candidates
@@ -991,9 +990,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
         .where((c) => _isLive(c) || state.progress.pins.contains(c.id))
         .toList();
     final deckCards = CardDeck()
-        .drawForDeck(deck, count: 7)
+        .drawForDeck(deck, count: fullDeck.length)
         .where((c) => !live.contains(c))
-        .take(Dealer.handSize - live.length);
+        .take((Dealer.handSize - live.length).clamp(0, Dealer.handSize));
     state = state.copyWith(
       activeDeckId: deck.id,
       hand: [...live, ...deckCards],
@@ -1154,7 +1153,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     // Cards already down keep their order; the new one goes where it belongs
     // in the run of work (look, find, fix, test, review, ship).
     final laid = slots.whereType<String>().toList();
-    if (laid.length >= maxSelectable) laid.removeAt(0);
+    if (laid.length >= maxSelectable) return;
     final phase = stepPhase(card);
     final at = laid.indexWhere((id) {
       final other = byId[id];
@@ -1175,6 +1174,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   void placeCard(String cardId, [int? index]) {
     final slots = [...state.slotIds];
     final from = slots.indexOf(cardId);
+    if (index == null && from < 0 && !slots.contains(null)) return;
     final target =
         index ??
         (from != -1
@@ -1208,7 +1208,6 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   void selectAgent(String agentId) {
     ref.read(terminalProvider.notifier).selectAgent(workspace.id, agentId);
-    state = state.copyWith(selectedAgentId: agentId);
   }
 
   void clearPlayZone() {

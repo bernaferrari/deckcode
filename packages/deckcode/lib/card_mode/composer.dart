@@ -27,6 +27,7 @@ class Composer extends StatelessWidget {
   final bool queuePaused;
   final bool busy;
   final String agentLabel;
+  final bool awaitingAnswer;
   final String? workingDirectory;
 
   /// Pickers for the agent, its model, and its other settings.
@@ -70,6 +71,7 @@ class Composer extends StatelessWidget {
     required this.queuePaused,
     required this.busy,
     required this.agentLabel,
+    this.awaitingAnswer = false,
     this.workingDirectory,
     this.settings = const [],
     this.goal,
@@ -91,6 +93,11 @@ class Composer extends StatelessWidget {
 
   String get _hint {
     if (busy) return 'Queue a follow-up for $agentLabel';
+    if (awaitingAnswer && cards.isEmpty) {
+      return queuePaused
+          ? 'Answer $agentLabel here. The queue will stay paused.'
+          : 'Answer $agentLabel here.';
+    }
     if (queuePaused) return 'Send a message now. The queue will stay paused.';
     if (cards.isNotEmpty) return 'Add a note to this hand (optional)';
     if (agentLabel == 'Demo agent') {
@@ -220,7 +227,7 @@ class Composer extends StatelessWidget {
                                               _InkLink(
                                                 label: 'Preview',
                                                 tooltip:
-                                                    'Inspect requests, pin cards or save this hand',
+                                                    'Inspect requests, pin cards or save this hand  ⌘⇧P',
                                                 onTap: preview,
                                               ),
                                             // Before a run the table names
@@ -327,7 +334,13 @@ class Composer extends StatelessWidget {
                               ),
                               onPressed: () => onSubmit(steer: false),
                               icon: const DeckIcon(DeckGlyph.play, size: 14),
-                              label: const Text('Play hand'),
+                              label: Text(
+                                combo == null
+                                    ? 'Play hand'
+                                    : combo!.stepCount == 1
+                                    ? 'Send 1 request'
+                                    : 'Send ${combo!.stepCount} requests',
+                              ),
                             )
                           else
                             PokerChipButton(
@@ -913,7 +926,7 @@ class _AddChipState extends State<_AddChip> {
   Widget build(BuildContext context) {
     final color = _hovered ? CardVisuals.inkBlack : CardVisuals.inkMutedOnStock;
     return Tooltip(
-      message: 'Pick a card from the deck  (B)',
+      message: 'Search cards  ⌘P',
       waitDuration: const Duration(milliseconds: 500),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,

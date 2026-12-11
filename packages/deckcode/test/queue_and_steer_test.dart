@@ -137,6 +137,36 @@ void main() {
     },
   );
 
+  test('a fifth pick never silently evicts an earlier choice', () {
+    final cards = state().hand;
+    for (final card in cards.take(4)) {
+      table.toggleCardSelection(card.id);
+    }
+    final before = state().selectedCardIds;
+    expect(before.length, 4);
+    table.toggleCardSelection(cards[4].id);
+    table.placeCard(cards[4].id);
+    expect(state().selectedCardIds, before);
+    table.placeCard(cards[4].id, 1);
+    expect(state().selectedCardIds[1], cards[4].id);
+  });
+
+  test('refills follow deck order and respect exclusions', () {
+    final cards = CardDeck().drawForDeck(
+      starterDecks.first,
+      count: fullDeck.length,
+    );
+    final hand = state().hand;
+    final expected = cards.firstWhere((c) => !hand.contains(c));
+    table.discardCard(hand.last.id);
+    expect(state().hand, contains(expected));
+    expect(state().hand, isNot(contains(hand.last)));
+    expect(
+      CardDeck().drawForDeck(starterDecks.first, count: fullDeck.length),
+      cards,
+    );
+  });
+
   test('new conflicts leave the staged prompt alone', () async {
     await table.reload();
     void conflict(String path) => table.debugSetRepo(

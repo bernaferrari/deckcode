@@ -105,6 +105,25 @@ void main() {
   });
 
   group('DemoAgentAdapter', () {
+    test(
+      'verification replays checks instead of claiming another patch',
+      () async {
+        final adapter = DemoAgentAdapter();
+        await adapter.initialize();
+        final events = <Map<String, dynamic>>[];
+        final sub = adapter.onUpdate.listen(events.add);
+        await adapter.prompt(
+          'Verify the latest changes. Run the tests and fix anything that fails.',
+        );
+        await sub.cancel();
+        await adapter.close();
+        final calls = events
+            .map((e) => e['params']['update'])
+            .where((u) => u['sessionUpdate'] == 'tool_call')
+            .map((u) => u['title']);
+        expect(calls, [contains('flutter test'), contains('dart analyze')]);
+      },
+    );
     test('streams plan, self-handled tool calls, and text chunks', () async {
       final adapter = DemoAgentAdapter();
       final init = await adapter.initialize();
@@ -168,11 +187,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 800));
 
         expect(find.text('New session'), findsOneWidget);
-        expect(find.text('House rules'), findsOneWidget);
+        expect(find.text('House rules'), findsNothing);
+        expect(find.text('Open folder'), findsOneWidget);
         expect(find.text('Play checkout demo'), findsOneWidget);
         await tester.tap(find.text('Skip demo'));
         await tester.pump();
         expect(find.text('Deal a sample hand'), findsOneWidget);
+        expect(find.text('House rules'), findsOneWidget);
 
         // Select 3 cards programmatically via notifier to verify live Combo HUD
         final notifier = container.read(cardTableControllerProvider);

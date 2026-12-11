@@ -25,7 +25,7 @@ You can also type a request or add a note to a hand.
 
 Choose **Play checkout demo** to see why a $50 cart still pays for delivery. The simulated agent fixes the comparison and reports three sample checks. The practice hand runs locally without a CLI or API key. **Skip demo** goes straight to the table. To replay it, choose the Demo agent and open the starter deck menu.
 
-Choose **Open Project…** to select a folder and an installed agent. Inspect a finished card by clicking its result under the answer. You'll see the tool output the agent reported and can copy its response.
+Choose **Open folder** in the toolbar or press **⌘O** to pick a folder and an agent. New sessions in the same folder remember your choice while its conversations are open. Inspect a finished card by clicking its result under the answer. You'll see the tool output the agent reported and can copy its response.
 
 In **Settings → Updates**, you can opt into automatic downloads. Deckcode checks GitHub at launch up to once a day and compares the disk image with the SHA-256 digest from the release. You decide when to install it.
 
@@ -38,7 +38,7 @@ The suggestion changes with the project. Mixed changes get both diffs. A failed 
 ## The table
 
 <p align="center">
-  <img src="docs/screenshots/table.png" alt="The opening table: Git Diff, Patch Bug and Review my change in three slots, read as a Safe Ship, with the rest of the hand below and the deck on the left">
+  <img src="docs/screenshots/table.png" alt="Git Diff shared across Find Bugs and Patch Bug, with two requests ready to send">
 </p>
 
 Every card is a prompt, and its suit says what kind of move it is:
@@ -50,7 +50,7 @@ Every card is a prompt, and its suit says what kind of move it is:
 | ♦ Diamonds | **Verify**: how to check it | Add Tests, Find Bugs, Staff Review |
 | ♥ Hearts | **Craft**: the finishing touches | Polish UI, Draft PR Note |
 
-Cards on the table are read left to right as one plan. Above, *Git Diff → Patch Bug → Review my change* is a **Safe Ship**: the diff is shared with every step, the bug gets fixed, and the fix gets reviewed. The line under the slots says what the hand makes and which card would make it better.
+Read the plan from left to right. In the example above, *Git Diff → Find Bugs → Patch Bug* makes **Hunt & Fix**. The agent gets two requests. It inspects the diff for bugs first, then works on a fix. Choose *Add Tests* to check the patch.
 
 Tap cards, or press their numbers, and they line up in the order the work happens: look, find, fix, test, review, write it up. Pick *Patch Bug* before *Find Bugs* and Find Bugs still goes first. To choose the order yourself, drag a card to the slot you want; drop it on a taken slot and the two swap. An empty table suggests where to start, and after that the next open slot names the suit that would improve the hand.
 
@@ -62,7 +62,7 @@ The hand is dealt from your repo, too. Cards marked **YOUR REPO** come from what
 
 ![Previewing two requests with Git context and Minimal Diff](docs/screenshots/preview.png)
 
-Pick cards and click **Preview** in the composer. You can read the prompts, inspect the attached context and see how many requests the hand will send. Each action gets a fresh copy of the shared context when it runs. A hand made up entirely of context cards sends one inspection request.
+The send button shows the request count. Click **Preview** or press **⌘⇧P** to inspect the requests in order. You can read the prompts, inspect the attached context and see how many requests the hand will send. Each action gets a fresh copy of the shared context when it runs. A hand made up entirely of context cards sends one inspection request.
 
 - **Pin to hand** keeps up to two deck cards available across plays, redraws and deck changes. Unpin a card in Preview before discarding it.
 - **Save hand** remembers the order of deck and forged cards. Open the starter deck menu to load it again, then add a note or change the house rules. Loading a hand never sends it. Open Preview again to update or forget it.
@@ -99,10 +99,10 @@ Click the chip count for the session breakdown. Hover over a bar to see what ear
 
 Click a card to add it to the input, or drag it. While a card is up, the table steps back and shows where it can go. The slot it would land in is lit, and the card's prompt and the hand it would make are spelled out. Let go anywhere else and it returns to the hand.
 
-**Discard** (**D**) throws away the card under the pointer and draws a new one. The deck sits on the left with the starter deck you're playing under it: Balanced, Bug Hunt, PR Rescue or Flutter Craft. Open it (**B**) to search every card and pull one directly. Hover a card to read its whole prompt beside the grid.
+**Discard** (**D**) throws away the card under the pointer and draws a new one. The deck sits on the left with the starter deck you're playing under it: Balanced, Bug Hunt, PR Rescue or Flutter Craft. Refills follow the chosen deck order. Skills stay available through search. Press **⌘P** to search by title, role or prompt. Use **↑** and **↓** to read matching prompts and **Enter** to select a card. When all four slots are full, drag onto a specific slot to replace its card.
 
 <p align="center">
-  <img src="docs/screenshots/deck.png" alt="The deck: cards grouped by suit with search and filters, and Patch Bug's full prompt in a reading pane on the right">
+  <img src="docs/screenshots/card-search.png" alt="Searching for review highlights Staff Review and shows its prompt on the right">
 </p>
 
 ## House rules
@@ -117,7 +117,7 @@ All five rules are available immediately. Minimal Diff starts on for a new user.
 
 ## Goals
 
-In a Git repository the input can suggest a goal such as *Review, check and commit*. Hover to see the checks. A running goal shows progress and elapsed time above the input. It pauses on a failed turn, a detected question or after eight turns. Resuming gives the goal another eight turns and preserves elapsed time.
+After you work with a coding agent in a Git repository, the input can suggest a goal such as *Review, check and commit*. Hover to see the checks. A running goal shows progress and elapsed time above the input. It pauses on a failed turn, a detected question or after eight turns. Resuming gives the goal another eight turns and preserves elapsed time.
 
 Deckcode uses reported tool activity, review receipts and local Git state as evidence. Edits reopen verification. A failed check needs a successful rerun. A review requires a reported finding or result, and a push needs the original branch tip to be caught up with its tracked upstream. Agents that omit tool details may leave checks open.
 
@@ -150,7 +150,10 @@ Deckcode uses reported tool activity, review receipts and local Git state as evi
 | **⌘1** to **⌘9** | Load a saved hand in deck menu order |
 | **D** | Discard the card under the pointer |
 | **R** / **S** | Redraw the hand / sort it by suit |
-| **B** | Open the deck |
+| **⌘O** | Open a project folder and choose an agent |
+| **⌘P** / **B** | Search cards / browse the deck |
+| **Space** | Select the suggested hand while the table has focus |
+| **⌘⇧P** | Preview the selected requests |
 | **F** | Forge a card of your own |
 | **⏎** | Play the hand, or send what you typed |
 | **⌘⏎** | Steer: interrupt the agent with this |

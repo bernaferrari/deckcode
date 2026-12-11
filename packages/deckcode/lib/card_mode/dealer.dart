@@ -341,7 +341,7 @@ class Dealer {
       ];
     }
     if (report.edits > 0 && !report.verified) {
-      out.add(
+      return [
         loot(
           'prove',
           suit: CardSuit.diamonds,
@@ -353,7 +353,7 @@ class Dealer {
           role: CardRole.verify,
           iconId: 'flask',
         ),
-      );
+      ];
     }
     if ((report.edits > 0 || (report.verified && repo.hasChanges)) &&
         !report.hasReview) {

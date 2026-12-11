@@ -46,7 +46,9 @@ void main() {
     Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
     await settle(tester, 6);
 
-    await tester.tap(find.textContaining(' left').first);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await settle(tester, 12);
     await shoot(tester, 'deck');
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -55,6 +57,9 @@ void main() {
     await settle(tester, 6);
     await shoot(tester, 'deck-read');
     await mouse.removePointer();
+    await tester.enterText(find.byType(TextField).last, 'review');
+    await settle(tester, 5);
+    await shoot(tester, 'card-search');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester, 6);
 
@@ -68,7 +73,11 @@ void main() {
     }
     await settle(tester, 6);
     await shoot(tester, 'picked');
-    await tester.tap(find.text('Preview'));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await settle(tester, 8);
     for (
       var i = 0;

@@ -1,3 +1,7 @@
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../settings/settings_screen.dart';
+import '../terminal/terminal_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import '../app/settings_provider.dart';
 import '../projects/projects_provider.dart';
@@ -6,40 +10,6 @@ import '../theme/app_type.dart';
 import '../theme/deck_icons.dart';
 import 'card_visuals.dart';
 import 'table_dialog.dart';
-
-class OpenProjectButton extends StatelessWidget {
-  final VoidCallback onPressed;
-  final bool compact;
-  const OpenProjectButton({
-    super.key,
-    required this.onPressed,
-    this.compact = false,
-  });
-
-  @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: onPressed,
-    icon: DeckIcon(DeckGlyph.folder, size: compact ? 16 : 19),
-    label: Text(
-      'Open Project…',
-      style: AppType.sans(
-        size: compact ? 13 : 15,
-        weight: FontWeight.w600,
-        color: CardVisuals.chalk,
-      ),
-    ),
-    style: OutlinedButton.styleFrom(
-      foregroundColor: CardVisuals.chalk,
-      backgroundColor: CardVisuals.chalk.withValues(alpha: .045),
-      side: BorderSide(color: CardVisuals.chalk.withValues(alpha: .35)),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(compact ? 7 : 10),
-      ),
-      padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 21),
-      minimumSize: Size(0, compact ? 36 : 46),
-    ),
-  );
-}
 
 class ProjectAgentDialog extends StatelessWidget {
   final Project project;
@@ -161,4 +131,46 @@ class ProjectAgentDialog extends StatelessWidget {
       ],
     );
   }
+}
+
+Future<void> openProject(WidgetRef ref) async {
+  final context = ref.context;
+  final path = await getDirectoryPath(confirmButtonText: 'Open');
+  if (!context.mounted || path == null) return;
+  await _chooseProjectAgent(ref, path);
+}
+
+Future<void> _chooseProjectAgent(WidgetRef ref, String path) async {
+  final context = ref.context;
+  // Opening the folder replaces this widget. Finish choosing the agent
+  // before switching workspaces so the dialog survives detection.
+  final settings = ref.read(settingsProvider.notifier);
+  final detection = settings.checkInstalled();
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (ctx) => FutureBuilder<void>(
+      future: detection,
+      builder: (_, snapshot) => ProjectAgentDialog(
+        project: Project(path),
+        settings: snapshot.connectionState == ConnectionState.done
+            ? ref.read(settingsProvider)
+            : null,
+      ),
+    ),
+  );
+  if (!context.mounted || choice == null) return;
+  if (choice == 'settings') {
+    await showSettingsDialog(context);
+    if (context.mounted) await _chooseProjectAgent(ref, path);
+    return;
+  }
+  if (choice != 'demo') await settings.toggleAgent(choice, true);
+  if (!context.mounted) return;
+  ref.read(projectsProvider.notifier).add(path);
+  final terminal = ref.read(terminalProvider.notifier);
+  await terminal.createSession(
+    'New session',
+    workingDirectory: path,
+    agentId: choice,
+  );
 }

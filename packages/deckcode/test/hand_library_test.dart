@@ -74,6 +74,7 @@ void main() {
     table.toggleCardSelection('diamonds_tests');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Send 2 requests'), findsOneWidget);
     await tester.tap(find.text('Preview'));
     await tester.pump();
     await tester.pump();

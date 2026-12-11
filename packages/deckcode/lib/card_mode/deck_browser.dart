@@ -203,18 +203,32 @@ class _DeckBrowser extends StatefulWidget {
 
 class _DeckBrowserState extends State<_DeckBrowser> {
   final _search = TextEditingController();
+  bool _picked = false;
   final _searchFocus = FocusNode();
+  final _matches = ScrollController();
+  static const _rowHeight = 64.0;
+  int _index = 0;
+
+  void _resetResults() {
+    setState(() {
+      _index = 0;
+      _hovered = null;
+    });
+    if (_matches.hasClients) _matches.jumpTo(0);
+  }
+
   _Filter _filter = _Filter.all;
   PromptCard? _hovered;
 
   @override
   void initState() {
     super.initState();
-    _search.addListener(() => setState(() {}));
+    _search.addListener(_resetResults);
   }
 
   @override
   void dispose() {
+    _matches.dispose();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -264,11 +278,18 @@ class _DeckBrowserState extends State<_DeckBrowser> {
         if (_passes(c))
           if (_score(c, words) case final s when s > 0) (c, s),
     ];
-    if (words.isNotEmpty) scored.sort((a, b) => b.$2.compareTo(a.$2));
+    if (words.isNotEmpty) {
+      scored.sort((a, b) {
+        final rank = b.$2.compareTo(a.$2);
+        return rank != 0 ? rank : a.$1.title.compareTo(b.$1.title);
+      });
+    }
     return [for (final (c, _) in scored) c];
   }
 
   void _pull(PromptCard card) {
+    if (_picked) return;
+    _picked = true;
     HapticFeedback.mediumImpact();
     widget.onPull(card);
     widget.onClose();
@@ -280,26 +301,106 @@ class _DeckBrowserState extends State<_DeckBrowser> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.enter) {
-      final results = _results;
-      if (results.isNotEmpty) {
-        _pull(results.first);
-      } else if (_search.text.trim().isNotEmpty) {
-        widget.onClose();
-        widget.onForge(_search.text.trim());
+    if (event is KeyUpEvent || !_search.value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final results = _results;
+    if (_search.text.trim().isNotEmpty &&
+        results.isNotEmpty &&
+        (key == LogicalKeyboardKey.arrowDown ||
+            key == LogicalKeyboardKey.arrowUp)) {
+      setState(
+        () => _index = (_index + (key == LogicalKeyboardKey.arrowDown ? 1 : -1))
+            .clamp(0, results.length - 1),
+      );
+      if (_matches.hasClients) {
+        final pos = _matches.position;
+        final top = _index * _rowHeight;
+        final bottom = top + _rowHeight - pos.viewportDimension;
+        _matches.jumpTo(
+          pos.pixels
+              .clamp(math.min(top, bottom), top)
+              .clamp(0.0, pos.maxScrollExtent)
+              .toDouble(),
+        );
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      if (event is KeyDownEvent && results.isNotEmpty) {
+        _pull(
+          _search.text.trim().isEmpty
+              ? _hovered ?? results.first
+              : results[_index],
+        );
       }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
 
+  Widget _list(List<PromptCard> results) => ListView.builder(
+    controller: _matches,
+    padding: const EdgeInsets.fromLTRB(22, 0, 18, 12),
+    itemExtent: _rowHeight,
+    itemCount: results.length,
+    itemBuilder: (context, i) {
+      final card = results[i];
+      final selected = i == _index;
+      return MouseRegion(
+        onHover: (_) {
+          if (!selected) setState(() => _index = i);
+        },
+        child: Semantics(
+          selected: selected,
+          child: ListTile(
+            onTap: () => _pull(card),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            tileColor: selected
+                ? CardVisuals.chalk.withValues(alpha: .1)
+                : null,
+            leading: SuitPip(
+              suit: card.suit,
+              size: 17,
+              color: card.suit.isRed ? CardVisuals.alarm : CardVisuals.chalk,
+            ),
+            title: Text(
+              card.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.sans(
+                size: 15,
+                color: CardVisuals.chalk,
+                weight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              card.subtitle.replaceAll('\n', ' '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.sans(size: 13, color: CardVisuals.chalkMuted),
+            ),
+            trailing: selected
+                ? DeckIcon(DeckGlyph.enter, size: 18, color: CardVisuals.gold)
+                : null,
+          ),
+        ),
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final results = _results;
-    final card = results.contains(_hovered) ? _hovered : null;
     final query = _search.text.trim();
+    final card = query.isNotEmpty
+        ? results.elementAtOrNull(_index)
+        : (results.contains(_hovered) ? _hovered : null);
     final width = math.min(1040.0, size.width - 64);
     // Wide enough for the grid and a reading pane beside it: the pane
     // takes the space five-card suits would leave empty.
@@ -384,7 +485,11 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                       _FilterChip(
                         filter: f,
                         selected: _filter == f,
-                        onTap: () => setState(() => _filter = f),
+                        onTap: () {
+                          _filter = f;
+                          _resetResults();
+                          _searchFocus.requestFocus();
+                        },
                       ),
                       const SizedBox(width: 4),
                     ],
@@ -396,7 +501,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(child: _body(results, query)),
-                    if (reader)
+                    if (reader && results.isNotEmpty)
                       _Reader(
                         card: card,
                         query: query,
@@ -424,11 +529,20 @@ class _DeckBrowserState extends State<_DeckBrowser> {
   Widget _body(List<PromptCard> results, String query) => results.isEmpty
       ? _Empty(
           query: query,
+          filtered: _filter != _Filter.all,
           onForge: () {
+            if (_filter != _Filter.all) {
+              _filter = _Filter.all;
+              _resetResults();
+              _searchFocus.requestFocus();
+              return;
+            }
             widget.onClose();
             widget.onForge(query);
           },
         )
+      : query.isNotEmpty
+      ? Material(type: MaterialType.transparency, child: _list(results))
       : _Grid(
           query: _search.text
               .toLowerCase()
@@ -1005,11 +1119,10 @@ class _DeckShortcuts extends StatelessWidget {
       spacing: 14,
       runSpacing: 4,
       children: [
-        if (query.isNotEmpty)
-          _Hint(
-            keys: '⏎',
-            label: hasResults ? 'pull the top card' : 'forge it',
-          ),
+        if (query.isNotEmpty && hasResults)
+          const _Hint(keys: '↑ ↓', label: 'choose'),
+        if (query.isNotEmpty && hasResults)
+          const _Hint(keys: '⏎', label: 'add card'),
         const _Hint(keys: 'esc', label: 'close'),
       ],
     );
@@ -1044,7 +1157,12 @@ class _Hint extends StatelessWidget {
 class _Empty extends StatelessWidget {
   final String query;
   final VoidCallback onForge;
-  const _Empty({required this.query, required this.onForge});
+  final bool filtered;
+  const _Empty({
+    required this.query,
+    required this.onForge,
+    required this.filtered,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1053,7 +1171,8 @@ class _Empty extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'No card says “$query” yet.',
+            filtered ? 'No matches with this filter.' : 'No matching cards.',
+            textAlign: TextAlign.center,
             style: AppType.serif(
               size: 17,
               italic: true,
@@ -1063,9 +1182,12 @@ class _Empty extends StatelessWidget {
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: onForge,
-            icon: const DeckIcon(DeckGlyph.plus, size: 16),
+            icon: DeckIcon(
+              filtered ? DeckGlyph.search : DeckGlyph.plus,
+              size: 16,
+            ),
             label: Text(
-              'Forge “$query”',
+              filtered ? 'Search all cards' : 'Create a card',
               style: AppType.sans(size: 13, weight: FontWeight.w600),
             ),
             style: FilledButton.styleFrom(
@@ -1119,7 +1241,9 @@ class _Reader extends StatelessWidget {
           Divider(color: CardVisuals.rule, height: 24),
           if (hasResults) ...[
             Text(
-              'Click to play · drag onto the table',
+              query.isEmpty
+                  ? 'Click to select · drag onto the table'
+                  : 'Select a card to add it without sending.',
               style: AppType.sans(size: 11.5, color: CardVisuals.chalkFaint),
             ),
             const SizedBox(height: 6),

@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'turn_report.dart' show reviewInstruction;
 
 /// Card suits representing distinct developer prompt archetypes
@@ -1019,10 +1018,8 @@ class ComboDetector {
   }
 }
 
-/// Starter decks are deterministic. Only the extra cards are shuffled.
+/// Fill in catalog order so the same deck always opens the same way.
 class CardDeck {
-  final Random _random = Random();
-
   List<PromptCard> drawForDeck(StarterDeck deck, {int count = 7}) {
     final byId = {for (final c in fullDeck) c.id: c};
     final cards = deck.cardIds
@@ -1032,8 +1029,7 @@ class CardDeck {
     if (cards.length >= count) {
       return cards.take(count).toList();
     }
-    final remaining = fullDeck.where((c) => !cards.contains(c)).toList()
-      ..shuffle(_random);
+    final remaining = fullDeck.where((c) => !cards.contains(c));
     return [...cards, ...remaining.take(count - cards.length)];
   }
 

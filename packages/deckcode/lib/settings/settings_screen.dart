@@ -1,5 +1,5 @@
 import 'updates.dart';
-import 'dart:ui';
+import '../card_mode/table_dialog.dart';
 import 'package:deckcode/services/settings_service.dart';
 import 'package:deckcode/card_mode/card_deck.dart';
 import 'package:deckcode/card_mode/card_visuals.dart';
@@ -47,8 +47,8 @@ class _SettingsDialog extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Material(
             color: colorScheme.surfaceContainerLow,
-            elevation: 24,
-            shadowColor: Colors.black,
+            elevation: 0,
+            surfaceTintColor: Colors.transparent,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(CardVisuals.dialogRadius),
@@ -307,101 +307,118 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final commandController = TextEditingController();
     final envController = TextEditingController();
 
-    showDialog(
+    final form = GlobalKey<FormState>();
+    showDialog<void>(
       context: context,
-      builder: (ctx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-        child: AlertDialog(
-          backgroundColor: Theme.of(
-            context,
-          ).colorScheme.surface.withValues(alpha: 0.9),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(CardVisuals.dialogRadius),
-          ),
-          title: Text(
-            'Add by command',
-            style: AppType.sans(size: 16, weight: FontWeight.w600),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  labelText: 'Name',
-                  hintText: 'e.g., My Agent',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(6),
+      builder: (ctx) => TableDialog(
+        title: const Text('Add by command'),
+        content: SizedBox(
+          width: 430,
+          child: SingleChildScrollView(
+            child: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    autofocus: true,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Enter a name for the agent.'
+                        : null,
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      labelText: 'Name',
+                      hintText: 'e.g., My Agent',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: commandController,
-                decoration: InputDecoration(
-                  labelText: 'Command',
-                  hintText: 'e.g. npx -y my-agent --acp',
-                  helperText: 'Must speak ACP over stdio',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(6),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    validator: (v) =>
+                        AgentConfig.splitCommandLine(v ?? '').isEmpty
+                        ? 'Enter the command that starts the agent.'
+                        : null,
+                    controller: commandController,
+                    decoration: InputDecoration(
+                      labelText: 'Command',
+                      hintText: 'e.g. npx -y my-agent --acp',
+                      helperText: 'Must speak ACP over stdio',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    style: TextStyle(fontFamily: 'PlexMono'),
                   ),
-                ),
-                style: TextStyle(fontFamily: 'PlexMono'),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: envController,
-                minLines: 1,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: 'Environment (optional)',
-                  hintText: 'API_KEY=…  one per line',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(6),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    validator: (v) =>
+                        (v ?? '')
+                            .split('\n')
+                            .any(
+                              (line) =>
+                                  line.trim().isNotEmpty &&
+                                  (!line.contains('=') ||
+                                      line.split('=').first.trim().isEmpty),
+                            )
+                        ? 'Use NAME=value on each line.'
+                        : null,
+                    controller: envController,
+                    minLines: 1,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      labelText: 'Environment (optional)',
+                      hintText: 'API_KEY=…  one per line',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    style: TextStyle(fontFamily: 'PlexMono', fontSize: 12.5),
                   ),
-                ),
-                style: TextStyle(fontFamily: 'PlexMono', fontSize: 12.5),
+                ],
               ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              onPressed: () {
-                final parts = AgentConfig.splitCommandLine(
-                  commandController.text,
-                );
-                if (nameController.text.trim().isNotEmpty && parts.isNotEmpty) {
-                  final env = <String, String>{
-                    for (final line in envController.text.split('\n'))
-                      if (line.contains('='))
-                        line.substring(0, line.indexOf('=')).trim(): line
-                            .substring(line.indexOf('=') + 1)
-                            .trim(),
-                  };
-                  ref
-                      .read(settingsProvider.notifier)
-                      .addCustomAgent(
-                        name: nameController.text.trim(),
-                        command: parts.first,
-                        args: parts.skip(1).toList(),
-                        env: env,
-                      );
-                  Navigator.of(ctx).pop();
-                }
-              },
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              ),
-              child: const Text('Add'),
-            ),
-          ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!form.currentState!.validate()) return;
+              final parts = AgentConfig.splitCommandLine(
+                commandController.text,
+              );
+              if (nameController.text.trim().isNotEmpty && parts.isNotEmpty) {
+                final env = <String, String>{
+                  for (final line in envController.text.split('\n'))
+                    if (line.contains('='))
+                      line.substring(0, line.indexOf('=')).trim(): line
+                          .substring(line.indexOf('=') + 1)
+                          .trim(),
+                };
+                ref
+                    .read(settingsProvider.notifier)
+                    .addCustomAgent(
+                      name: nameController.text.trim(),
+                      command: parts.first,
+                      args: parts.skip(1).toList(),
+                      env: env,
+                    );
+                Navigator.of(ctx).pop();
+              }
+            },
+            style: FilledButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            child: const Text('Add'),
+          ),
+        ],
       ),
     );
   }

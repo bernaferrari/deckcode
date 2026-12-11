@@ -1,4 +1,3 @@
-import 'project_picker.dart';
 import '../terminal/widgets/rich_message.dart';
 import 'table_dialog.dart';
 import 'dart:math' as math;
@@ -16,14 +15,12 @@ class CardReceipt extends StatelessWidget {
   final List<ChatMessage> events;
   final TurnReport report;
   final bool animate;
-  final VoidCallback? onOpen;
   const CardReceipt({
     super.key,
     required this.user,
     required this.events,
     required this.report,
     required this.animate,
-    this.onOpen,
   });
 
   @override
@@ -187,8 +184,6 @@ class CardReceipt extends StatelessWidget {
                 ),
               ),
             ),
-            if (hand.demo && report.verified && !stopped && onOpen != null)
-              OpenProjectButton(compact: true, onPressed: onOpen!),
           ],
         ),
       ),

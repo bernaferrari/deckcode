@@ -2,7 +2,7 @@ import 'package:deckcode/theme/deck_button.dart';
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:file_selector/file_selector.dart';
+import '../card_mode/project_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,17 +20,6 @@ import 'package:deckcode/theme/app_type.dart';
 import 'package:deckcode/settings/settings_screen.dart';
 import 'package:deckcode/theme/deck_icons.dart';
 import 'package:deckcode/home/project_icon.dart';
-
-/// Picks a folder and opens a fresh session in it.
-Future<void> addProjectAndStart(WidgetRef ref) async {
-  final context = ref.context;
-  final path = await getDirectoryPath(confirmButtonText: 'Open');
-  if (path == null || !context.mounted) return;
-  ref.read(projectsProvider.notifier).add(path);
-  await ref
-      .read(terminalProvider.notifier)
-      .createSession('New session', workingDirectory: path);
-}
 
 /// Projects with their sessions, most recently used first.
 List<(Project, List<Session>)> groupSessionsByProject(
@@ -185,7 +174,7 @@ class _WideSidebar extends ConsumerWidget {
                 icon: DeckGlyph.folderPlus,
                 tooltip: 'Add a project folder',
                 size: 15,
-                onTap: () => addProjectAndStart(ref),
+                onTap: () => openProject(ref),
               ),
             ],
           ),
@@ -204,7 +193,7 @@ class _WideSidebar extends ConsumerWidget {
               // Nothing yet: one plain way in.
               if (groups.isEmpty)
                 _SidebarRow(
-                  onTap: () => addProjectAndStart(ref),
+                  onTap: () => openProject(ref),
                   child: Row(
                     children: [
                       DeckIcon(
@@ -724,7 +713,7 @@ class _Rail extends ConsumerWidget {
         _IconAction(
           icon: DeckGlyph.folderPlus,
           tooltip: 'Add a project folder',
-          onTap: () => addProjectAndStart(ref),
+          onTap: () => openProject(ref),
         ),
         const Spacer(),
         _IconAction(

@@ -50,7 +50,10 @@ class _ScoreButtonState extends State<ScoreButton> {
               ),
             ),
             Positioned(
-              left: anchor.left - 8,
+              left: (anchor.left - 8).clamp(
+                8.0,
+                math.max(8.0, MediaQuery.sizeOf(context).width - 368),
+              ),
               top: anchor.bottom + 10,
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
@@ -70,7 +73,9 @@ class _ScoreButtonState extends State<ScoreButton> {
         );
       },
       child: Tooltip(
-        message: _portal.isShowing ? '' : 'Chips won this session',
+        message: _portal.isShowing
+            ? ''
+            : 'See which reviews and checks earned chips',
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hovered = true),
@@ -138,6 +143,11 @@ class _ScorePanel extends StatelessWidget {
               '${hands.length} ${hands.length == 1 ? 'scored turn' : 'scored turns'}'
               '  ·  best $best  ·  average $avg',
               style: AppType.sans(size: 12.5, color: CardVisuals.chalkMuted),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'A reported review and passing checks each earn 20 chips once per turn. A combination can multiply them. Chips track progress and unlock nothing.',
+              style: AppType.sans(size: 13, color: CardVisuals.chalkMuted),
             ),
             const SizedBox(height: 18),
             SizedBox(

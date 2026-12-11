@@ -1,3 +1,4 @@
+import 'project_picker.dart';
 import 'play_slots.dart';
 import 'card_receipt.dart';
 import 'collection.dart';
@@ -203,6 +204,18 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     if (_shellFocus.hasFocus && !(mod && key == LogicalKeyboardKey.backquote)) {
       return KeyEventResult.ignored;
     }
+    if (mod && !keyboard.isAltPressed && key == LogicalKeyboardKey.keyO) {
+      openProject(ref);
+      return KeyEventResult.handled;
+    }
+    if (mod && !keyboard.isAltPressed && key == LogicalKeyboardKey.keyP) {
+      if (keyboard.isShiftPressed) {
+        if (ref.read(cardTableProvider).selectedCards.isNotEmpty) _preview();
+      } else {
+        _openDeckBrowser();
+      }
+      return KeyEventResult.handled;
+    }
     final digit = _digitKeys.indexOf(key);
     if (mod &&
         digit >= 0 &&
@@ -282,7 +295,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       final hand = ref.read(cardTableProvider).handInReach;
       if (digit < hand.length) {
         HapticFeedback.selectionClick();
-        notifier.toggleCardSelection(hand[digit].id);
+        if (_hasRoom(hand[digit].id)) {
+          notifier.toggleCardSelection(hand[digit].id);
+        }
       }
       return KeyEventResult.handled;
     }
@@ -460,6 +475,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   }
 
   void _stageNext() {
+    if (_timeline.awaitingAnswer) {
+      _wildcardFocus.requestFocus();
+      return;
+    }
     final controller = ref.read(cardTableControllerProvider);
     if (controller.suggestion != null) {
       controller.stageSuggestion();
@@ -489,9 +508,34 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     }
   }
 
-  /// The whole deck to pull from. From the composer's "+", a picked card
-  /// goes straight into the prompt rather than only into the hand.
-  void _openDeckBrowser({bool intoComposer = false}) {
+  void _preview() => showDialog<void>(
+    context: context,
+    builder: (_) => HandPreview(
+      table: ref.read(cardTableProvider),
+      note: _wildcardController.text,
+    ),
+  );
+
+  bool _hasRoom(String id) {
+    final selected = ref.read(cardTableProvider).selectedCardIds;
+    if (selected.length < CardTableNotifier.maxSelectable ||
+        selected.contains(id)) {
+      return true;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'All four slots are full. Remove a card or drag onto a slot to replace it.',
+          ),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    return false;
+  }
+
+  void _openDeckBrowser() {
     final table = ref.read(cardTableProvider);
     final notifier = ref.read(cardTableControllerProvider);
     showDeckBrowser(
@@ -500,6 +544,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       inHand: {for (final c in table.hand) c.id},
       discarded: table.discardPile.toSet(),
       onPull: (card) {
+        if (!_hasRoom(card.id)) {
+          CardAnchors.takeLaunch(card.id);
+          return;
+        }
         final inHand = ref
             .read(cardTableProvider)
             .hand
@@ -739,7 +787,10 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   Positioned.fill(
                     child: Column(
                       children: [
-                        _buildHeader(table),
+                        _buildHeader(
+                          table,
+                          practice: !hasRun && _showPractice(table),
+                        ),
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, constraints) {
@@ -859,7 +910,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   // ---------------------------------------------------------------------------
   // Header: title, deck, score, repo, agent; then the Joker rail.
 
-  Widget _buildHeader(CardTableState table) {
+  Widget _buildHeader(CardTableState table, {required bool practice}) {
     final repo = table.repoSnapshot;
     final title = ref.watch(
       terminalProvider.select(
@@ -868,16 +919,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             .displayTitle,
       ),
     );
-    final project = Project(
-      ref.watch(
-            terminalProvider.select(
-              (s) => s.sessions
-                  .firstWhere((x) => x.id == s.activeSessionId)
-                  .workingDirectory,
-            ),
-          ) ??
-          defaultProjectPath(),
-    );
+    final directory = _sessionTable.workspace.directory;
+    final project = directory == null ? null : Project(directory);
 
     // The top bar moves the window, as a title bar would.
     return WindowDragArea(
@@ -893,25 +936,27 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 child: Row(
                   children: [
                     // Where you are: the project, then this session.
-                    _ProjectCrumb(
-                      project: project,
-                      onTap: () => ref
-                          .read(terminalProvider.notifier)
-                          .createSession(
-                            'New session',
-                            workingDirectory: project.path,
+                    if (project != null) ...[
+                      _ProjectCrumb(
+                        project: project,
+                        onTap: () => ref
+                            .read(terminalProvider.notifier)
+                            .createSession(
+                              'New session',
+                              workingDirectory: project.path,
+                            ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          '/',
+                          style: AppType.sans(
+                            size: 14,
+                            color: CardVisuals.chalkFaint,
                           ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        '/',
-                        style: AppType.sans(
-                          size: 14,
-                          color: CardVisuals.chalkFaint,
                         ),
                       ),
-                    ),
+                    ],
                     Flexible(
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 180),
@@ -937,6 +982,27 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   ],
                 ),
               ),
+              if (project == null)
+                Tooltip(
+                  message: 'Open a folder and choose an agent  ⌘O',
+                  child: TextButton.icon(
+                    icon: const DeckIcon(DeckGlyph.folder, size: 16),
+                    style: TextButton.styleFrom(
+                      foregroundColor: CardVisuals.chalkMuted,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(0, 30),
+                    ),
+                    label: Text(
+                      'Open folder',
+                      style: AppType.sans(
+                        size: 14,
+                        weight: FontWeight.w500,
+                        color: CardVisuals.chalkMuted,
+                      ),
+                    ),
+                    onPressed: () => openProject(ref),
+                  ),
+                ),
               // Loads a moment after the table; it grows in from the left
               // of the house rules, so nothing to its right moves.
               if (repo.isGitRepo) ...[
@@ -974,26 +1040,28 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              HouseRules(
-                jokers: table.jokers,
-                triggerCount: _playCount,
-                offer: table.jokerOffer,
-                onClosed: ref
-                    .read(cardTableControllerProvider)
-                    .declineJokerOffer,
-                onOpened: () {
-                  final id = table.jokerOffer?.joker.id;
-                  if (id != null) setState(() => _tuckedOffer = id);
-                },
-                onKeepOffer: ref
-                    .read(cardTableControllerProvider)
-                    .acceptJokerOffer,
-                onPassOffer: ref
-                    .read(cardTableControllerProvider)
-                    .declineJokerOffer,
-                onToggle: (joker) =>
-                    ref.read(cardTableControllerProvider).toggleJoker(joker.id),
-              ),
+              if (!practice)
+                HouseRules(
+                  jokers: table.jokers,
+                  triggerCount: _playCount,
+                  offer: table.jokerOffer,
+                  onClosed: ref
+                      .read(cardTableControllerProvider)
+                      .declineJokerOffer,
+                  onOpened: () {
+                    final id = table.jokerOffer?.joker.id;
+                    if (id != null) setState(() => _tuckedOffer = id);
+                  },
+                  onKeepOffer: ref
+                      .read(cardTableControllerProvider)
+                      .acceptJokerOffer,
+                  onPassOffer: ref
+                      .read(cardTableControllerProvider)
+                      .declineJokerOffer,
+                  onToggle: (joker) => ref
+                      .read(cardTableControllerProvider)
+                      .toggleJoker(joker.id),
+                ),
               const SizedBox(width: 10),
               Tooltip(
                 message: 'Toggle terminal  ⌘`',
@@ -1464,7 +1532,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       sunk: table.isExecuting,
       onCardTapped: (card) {
         _tableFocus.requestFocus();
-        ref.read(cardTableControllerProvider).toggleCardSelection(card.id);
+        if (_hasRoom(card.id)) {
+          ref.read(cardTableControllerProvider).toggleCardSelection(card.id);
+        }
       },
       onRedraw: () => ref.read(cardTableControllerProvider).redrawHand(),
       onSort: () => ref.read(cardTableControllerProvider).sortHandBySuit(),
@@ -1678,7 +1748,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     events: result.events,
                     report: result.report,
                     animate: result.user.id == _liveTurnId,
-                    onOpen: () => openPracticeProject(ref),
                   ),
                   final WorkFold fold => WorkFoldView(
                     key: ValueKey('fold_${fold.id}'),
@@ -1859,6 +1928,19 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   }) {
     final notifier = ref.read(cardTableControllerProvider);
     final cards = table.selectedCards;
+    final next =
+        hasRun &&
+            !_timeline.awaitingAnswer &&
+            table.goalRun == null &&
+            table.queue.isEmpty
+        ? notifier.suggestion
+        : null;
+    final followUp =
+        next != null &&
+            next.cards.length == 1 &&
+            next.cards.first.source == CardSource.loot
+        ? next
+        : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
       child: Center(
@@ -1903,20 +1985,46 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     busy: table.isExecuting,
                     agentLabel: _agentLabel(table, enabledAgents),
                     settings: _buildComposerSettings(table, enabledAgents),
-                    goal: switch (table.goal) {
-                      final goal? when table.goalRun?.goalId != goal.id =>
-                        SuggestedGoal(
-                          goal: goal,
-                          onStart: () => notifier.startGoal(
-                            resolvedAgent: _resolveSelectedAgent(
-                              table.selectedAgentId,
-                              enabledAgents,
+                    awaitingAnswer: _timeline.awaitingAnswer,
+                    goal: followUp != null
+                        ? Tooltip(
+                            message: followUp.cards.first.prompt,
+                            child: TextButton.icon(
+                              onPressed: _stageNext,
+                              icon: const DeckIcon(
+                                DeckGlyph.plus,
+                                size: 15,
+                                color: CardVisuals.inkBlack,
+                              ),
+                              label: Text(
+                                followUp.title,
+                                style: AppType.sans(
+                                  size: 13,
+                                  color: CardVisuals.inkBlack,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
                             ),
-                          ),
-                          onSwap: notifier.swapGoal,
-                        ),
-                      _ => null,
-                    },
+                          )
+                        : switch (table.goal) {
+                            final goal?
+                                when hasRun &&
+                                    !_timeline.awaitingAnswer &&
+                                    table.selectedAgentId != 'local' &&
+                                    table.selectedAgentId != 'demo' &&
+                                    table.goalRun?.goalId != goal.id =>
+                              SuggestedGoal(
+                                goal: goal,
+                                onStart: () => notifier.startGoal(
+                                  resolvedAgent: _resolveSelectedAgent(
+                                    table.selectedAgentId,
+                                    enabledAgents,
+                                  ),
+                                ),
+                                onSwap: notifier.swapGoal,
+                              ),
+                            _ => null,
+                          },
                     onSubmit: ({required bool steer}) =>
                         _submitComposer(steer: steer),
                     onStop: notifier.cancelExecution,
@@ -1924,14 +2032,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     onSendQueuedNow: notifier.sendQueuedNow,
                     onRemoveQueued: notifier.removeQueued,
                     onResumeQueue: notifier.resumeQueue,
-                    onPreview: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => HandPreview(
-                        table: table,
-                        note: _wildcardController.text,
-                      ),
-                    ),
-                    onAddCard: () => _openDeckBrowser(intoComposer: true),
+                    onPreview: _preview,
+                    onAddCard: _openDeckBrowser,
                     inHand: {for (final c in table.hand) c.id},
                     cardsFromHand: hasRun,
                     armed: hasRun && _dragOverTable,

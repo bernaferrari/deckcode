@@ -158,12 +158,31 @@ class _RegistryBrowserState extends ConsumerState<RegistryBrowser> {
                       .toList();
                   if (agents.isEmpty) {
                     return Center(
-                      child: Text(
-                        'No agents match “${_search.text}”.',
-                        style: AppType.sans(
-                          size: 13,
-                          color: scheme.onSurface.withValues(alpha: 0.6),
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            query.isEmpty
+                                ? 'No compatible agents found.'
+                                : 'No matching agents.',
+                            style: AppType.sans(
+                              size: 14,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              if (query.isEmpty) {
+                                Navigator.pop(context);
+                              } else {
+                                setState(_search.clear);
+                              }
+                            },
+                            child: Text(
+                              query.isEmpty ? 'Back to agents' : 'Clear search',
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   }

@@ -18,6 +18,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'new sessions remember an agent only inside the chosen folder',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final c = ProviderContainer();
+      c.listen(terminalProvider, (_, _) {});
+      addTearDown(c.dispose);
+      final terminal = c.read(terminalProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      await terminal.createSession(
+        'One',
+        workingDirectory: '/tmp/one',
+        agentId: 'codex',
+      );
+      terminal.setDraft(terminal.activeSession.id, 'Unsent');
+      await terminal.createSession('Two');
+      expect(terminal.activeSession.selectedAgentId, 'codex');
+      await terminal.createSession('Other', workingDirectory: '/tmp/two');
+      expect(terminal.activeSession.selectedAgentId, isNull);
+      await terminal.createSession(
+        'Other',
+        workingDirectory: '/tmp/two',
+        agentId: 'demo',
+      );
+      expect(terminal.activeSession.selectedAgentId, 'demo');
+    },
+  );
+
   for (final crash in [false, true]) {
     test(
       crash

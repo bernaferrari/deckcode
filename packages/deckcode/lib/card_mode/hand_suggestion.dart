@@ -41,6 +41,17 @@ class HandSuggestion {
       );
       return HandSuggestion('Recheck a failed command', check, [card]);
     }
+    for (final prefix in [
+      'loot_fix_',
+      'loot_prove_',
+      'loot_review_',
+      'loot_edges_',
+    ]) {
+      final card = hand.where((card) => card.id.startsWith(prefix)).firstOrNull;
+      if (card != null) {
+        return HandSuggestion(card.title, card.subtitle, [card]);
+      }
+    }
     if (repo.hasChanges) {
       for (final id in ['repo_auth', 'repo_api', 'repo_commits']) {
         if (available[id] case final card?) {

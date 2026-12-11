@@ -100,6 +100,31 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                         ),
                       ),
                       (
+                        'Open project',
+                        'Select a folder and an agent',
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyO,
+                          meta: true,
+                        ),
+                      ),
+                      (
+                        'Search cards',
+                        'Use ↑ and ↓ to choose, Enter to add',
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyP,
+                          meta: true,
+                        ),
+                      ),
+                      (
+                        'Preview requests',
+                        'Inspect this hand before sending',
+                        const SingleActivator(
+                          LogicalKeyboardKey.keyP,
+                          meta: true,
+                          shift: true,
+                        ),
+                      ),
+                      (
                         'Open deck',
                         'Find a card to add to your hand',
                         const SingleActivator(LogicalKeyboardKey.keyB),
