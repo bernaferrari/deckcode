@@ -1,20 +1,18 @@
 import 'dart:async';
-import 'logic/prompt_attachments.dart';
+import 'logic/prompt_resolver.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:mime/mime.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:acp_client/acp_client.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'session_store.dart';
 import 'package:deckcode/terminal/models/session.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
-import 'package:deckcode/terminal/widgets/status_message.dart';
 import 'package:deckcode/terminal/logic/agent_message_parser.dart';
 import 'package:deckcode/terminal/logic/tool_executor.dart';
 import 'package:uuid/uuid.dart';
 import 'package:deckcode/usage/usage_provider.dart';
 import 'package:deckcode/profiles/profile_provider.dart';
-import 'package:deckcode/card_mode/suggestion_provider.dart';
 
 part 'terminal_provider.g.dart';
 
@@ -48,8 +46,19 @@ class Terminal extends _$Terminal {
       }
       _adapters.clear();
     });
-    // Load on the next frame, so state isn't modified during build.
-    Future.microtask(() => _load());
+    final saved = ref.read(sessionStoreProvider).load();
+    if (saved.open.isNotEmpty) {
+      final latest = saved.open.reduce(
+        (a, b) => a.lastActive.isAfter(b.lastActive) ? a : b,
+      );
+      return TerminalState(
+        sessions: saved.open,
+        closedSessions: saved.closed,
+        activeSessionId: saved.open.any((s) => s.id == saved.active)
+            ? saved.active!
+            : latest.id,
+      );
+    }
 
     // A fresh start has one session and nothing connected: whichever agent
     // is picked connects on first use. (It used to connect the local shell
@@ -66,93 +75,37 @@ class Terminal extends _$Terminal {
         ),
       ],
       activeSessionId: defaultSessionId,
+      closedSessions: saved.closed,
     );
-  }
-
-  Future<void> _load() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!ref.mounted) return;
-      final sessionsJson = prefs.getString('sessions_v2');
-      final activeId = prefs.getString('active_session_id');
-
-      if (sessionsJson != null) {
-        final List<dynamic> decoded = jsonDecode(sessionsJson);
-        final closed = <Session>[
-          for (final json in decoded.whereType<Map<String, dynamic>>())
-            if (json['closed'] == true) Session.fromJson(json),
-        ];
-        final sessions = decoded
-            .where((json) => json['closed'] != true)
-            .map((e) => Session.fromJson(e as Map<String, dynamic>))
-            .toList();
-
-        // Blank sessions from before they stopped being saved: drop them.
-        sessions.removeWhere((s) => s.isBlank);
-        state = state.copyWith(closedSessions: closed);
-        if (sessions.isNotEmpty) {
-          // Reset connection states to disconnected on load
-          final cleanSessions = sessions
-              .map(
-                (s) => s.copyWith(
-                  connectionState: ConnectionState.disconnected,
-                  clearStatus: true,
-                ),
-              )
-              .toList();
-
-          state = state.copyWith(
-            sessions: cleanSessions,
-            activeSessionId: cleanSessions.any((s) => s.id == activeId)
-                ? activeId!
-                : (List.of(cleanSessions)
-                        ..sort((a, b) => b.lastActive.compareTo(a.lastActive)))
-                      .first
-                      .id,
-          );
-        }
-      }
-    } catch (e) {
-      print('Failed to load sessions: $e');
-    }
   }
 
   void _save({bool immediate = false}) {
     if (immediate) {
       _saveTimer?.cancel();
       _saveTimer = null;
-      unawaited(_writeSessions());
+      _writeSessions();
     } else {
       // A continuous stream must still reach disk while the agent is busy.
       _saveTimer ??= Timer(const Duration(seconds: 1), () {
         _saveTimer = null;
-        unawaited(_writeSessions());
+        _writeSessions();
       });
     }
   }
 
-  Future<void> _writeSessions() async {
+  void _writeSessions() {
     if (!ref.mounted) return;
     try {
-      final snapshot = state;
-      // Only sessions something happened in are kept.
-      final kept = snapshot.sessions.where((s) => !s.isBlank);
-      final sessionsJson = jsonEncode([
-        for (final session in kept)
-          {
-            ...session.toJson(),
-            if (_runningPrompts.containsKey(session.id)) 'turnInProgress': true,
-          },
-        for (final session in snapshot.closedSessions)
-          {...session.toJson(), 'closed': true},
-      ]);
-      final prefs = await SharedPreferences.getInstance();
-      await Future.wait([
-        prefs.setString('sessions_v2', sessionsJson),
-        prefs.setString('active_session_id', snapshot.activeSessionId),
-      ]);
-    } catch (e) {
-      print('Failed to save sessions: $e');
+      ref
+          .read(sessionStoreProvider)
+          .save(
+            state.sessions,
+            state.closedSessions,
+            state.activeSessionId,
+            _runningPrompts.keys.toSet(),
+          );
+    } catch (error) {
+      print('Failed to save sessions: $error');
     }
   }
 
@@ -853,6 +806,29 @@ class Terminal extends _$Terminal {
     await _disconnect(currentId);
   }
 
+  Future<String> decoratePrompt(
+    String prompt,
+    Session session, {
+    required bool first,
+    required bool local,
+  }) async {
+    if (!first) return prompt;
+    await ref.read(profileProvider.notifier).ready;
+    if (!ref.mounted) return prompt;
+    final profile = ref.read(profileProvider).activeProfile;
+    if (!local &&
+        profile != null &&
+        !session.history.any((m) => m is UserMessage)) {
+      prompt = '[System: ${profile.systemPrompt}]\n\n$prompt';
+    }
+    final context = _previousConversation[session.id];
+    if (context != null) {
+      prompt =
+          'Previous conversation in this session:\n$context\n\nCurrent request:\n$prompt';
+    }
+    return prompt;
+  }
+
   /// Returns `false` when the turn could not run or ended in an error.
   Future<bool> submitCommand(
     String input, {
@@ -1029,10 +1005,6 @@ class Terminal extends _$Terminal {
       }
     }
 
-    // Context Injection for @file mentions
-    // Note: promptText is declared above and may have been modified by /review or /compact
-    final contextBuffer = StringBuffer();
-
     // Bang commands - Run user provided shell commands
     // Tip: You can run any shell command from Codex using ! (e.g. !ls)
     if (input.startsWith('!')) {
@@ -1108,60 +1080,7 @@ class Terminal extends _$Terminal {
 
     // Context Injection for @file mentions
 
-    final attachments = await PromptAttachments.resolve(
-      PromptAttachments.mentions(input),
-      session.workingDirectory,
-    );
-    contextBuffer.write(attachments.context);
-
-    // @git - Add git diff to context
-    final gitMentions = RegExp(r'@git(?::(\w+))?').allMatches(input);
-    for (final match in gitMentions) {
-      final variant = match.group(1) ?? 'diff'; // default to 'diff'
-      try {
-        final wd = session.workingDirectory ?? Directory.current.path;
-        String gitCommand;
-        switch (variant) {
-          case 'staged':
-            gitCommand = 'git diff --staged';
-            break;
-          case 'status':
-            gitCommand = 'git status --short';
-            break;
-          case 'log':
-            gitCommand = 'git log --oneline -10';
-            break;
-          default:
-            gitCommand = 'git diff';
-        }
-
-        final result = await Process.run('sh', [
-          '-c',
-          gitCommand,
-        ], workingDirectory: wd);
-
-        final output = result.stdout.toString().trim();
-        if (result.exitCode != 0) {
-          contextBuffer.writeln(
-            '<git command="$gitCommand">[Unavailable: ${result.stderr.toString().trim()}]</git>',
-          );
-        } else if (output.isNotEmpty) {
-          contextBuffer.writeln(
-            '\n<git command="$gitCommand">\n$output\n</git>',
-          );
-        } else {
-          contextBuffer.writeln(
-            '\n<git command="$gitCommand">[No changes]</git>',
-          );
-        }
-      } catch (e) {
-        print('Failed to inject git context: $e');
-      }
-    }
-
-    if (contextBuffer.isNotEmpty) {
-      promptText = '$promptText\n\nContext:\n$contextBuffer';
-    }
+    promptText = await resolvePrompt(promptText, session.workingDirectory);
 
     if (!current()) return false;
     // Echo user input with images
@@ -1217,49 +1136,17 @@ class Terminal extends _$Terminal {
           }
         }
 
-        // Inject system prompt from active profile
-        var finalPrompt = promptText;
-        await ref.read(profileProvider.notifier).ready;
+        final finalPrompt = await decoratePrompt(
+          promptText,
+          session,
+          first: true,
+          local: adapter is LocalShellAdapter,
+        );
         if (!current()) return false;
-        final activeProfile = ref.read(profileProvider).activeProfile;
-        if (adapter is! LocalShellAdapter &&
-            activeProfile != null &&
-            !session.history.any((m) => m is UserMessage)) {
-          // Only prepend system prompt at the start of conversation
-          finalPrompt =
-              '[System: ${activeProfile.systemPrompt}]\n\n$promptText';
-        }
-
-        if (!current()) return false;
-        final context = _previousConversation[currentId];
-        if (context != null) {
-          finalPrompt =
-              'Previous conversation in this session:\n$context\n\nCurrent request:\n$finalPrompt';
-        }
         final result = await adapter.prompt(finalPrompt, images: images);
         if (!current()) return false;
         _previousConversation.remove(currentId);
         final stopReason = result['stopReason'] ?? 'unknown';
-
-        // Generate card suggestions based on response
-        if (stopReason == 'end_turn') {
-          // Get the last agent message from history
-          final updatedSession = state.sessions.firstWhere(
-            (s) => s.id == currentId,
-          );
-          final lastAgentMessage = updatedSession.history
-              .whereType<AgentMessage>()
-              .lastOrNull;
-
-          if (lastAgentMessage != null) {
-            ref
-                .read(cardSuggestionsProvider.notifier)
-                .generateSuggestions(
-                  userPrompt: input,
-                  agentResponse: lastAgentMessage.text,
-                );
-          }
-        }
 
         ok = stopReason == 'end_turn';
         if (stopReason == 'error') {

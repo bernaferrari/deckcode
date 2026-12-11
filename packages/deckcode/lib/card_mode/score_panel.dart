@@ -201,12 +201,12 @@ class _Bars extends StatelessWidget {
                 Tooltip(
                   message:
                       'Hand ${i + 1}  ·  ${_label(user)}\n'
-                      '${score.chips} × ${score.mult.toStringAsFixed(1)} = '
+                      '${score.chips} × ${score.mult} ${score.chips * score.mult == score.total ? "=" : "≈"} '
                       '${score.total} chips',
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      if (score.total == best && best > 0)
+                      if (score.total == best && best > 0 && w >= 20)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 3),
                           child: Text(

@@ -11,7 +11,6 @@ import 'card_deck.dart';
 import 'card_hand.dart';
 import 'card_visuals.dart';
 import 'playing_card.dart';
-import 'score_tally.dart';
 
 /// Opens the whole deck spread out on the felt. Picking a card pulls it into
 /// the hand.
@@ -1163,7 +1162,6 @@ class _Reader extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            ChipBadge(value: card.chips, size: 11),
           ],
         ),
         const SizedBox(height: 12),

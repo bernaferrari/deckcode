@@ -106,7 +106,7 @@ void main() {
 
     test('verified changes deal "Commit it"', () {
       final loot = Dealer.lootCards(
-        const TurnReport(edits: 1, commands: 1, verified: true),
+        const TurnReport(edits: 1, commands: 1, verified: true, reviewed: true),
         const RepoSnapshot(isGitRepo: true, changedFileCount: 1),
         lastPrompt: 'x',
         turn: 1,
@@ -127,41 +127,30 @@ void main() {
 
   group('goals', () {
     test('a dirty tree is asked to land the change', () {
-      final goals = Dealer.goalOptions(
+      final goals = GoalEngine.goalOptions(
         const RepoSnapshot(isGitRepo: true, head: 'a', changedFileCount: 1),
       );
       expect(goals.first.id, 'goal_land');
-      expect(goals.last.id, 'goal_small');
+      expect(goals, hasLength(1));
     });
 
     test('checks tick from turns, the shell, and the repo', () {
-      var goal = Dealer.goalOptions(
+      var goal = GoalEngine.goalOptions(
         const RepoSnapshot(isGitRepo: true, head: 'a', changedFileCount: 1),
       ).first;
 
-      goal = Dealer.checkTurn(
+      goal = GoalEngine.checkTurn(
         goal,
-        const TurnReport(),
-        played: [
-          const PromptCard(
-            id: 'r',
-            suit: CardSuit.diamonds,
-            rank: CardRank.king,
-            title: 'Review my change',
-            prompt: '',
-            emoji: '',
-            role: CardRole.verify,
-          ),
-        ],
+        const TurnReport(lastAgentText: 'Review completed: No issues found.'),
         ok: true,
       );
       expect(goal.doneCount, 1);
 
-      goal = Dealer.checkShell(goal, 'flutter test', 0);
+      goal = GoalEngine.checkShell(goal, 'flutter test', 0);
       expect(goal.needs(GoalCheckKind.verify), isFalse);
       expect(goal.cleared, isFalse);
 
-      goal = Dealer.checkRepo(
+      goal = GoalEngine.checkRepo(
         goal,
         const RepoSnapshot(isGitRepo: true, head: 'b', headIsCommit: true),
       );
@@ -169,7 +158,7 @@ void main() {
     });
 
     test('verification and commits need evidence on the goal branch', () {
-      final goal = Dealer.goalOptions(
+      final goal = GoalEngine.goalOptions(
         const RepoSnapshot(isGitRepo: true, branch: 'main', head: 'old'),
       ).last;
       for (final command in [
@@ -179,12 +168,12 @@ void main() {
         'flutter test || true',
       ]) {
         expect(
-          Dealer.checkShell(goal, command, 0).needs(GoalCheckKind.verify),
+          GoalEngine.checkShell(goal, command, 0).needs(GoalCheckKind.verify),
           isTrue,
         );
       }
       expect(
-        Dealer.checkRepo(
+        GoalEngine.checkRepo(
           goal,
           const RepoSnapshot(
             isGitRepo: true,
@@ -196,7 +185,7 @@ void main() {
         isTrue,
       );
       expect(
-        Dealer.checkRepo(
+        GoalEngine.checkRepo(
           goal,
           const RepoSnapshot(isGitRepo: true, branch: 'main', head: 'older'),
         ).needs(GoalCheckKind.commit),
@@ -205,11 +194,12 @@ void main() {
     });
 
     test('a failed turn ticks nothing', () {
-      final goal = Dealer.goalOptions(const RepoSnapshot(isGitRepo: true)).last;
-      final after = Dealer.checkTurn(
+      final goal = GoalEngine.goalOptions(
+        const RepoSnapshot(isGitRepo: true),
+      ).last;
+      final after = GoalEngine.checkTurn(
         goal,
         const TurnReport(verified: true),
-        played: const [],
         ok: false,
       );
       expect(after.doneCount, 0);

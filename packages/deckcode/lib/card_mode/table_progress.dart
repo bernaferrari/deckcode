@@ -18,6 +18,8 @@ class TableProgress {
   final Map<String, int> declinedAt;
   final Set<String> combos;
   final int goalsCleared;
+  final Set<String> pins;
+  final Map<String, List<PromptCard>> savedHands;
 
   const TableProgress({
     this.ownedJokers = Dealer.startingJokers,
@@ -26,6 +28,8 @@ class TableProgress {
     this.declinedAt = const {},
     this.combos = const {},
     this.goalsCleared = 0,
+    this.pins = const {},
+    this.savedHands = const {},
   });
 
   TableProgress copyWith({
@@ -35,6 +39,8 @@ class TableProgress {
     Map<String, int>? declinedAt,
     Set<String>? combos,
     int? goalsCleared,
+    Set<String>? pins,
+    Map<String, List<PromptCard>>? savedHands,
   }) => TableProgress(
     ownedJokers: ownedJokers ?? this.ownedJokers,
     offJokers: offJokers ?? this.offJokers,
@@ -42,6 +48,8 @@ class TableProgress {
     declinedAt: declinedAt ?? this.declinedAt,
     combos: combos ?? this.combos,
     goalsCleared: goalsCleared ?? this.goalsCleared,
+    pins: pins ?? this.pins,
+    savedHands: savedHands ?? this.savedHands,
   );
 
   Map<String, Object> toJson() => {
@@ -51,6 +59,23 @@ class TableProgress {
     'declinedAt': declinedAt,
     'combos': combos.toList(),
     'goalsCleared': goalsCleared,
+    'pins': pins.toList(),
+    'savedHands': {
+      for (final e in savedHands.entries)
+        e.key: [
+          for (final card in e.value)
+            if (card.source == CardSource.forged)
+              {
+                'id': card.id,
+                'title': card.title,
+                'subtitle': card.subtitle,
+                'prompt': card.prompt,
+                'suit': card.suit.index,
+              }
+            else
+              card.id,
+        ],
+    },
   };
 
   factory TableProgress.fromJson(Map<String, dynamic> json) {
@@ -63,7 +88,39 @@ class TableProgress {
       if (raw is List)
         for (final v in raw) v.toString(),
     };
+    final hands = <String, List<PromptCard>>{};
+    if (json['savedHands'] case final Map raw) {
+      for (final e in raw.entries) {
+        if (e.key is! String || e.value is! List) continue;
+        try {
+          final cards = [
+            for (final value in e.value as List)
+              if (value is String)
+                fullDeck.firstWhere((card) => card.id == value)
+              else
+                PromptCard.custom(
+                  title: value['title'],
+                  prompt: value['prompt'],
+                  emoji: '✨',
+                  subtitle: value['subtitle'],
+                  suit: CardSuit.values[value['suit']],
+                ).copyWith(id: value['id']),
+          ];
+          if (cards.isNotEmpty &&
+              cards.length <= 4 &&
+              cards.toSet().length == cards.length) {
+            hands[e.key] = cards;
+          }
+        } catch (_) {
+          /* A removed card cannot silently shorten a saved plan. */
+        }
+      }
+    }
     return TableProgress(
+      pins: names(
+        json['pins'],
+      ).where((id) => fullDeck.any((c) => c.id == id)).take(2).toSet(),
+      savedHands: hands,
       ownedJokers: json.containsKey('ownedJokers')
           ? names(json['ownedJokers'])
           : Dealer.startingJokers,

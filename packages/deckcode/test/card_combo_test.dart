@@ -41,29 +41,22 @@ void main() {
     final craftCard = fullDeck.firstWhere((c) => c.id == 'hearts_ui');
 
     test('detects Safe Ship for Context + Code + Verify', () {
-      final activeJokers = defaultJokers.where((j) => j.isActive).toList();
-      final combo = ComboDetector.evaluate([
-        contextCard,
-        codeCard,
-        verifyCard,
-      ], activeJokers);
+      final combo = ComboDetector.evaluate([contextCard, codeCard, verifyCard]);
 
       expect(combo.name, 'Safe Ship');
       expect(combo.baseMultiplier, 3.0);
-      expect(combo.jokerBonus, activeJokers.length * 0.5);
       expect(combo.contextCards, [contextCard]);
       expect(combo.actionCards, [codeCard, verifyCard]);
       expect(combo.stepCount, 2);
-      expect(combo.totalScore, greaterThan(0));
     });
 
     test('detects Full House for 4 multi-suit cards', () {
       final combo = ComboDetector.evaluate([
         contextCard,
         codeCard,
-        verifyCard,
         craftCard,
-      ], const []);
+        verifyCard,
+      ]);
 
       expect(combo.name, 'Full House');
       expect(combo.baseMultiplier, 4.0);
@@ -168,7 +161,7 @@ void main() {
             container: container,
             child: MaterialApp(
               theme: ThemeData.dark(),
-              home: CardModeScreen(onExitCardMode: () {}),
+              home: const CardModeScreen(),
             ),
           ),
         );

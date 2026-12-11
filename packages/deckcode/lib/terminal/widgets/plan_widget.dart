@@ -2,19 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/theme/deck_icons.dart';
 import 'package:deckcode/theme/app_type.dart';
 
-enum PlanStepState { pending, active, done }
-
-/// Splits a plan line (`[x] …`, `[>] …`, `- [ ] …`) into its state and text.
-(PlanStepState, String) parsePlanStep(String item) {
-  final match = RegExp(r'^(?:- )?\[([ x>])\] ?').firstMatch(item.trim());
-  final text = item.trim().substring(match?.end ?? 0);
-  final state = switch (match?.group(1)) {
-    'x' => PlanStepState.done,
-    '>' => PlanStepState.active,
-    _ => PlanStepState.pending,
-  };
-  return (state, text.startsWith('- ') ? text.substring(2) : text);
-}
+import '../models/plan_step.dart';
 
 /// The agent's checklist for this turn.
 class PlanWidget extends StatelessWidget {

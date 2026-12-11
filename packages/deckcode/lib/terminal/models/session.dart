@@ -1,6 +1,5 @@
 import 'package:acp_client/acp_client.dart' show AcpConfigOption, AcpMode;
 import 'package:equatable/equatable.dart';
-import '../widgets/status_message.dart' show StatusType;
 import 'package:deckcode/terminal/models/chat_message.dart';
 
 enum ConnectionState { disconnected, connecting, connected, error }
@@ -160,11 +159,11 @@ class Session extends Equatable {
     );
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({bool includeHistory = true}) => {
     'id': id,
     'name': name,
     'connectionState': connectionState.index,
-    'history': history.map((m) => m.toJson()).toList(),
+    if (includeHistory) 'history': history.map((m) => m.toJson()).toList(),
     'activeAgentName': activeAgentName,
     'selectedAgentId': selectedAgentId,
     'acpSessionId': acpSessionId,

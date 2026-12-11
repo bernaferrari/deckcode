@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:deckcode/terminal/models/session.dart' show Session;
+import 'package:deckcode/terminal/session_store.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,11 +47,7 @@ void main() {
         await pending.future.timeout(const Duration(seconds: 10));
         if (!crash) {
           await Future<void>.delayed(const Duration(milliseconds: 1200));
-          final prefs = await SharedPreferences.getInstance();
-          final saved = jsonDecode(prefs.getString('sessions_v2')!) as List;
-          final session = Session.fromJson(
-            saved.single as Map<String, dynamic>,
-          );
+          final session = c.read(sessionStoreProvider).load().open.single;
           expect(
             session.history.whereType<AgentMessage>().single.text,
             'Progress so far',
@@ -146,7 +143,12 @@ void main() {
     'closed conversation survives restart and reopens with its title',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final c = ProviderContainer();
+      final store = SessionStore(sqlite3.openInMemory());
+      addTearDown(store.close);
+      ProviderContainer restart() => ProviderContainer(
+        overrides: [sessionStoreProvider.overrideWithValue(store)],
+      );
+      final c = restart();
       c.listen(terminalProvider, (_, _) {});
       final terminal = c.read(terminalProvider.notifier);
       await Future<void>.delayed(Duration.zero);
@@ -155,11 +157,9 @@ void main() {
       await terminal.createSession('Next');
       terminal.closeSession(first);
       await Future<void>.delayed(Duration.zero);
-      final prefs = await SharedPreferences.getInstance();
-      final saved = jsonDecode(prefs.getString('sessions_v2')!) as List;
-      expect(saved.single['closed'], isTrue);
+      expect(c.read(sessionStoreProvider).load().closed.single.id, first);
       c.dispose();
-      final reopened = ProviderContainer();
+      final reopened = restart();
       addTearDown(reopened.dispose);
       reopened.listen(terminalProvider, (_, _) {});
       final next = reopened.read(terminalProvider.notifier);
@@ -202,7 +202,12 @@ void main() {
     'unsent drafts survive switching, closing the last session and restarting',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final c = ProviderContainer();
+      final store = SessionStore(sqlite3.openInMemory());
+      addTearDown(store.close);
+      ProviderContainer restart() => ProviderContainer(
+        overrides: [sessionStoreProvider.overrideWithValue(store)],
+      );
+      final c = restart();
       c.listen(terminalProvider, (_, _) {});
       await Future<void>.delayed(Duration.zero);
       final terminal = c.read(terminalProvider.notifier);
@@ -221,7 +226,7 @@ void main() {
       expect(c.read(terminalProvider).closedSessions.single.id, original);
       await Future<void>.delayed(Duration.zero);
       c.dispose();
-      final next = ProviderContainer();
+      final next = restart();
       addTearDown(next.dispose);
       next.listen(terminalProvider, (_, _) {});
       await Future<void>.delayed(Duration.zero);
@@ -273,19 +278,17 @@ void main() {
         head: 'before',
         changedFileCount: 1,
       );
-      final goal = Dealer.goalOptions(repo).first;
-      final reviewed = Dealer.checkTurn(
+      final goal = GoalEngine.goalOptions(repo).first;
+      final reviewed = GoalEngine.checkTurn(
         goal,
         const TurnReport(
           verified: true,
           lastAgentText: 'Review completed: Found no issues in the diff.',
         ),
-        played: [],
         ok: true,
-        goalTurn: true,
       );
       expect(
-        Dealer.checkRepo(
+        GoalEngine.checkRepo(
           reviewed,
           const RepoSnapshot(
             isGitRepo: true,
@@ -296,12 +299,10 @@ void main() {
         isTrue,
       );
       expect(
-        Dealer.checkTurn(
+        GoalEngine.checkTurn(
           goal,
           const TurnReport(lastAgentText: 'I will review this later.'),
-          played: [],
           ok: true,
-          goalTurn: true,
         ).needs(GoalCheckKind.review),
         isTrue,
       );

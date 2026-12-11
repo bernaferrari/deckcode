@@ -57,7 +57,7 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: ThemeData.dark(),
-          home: CardModeScreen(onExitCardMode: () {}),
+          home: const CardModeScreen(),
         ),
       ),
     );

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:deckcode/theme/deck_icons.dart';
 
-enum StatusType { info, success, warning, error }
+import '../models/chat_message.dart' show StatusType;
 
 class EphemeralStatusWidget extends StatelessWidget {
   final String text;

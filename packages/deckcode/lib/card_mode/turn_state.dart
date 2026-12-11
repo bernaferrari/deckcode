@@ -1,7 +1,6 @@
-import 'dealer.dart' show looksLikeVerification;
+import 'turn_report.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
-import 'transcript.dart' show ToolKind, toolKindOf;
-import 'package:deckcode/terminal/widgets/plan_widget.dart';
+import 'package:deckcode/terminal/models/plan_step.dart';
 
 enum TurnPhase { idle, working, needsYou, done }
 
@@ -125,8 +124,7 @@ class HandScore {
     );
   }
 
-  /// [hand] is the combo the prompt was played as: its chips and mult are
-  /// the base the agent's work adds to. A typed prompt is a plain hand.
+  /// Repeated edits and extra rules do not increase the payout.
   static HandScore ofTurn(
     List<ChatMessage> turn, {
     int activeRules = 0,
@@ -137,60 +135,23 @@ class HandScore {
     )) {
       return none;
     }
-    var edits = 0;
-    var runs = 0;
-    var failed = 0;
-    for (final m in turn.whereType<ToolCallMessage>()) {
-      if (m.status == ToolCallStatus.failed) {
-        failed++;
-        continue;
-      }
-      if (m.status != ToolCallStatus.completed) continue;
-      final check = looksLikeVerification(m.commandOrTitle);
-      switch (check || m.command != null
-          ? ToolKind.run
-          : toolKindOf(m.toolName)) {
-        case ToolKind.edit:
-          edits++;
-        case ToolKind.run:
-          if (check) runs++;
-        default:
-          break;
-      }
+    final report = TurnReport.fromHistory(turn);
+    if (!report.answered && !report.didWork && report.failedTitles.isEmpty) {
+      return none;
     }
-    final answered = turn.whereType<AgentMessage>().any(
-      (m) => m.text.trim().isNotEmpty,
-    );
-    final cappedEdits = edits.clamp(0, 6);
-    final cappedRuns = runs.clamp(0, 4);
     final chipItems = <(String, int)>[
-      if (hand != null && hand.chips > 0)
-        (hand.name, hand.chips)
-      else
-        ('Hand', 10),
-      if (cappedEdits > 0)
-        (
-          cappedEdits == 1 ? 'Edited a file' : 'Edited $cappedEdits files',
-          15 * cappedEdits,
-        ),
-      if (cappedRuns > 0)
-        (
-          cappedRuns == 1 ? 'Ran a check' : 'Ran $cappedRuns checks',
-          10 * cappedRuns,
-        ),
-      if (answered) ('Answered', 5),
-      if (failed > 0)
-        (failed == 1 ? 'A tool failed' : '$failed tools failed', -10 * failed),
+      if (report.answered) ('Answered', 5),
+      if (report.edits > 0) ('Made changes', 10),
+      if (report.hasReview) ('Review reported', 15),
+      if (report.verified) ('Checks passed', 30),
+      if (report.failedTitles.isNotEmpty) ('Tool failure', -5),
     ];
     final multItems = <(String, double)>[
-      if (hand != null && hand.mult > 1) (hand.name, hand.mult - 1),
-      // A played hand's mult already counts the rules that were on.
-      if (activeRules > 0 && hand == null)
-        (
-          activeRules == 1 ? '1 house rule' : '$activeRules house rules',
-          0.5 * activeRules,
-        ),
-      if (edits > 0 && runs > 0 && failed == 0) ('Verified its work', 1.0),
+      if (report.verified && report.edits > 0) ('Verified its work', 1.0),
+      if (hand != null &&
+          hand.mult > 1 &&
+          (report.verified || report.hasReview))
+        (hand.name, hand.mult - 1),
     ];
     return HandScore(chipItems, multItems);
   }
@@ -219,21 +180,6 @@ class HandScore {
   }
 
   /// Every turn in [history], added up.
-  static int sessionTotal(List<ChatMessage> history) {
-    var total = 0;
-    var start = -1;
-    for (var i = 0; i <= history.length; i++) {
-      if (i == history.length || history[i] is UserMessage) {
-        if (start != -1) {
-          total += ofTurn(
-            history.sublist(start + 1, i),
-            activeRules: (history[start] as UserMessage).activeRules,
-            hand: (history[start] as UserMessage).hand,
-          ).total;
-        }
-        start = i;
-      }
-    }
-    return total;
-  }
+  static int sessionTotal(List<ChatMessage> history) =>
+      perTurn(history).fold(0, (total, entry) => total + entry.$2.total);
 }

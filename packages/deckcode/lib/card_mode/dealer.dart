@@ -1,21 +1,9 @@
-import 'package:deckcode/terminal/models/chat_message.dart';
-
+import 'goal_engine.dart';
+export 'goal_engine.dart';
+import 'turn_report.dart';
+export 'turn_report.dart';
 import 'card_deck.dart';
 import 'repo_radar.dart';
-import 'transcript.dart';
-
-/// A shell command that last exited non-zero.
-class FailedCommand {
-  final String command;
-  final int exitCode;
-  final String output;
-
-  const FailedCommand({
-    required this.command,
-    required this.exitCode,
-    this.output = '',
-  });
-}
 
 /// An agent skill found on disk (a folder with a SKILL.md).
 class SkillInfo {
@@ -32,162 +20,6 @@ class SkillInfo {
     required this.path,
     this.inProject = false,
   });
-}
-
-// Accept a check invocation, including the command label emitted by ACP tools.
-final _toolPrefix = RegExp(
-  r'^(?:run_command|bash|shell|terminal|exec_command)\s*[·:]\s*',
-  caseSensitive: false,
-);
-String toolCommand(String title) {
-  final command = title.trim().replaceFirst(_toolPrefix, '');
-  return command.length >= 2 && command.startsWith("`") && command.endsWith("`")
-      ? command.substring(1, command.length - 1)
-      : command;
-}
-
-final _verifyCommand = RegExp(
-  r'^(?:(?:flutter|dart)\s+(?:test|analyze|build)|cargo\s+(?:test|check|clippy|build)|go\s+(?:test|vet|build)|'
-  r'(?:python3?\s+-m\s+)?(?:pytest|unittest)|(?:npx\s+)?(?:jest|vitest|tsc|eslint)|'
-  r'(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|check|typecheck|build)|'
-  r'(?:make|gradle|\./gradlew)\s+(?:test|lint|check|build)|(?:swift|xcodebuild)\s+test)(?:\s|$)',
-);
-bool looksLikeVerification(String title) {
-  final command = toolCommand(title);
-  if (RegExp(
-    r'[;&|\n]|\s(?:--help|-h|--version|--listTests|--collect-only|--dry-run)(?:\s|$)',
-  ).hasMatch(command)) {
-    return false;
-  }
-  return _verifyCommand.hasMatch(command);
-}
-
-/// What the agent did in one play, read from the transcript.
-class TurnReport {
-  final int edits;
-  final int commands;
-  final List<String> failedTitles;
-  final List<String> passedCommands;
-
-  /// A test, analyzer, or build ran and passed, with no failing one after.
-  final bool verified;
-  final bool askedQuestion;
-  final String lastAgentText;
-
-  const TurnReport({
-    this.edits = 0,
-    this.commands = 0,
-    this.failedTitles = const [],
-    this.passedCommands = const [],
-    this.verified = false,
-    this.askedQuestion = false,
-    this.lastAgentText = '',
-  });
-
-  bool get didWork => edits > 0 || commands > 0;
-
-  factory TurnReport.fromHistory(List<ChatMessage> history, {int since = 0}) {
-    var edits = 0;
-    var commands = 0;
-    final failed = <String>[];
-    final passed = <String>[];
-    bool? lastCheckPassed;
-    var lastText = '';
-    for (final m in history.skip(since.clamp(0, history.length))) {
-      switch (m) {
-        case ToolCallMessage(:final toolName, :final status):
-          final check = looksLikeVerification(m.commandOrTitle);
-          final kind = m.command != null || check
-              ? ToolKind.run
-              : toolKindOf(toolName);
-          if (kind == ToolKind.edit) edits++;
-          if (kind == ToolKind.run) commands++;
-          if (status == ToolCallStatus.failed) failed.add(toolName);
-          if (check) {
-            if (status == ToolCallStatus.completed) lastCheckPassed = true;
-            if (status == ToolCallStatus.failed) lastCheckPassed = false;
-          }
-          if (kind == ToolKind.run && status == ToolCallStatus.completed) {
-            passed.add(m.commandOrTitle);
-          }
-        case AgentMessage(:final text) when text.trim().isNotEmpty:
-          lastText = text;
-        default:
-          break;
-      }
-    }
-    final lower = lastText.toLowerCase().trimRight();
-    return TurnReport(
-      edits: edits,
-      commands: commands,
-      failedTitles: failed,
-      passedCommands: passed,
-      verified: lastCheckPassed ?? false,
-      askedQuestion:
-          lower.endsWith('?') ||
-          lower.contains('would you like') ||
-          lower.contains('should i ') ||
-          lower.contains('want me to'),
-      lastAgentText: lastText,
-    );
-  }
-}
-
-/// One thing a goal needs before it is cleared.
-enum GoalCheckKind { play, review, verify, commit, resolve, fixCommand, push }
-
-class GoalCheck {
-  final GoalCheckKind kind;
-  final String label;
-  final bool done;
-
-  const GoalCheck(this.kind, this.label, {this.done = false});
-
-  GoalCheck finished() => GoalCheck(kind, label, done: true);
-}
-
-/// The blind for this stretch of work: a short, real objective with checks
-/// that tick from what actually happens in the repo and the transcript.
-class TableGoal {
-  final String id;
-  final String title;
-  final String why;
-  final List<GoalCheck> checks;
-
-  /// HEAD when the goal was set, to notice a commit.
-  final String? startHead;
-  final String? startBranch;
-
-  /// For a failing-command goal, the command that has to pass.
-  final String? command;
-
-  const TableGoal({
-    required this.id,
-    required this.title,
-    required this.why,
-    required this.checks,
-    this.startHead,
-    this.startBranch,
-    this.command,
-  });
-
-  bool get cleared => checks.every((c) => c.done);
-  int get doneCount => checks.where((c) => c.done).length;
-  bool needs(GoalCheckKind kind) =>
-      checks.any((c) => c.kind == kind && !c.done);
-
-  TableGoal mark(GoalCheckKind kind) {
-    if (!needs(kind)) return this;
-    return TableGoal(
-      id: id,
-      title: title,
-      why: why,
-      startHead: startHead,
-      startBranch: startBranch,
-      command: command,
-      checks: [for (final c in checks) c.kind == kind ? c.finished() : c],
-    );
-  }
 }
 
 /// A Joker the table offers because of how the user plays.
@@ -210,51 +42,6 @@ class Dealer {
   static const handSize = 6;
   static const maxLiveCards = 3;
   static const maxHandSize = 8;
-
-  /// Goal turns in a row before the run pauses for a look.
-  static const maxGoalTurns = 8;
-
-  static String _openChecks(TableGoal goal) => [
-    for (final c in goal.checks)
-      if (!c.done) _checkMeaning(c),
-  ].join('; ');
-
-  static String _checkMeaning(GoalCheck c) => switch (c.kind) {
-    GoalCheckKind.play => 'make a real change',
-    GoalCheckKind.review => 'review the change for bugs and edge cases',
-    GoalCheckKind.verify => 'run the tests or checks and make them pass',
-    GoalCheckKind.commit => 'commit the work with a clear message',
-    GoalCheckKind.resolve => 'resolve every merge conflict',
-    GoalCheckKind.fixCommand => 'make the failing command pass',
-    GoalCheckKind.push => 'push the branch',
-  };
-
-  static const _reviewReceipt =
-      'After reviewing the diff, report your findings on a line starting with "Review completed:" followed by the result.';
-  static final _reviewResult = RegExp(
-    r'^Review completed:[ \t]+\S',
-    multiLine: true,
-    caseSensitive: false,
-  );
-
-  /// The first message of a goal run.
-  static String goalPrompt(TableGoal goal) => [
-    'Goal: ${goal.title}.',
-    goal.why,
-    if (goal.command case final cmd?) 'The command that has to pass: `$cmd`.',
-    if (goal.needs(GoalCheckKind.review)) _reviewReceipt,
-    'It is done when you have: ${_openChecks(goal)}.',
-    'Work toward it in small steps you can verify. After each step, say in '
-        'one line what is left. If you need a decision from me, ask and stop.',
-  ].join('\n');
-
-  /// What each following turn of a goal run says.
-  static String goalNudge(TableGoal goal) => [
-    'Keep going on the goal: ${goal.title}.',
-    if (goal.needs(GoalCheckKind.review)) _reviewReceipt,
-    'Still open: ${_openChecks(goal)}.',
-    'If you are blocked or need a decision from me, ask and stop.',
-  ].join('\n');
 
   static final habits = [
     JokerHabit(
@@ -306,7 +93,6 @@ class Dealer {
               '${_tail(failure.output, 3000)}\n```',
           emoji: '🔥',
           iconId: 'bug',
-          chips: 60,
           source: CardSource.repo,
         ),
       );
@@ -328,7 +114,6 @@ class Dealer {
               'conflict marker, and run the tests.',
           emoji: '⚔️',
           iconId: 'git_merge',
-          chips: 60,
           source: CardSource.repo,
         ),
       );
@@ -354,7 +139,6 @@ class Dealer {
               'once it is done.',
           emoji: '📌',
           iconId: 'push_pin',
-          chips: 45,
           source: CardSource.repo,
         ),
       );
@@ -371,8 +155,8 @@ class Dealer {
             rank: CardRank.queen,
             title: 'Cover the change',
             subtitle: sources.length == 1
-                ? '${_base(sources.first)} has no test'
-                : '${sources.length} files, no tests',
+                ? 'No test changes · ${_base(sources.first)}'
+                : '${sources.length} files, tests unchanged',
             prompt:
                 'These files changed but no tests did: '
                 '${sources.take(12).join(', ')}. Add focused tests for the new '
@@ -380,7 +164,6 @@ class Dealer {
             emoji: '🧪',
             iconId: 'flask',
             role: CardRole.verify,
-            chips: 45,
             source: CardSource.repo,
           ),
         );
@@ -395,11 +178,10 @@ class Dealer {
           prompt:
               'Review my uncommitted changes (`git diff HEAD`) like a strict '
               'reviewer: correctness, edge cases, naming, anything missing. '
-              'List issues by severity, then fix the clear ones.',
+              'List issues by severity with file and line references.',
           emoji: '🔍',
           iconId: 'magnifying_glass',
           role: CardRole.verify,
-          chips: 45,
           source: CardSource.repo,
         ),
       );
@@ -424,7 +206,6 @@ class Dealer {
               'same.',
           emoji: '✂️',
           iconId: 'scissors',
-          chips: 40,
           source: CardSource.repo,
         ),
       );
@@ -445,7 +226,6 @@ class Dealer {
               'change and how to test them.',
           emoji: '🚀',
           iconId: 'git_pull_request',
-          chips: 40,
           source: CardSource.repo,
         ),
       );
@@ -480,12 +260,11 @@ class Dealer {
       iconId: iconId,
       role: role,
       type: CardType.suggested,
-      chips: 45,
       isFoil: true,
       source: CardSource.loot,
     );
 
-    if (report.failedTitles.isNotEmpty) {
+    if (report.failedTitles.isNotEmpty && !report.verified) {
       final what = report.failedTitles.last;
       out.add(
         loot(
@@ -518,18 +297,17 @@ class Dealer {
           'prove',
           suit: CardSuit.diamonds,
           title: 'Prove it works',
-          subtitle: report.edits == 1
-              ? 'Edited a file, checked nothing'
-              : 'Edited ${report.edits} files, checked nothing',
+          subtitle: 'Changes need a passing check',
           prompt:
-              'You changed code but did not check it. Run the tests and the '
+              'Verify the latest changes. Run the tests and the '
               'analyzer for what you touched, and fix anything that fails.',
           role: CardRole.verify,
           iconId: 'flask',
         ),
       );
     }
-    if (report.edits > 0) {
+    if ((report.edits > 0 || (report.verified && repo.hasChanges)) &&
+        !report.hasReview) {
       out.add(
         loot(
           'review',
@@ -541,13 +319,13 @@ class Dealer {
           prompt:
               'Review the change you just made as if someone else wrote it. '
               'Look for bugs, missed cases, and anything you would push back '
-              'on, then fix what you find.',
+              'on. Report the findings with file and line references.',
           role: CardRole.verify,
           iconId: 'magnifying_glass',
         ),
       );
     }
-    if (report.verified && repo.hasChanges) {
+    if (report.verified && report.hasReview && repo.hasChanges) {
       out.add(
         loot(
           'commit',
@@ -590,145 +368,6 @@ class Dealer {
     return out.take(maxLiveCards).toList();
   }
 
-  /// Goals worth chasing right now, most pressing first.
-  static List<TableGoal> goalOptions(
-    RepoSnapshot repo, {
-    FailedCommand? failure,
-  }) {
-    final head = repo.head;
-    final out = <TableGoal>[];
-    if (repo.conflicted.isNotEmpty) {
-      out.add(
-        TableGoal(
-          id: 'goal_merge',
-          title: 'Untangle the merge',
-          why: '${repo.conflicted.length} files in conflict',
-          startHead: head,
-          startBranch: repo.branch,
-          checks: const [
-            GoalCheck(GoalCheckKind.resolve, 'Conflicts gone'),
-            GoalCheck(GoalCheckKind.verify, 'Checks pass'),
-            GoalCheck(GoalCheckKind.commit, 'Committed'),
-          ],
-        ),
-      );
-    }
-    if (failure != null) {
-      out.add(
-        TableGoal(
-          id: 'goal_fix_${failure.command.hashCode}',
-          title: 'Make ${_clip(failure.command, 28)} pass',
-          why: 'It exits ${failure.exitCode}',
-          startHead: head,
-          startBranch: repo.branch,
-          command: failure.command,
-          checks: const [
-            GoalCheck(GoalCheckKind.fixCommand, 'It passes'),
-            GoalCheck(GoalCheckKind.commit, 'Committed'),
-          ],
-        ),
-      );
-    }
-    if (repo.hasChanges) {
-      out.add(
-        TableGoal(
-          id: 'goal_land',
-          title: 'Review, check and commit',
-          why: repo.shortSummary,
-          startHead: head,
-          startBranch: repo.branch,
-          checks: const [
-            GoalCheck(GoalCheckKind.review, 'Reviewed'),
-            GoalCheck(GoalCheckKind.verify, 'Checks pass'),
-            GoalCheck(GoalCheckKind.commit, 'Committed'),
-          ],
-        ),
-      );
-    }
-    if ((repo.ahead ?? 0) > 0) {
-      out.add(
-        TableGoal(
-          id: 'goal_ship',
-          title: 'Ship the branch',
-          why: '${repo.ahead} commits not pushed',
-          startHead: head,
-          startBranch: repo.branch,
-          checks: const [
-            GoalCheck(GoalCheckKind.review, 'Reviewed'),
-            GoalCheck(GoalCheckKind.push, 'Pushed'),
-          ],
-        ),
-      );
-    }
-    out.add(
-      TableGoal(
-        id: 'goal_small',
-        title: 'Ship one small thing',
-        why: 'A clean tree is a good place to start',
-        startHead: head,
-        startBranch: repo.branch,
-        checks: const [
-          GoalCheck(GoalCheckKind.play, 'Play a hand'),
-          GoalCheck(GoalCheckKind.verify, 'Checks pass'),
-          GoalCheck(GoalCheckKind.commit, 'Committed'),
-        ],
-      ),
-    );
-    return out;
-  }
-
-  /// Ticks a goal's checks from the repository as it is now.
-  static TableGoal checkRepo(TableGoal goal, RepoSnapshot repo) {
-    var g = goal;
-    if (!repo.isGitRepo || repo.branch != goal.startBranch) return g;
-    if (repo.head != null && repo.head != goal.startHead && repo.headIsCommit) {
-      g = g.mark(GoalCheckKind.commit);
-    }
-    if (repo.conflicted.isEmpty) g = g.mark(GoalCheckKind.resolve);
-    if (repo.ahead == 0) g = g.mark(GoalCheckKind.push);
-    return g;
-  }
-
-  /// Ticks a goal's checks from a finished play.
-  static TableGoal checkTurn(
-    TableGoal goal,
-    TurnReport report, {
-    required List<PromptCard> played,
-    required bool ok,
-    bool goalTurn = false,
-  }) {
-    if (!ok) return goal;
-    var g = goal.mark(GoalCheckKind.play);
-    final reviewed = played.any(
-      (c) =>
-          c.role == CardRole.verify && c.title.toLowerCase().contains('review'),
-    );
-    if ((goalTurn && _reviewResult.hasMatch(report.lastAgentText)) ||
-        reviewed ||
-        played.any((c) => c.title == 'Second look')) {
-      g = g.mark(GoalCheckKind.review);
-    }
-    if (report.verified) g = g.mark(GoalCheckKind.verify);
-    if (goal.command case final cmd?) {
-      if (report.passedCommands.any((t) => toolCommand(t) == cmd)) {
-        g = g.mark(GoalCheckKind.fixCommand);
-      }
-    }
-    return g;
-  }
-
-  /// Ticks a goal's checks from a command the user ran in the terminal.
-  static TableGoal checkShell(TableGoal goal, String command, int exitCode) {
-    if (exitCode != 0) return goal;
-    var g = goal;
-    if (looksLikeVerification(command)) g = g.mark(GoalCheckKind.verify);
-    if (goal.command == command) g = g.mark(GoalCheckKind.fixCommand);
-    if (RegExp(r'^git\s+push\b').hasMatch(command)) {
-      g = g.mark(GoalCheckKind.push);
-    }
-    return g;
-  }
-
   /// The habits a play shows, as Joker ids.
   static Set<String> habitsIn(String text) => {
     for (final h in habits)
@@ -764,7 +403,6 @@ class Dealer {
     emoji: '🪄',
     iconId: 'sparkle',
     role: CardRole.action,
-    chips: 55,
     isFoil: true,
     source: CardSource.skill,
   );

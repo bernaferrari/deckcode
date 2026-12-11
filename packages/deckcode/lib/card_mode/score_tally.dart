@@ -73,7 +73,10 @@ class _ScoreTallyState extends State<ScoreTally>
             Text('  ×  ', style: op),
             Opacity(
               opacity: 0.35 + 0.65 * multT,
-              child: Text(mult.toStringAsFixed(1), style: num),
+              child: Text(
+                mult.toStringAsFixed(_decimals(widget.multiplier)),
+                style: num,
+              ),
             ),
             Opacity(
               opacity: totalT.clamp(0.0, 1.0),
@@ -182,7 +185,7 @@ class _HandTallyState extends State<HandTally>
     for (final (label, n) in widget.chipItems)
       '${n >= 0 ? '+' : '−'}${n.abs()}  $label',
     for (final (label, m) in widget.multItems)
-      '+${m.toStringAsFixed(1)}×  $label',
+      '+${m.toStringAsFixed(_decimals(m))}×  $label',
   ].join('\n');
 
   @override

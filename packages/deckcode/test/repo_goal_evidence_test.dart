@@ -30,10 +30,12 @@ void main() {
       await git(['switch', '-c', 'other']);
       await git(['commit', '--allow-empty', '-m', 'other tip']);
       await git(['switch', 'main']);
-      final goal = Dealer.goalOptions(await RepoRadar.inspect(dir.path)).last;
+      final goal = GoalEngine.goalOptions(
+        await RepoRadar.inspect(dir.path),
+      ).last;
       await git(['switch', 'other']);
       expect(
-        Dealer.checkRepo(
+        GoalEngine.checkRepo(
           goal,
           await RepoRadar.inspect(dir.path),
         ).needs(GoalCheckKind.commit),
@@ -45,13 +47,16 @@ void main() {
         (await RepoRadar.inspect(dir.path)).unstagedStat,
         contains('1 file changed'),
       );
+      final signature = (await RepoRadar.inspect(dir.path)).changeSignature;
+      expect(signature, isNotNull);
       await git(['add', 'sample']);
       final staged = await RepoRadar.inspect(dir.path);
+      expect(staged.changeSignature, signature);
       expect(staged.stagedFileCount, 1);
       expect(staged.unstagedStat, isEmpty);
       await git(['commit', '-m', 'second']);
       expect(
-        Dealer.checkRepo(
+        GoalEngine.checkRepo(
           goal,
           await RepoRadar.inspect(dir.path),
         ).needs(GoalCheckKind.commit),

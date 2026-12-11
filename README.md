@@ -22,7 +22,7 @@ There's still a plain text box. Cards are a faster way to say the usual things, 
 ## The table
 
 <p align="center">
-  <img src="docs/screenshots/table.png" alt="The opening table: Git Diff, Patch Bug and Review my change in three slots, read as a Safe Ship ×4.5, with the rest of the hand below and the deck on the left">
+  <img src="docs/screenshots/table.png" alt="The opening table: Git Diff, Patch Bug and Review my change in three slots, read as a Safe Ship, with the rest of the hand below and the deck on the left">
 </p>
 
 Every card is a prompt, and its suit says what kind of move it is:
@@ -42,16 +42,23 @@ Good combinations make named hands: Full House, Safe Ship, Build & Check, Look F
 
 The hand is dealt from your repo, too. Cards marked **YOUR REPO** come from what's there: the files you changed, the file that grew too big, the TODO you just added. Agent skills found in the project or your home folder join the deck as well.
 
-## Every hand scores
+## Preview and reuse a hand
 
-The input previews the hand before you play it: *Safe Ship ×4.5*. When the turn ends, it's scored from what the agent actually did:
+![Previewing two requests with Git context and Minimal Diff](docs/screenshots/preview.png)
 
-- **Chips** for the work: the hand itself, each file edited, each check run. A tool that fails costs chips.
-- **Mult** for playing it well: the hand's combo, each house rule in play, and a bonus when the agent changed something and verified it without a failure.
+Pick cards and click **Preview** in the composer. You can read the prompts, inspect the attached context and see how many requests the hand will send. Each action gets a fresh copy of the shared context when it runs. A hand made up entirely of context cards sends one inspection request.
 
-Small turns note their chips on the "Worked for" line, as `+140`. Big ones get a line of their own, written as a sum: `190 × 5.5 = 1045`, or `≈` when the payout is rounded. Click the chip count in the top bar to see every hand of the session.
+- **Pin to hand** keeps up to two deck cards available across plays, redraws and deck changes. Unpin a card in Preview before discarding it.
+- **Save hand** remembers the order of deck and forged cards. Open the starter deck menu to load it again, then add a note or change the house rules. Loading a hand never sends it. Open Preview again to update or forget it.
+- Repo cards, follow-ups and skills depend on the current workspace and stay out of saved hands.
 
-The scoring rewards good engineering, not volume: a small change that's tested beats a big one that isn't.
+## What earns chips
+
+A hand describes the plan. For example, *Find Bugs → Patch Bug* is **Hunt & Fix**. Add shared context and a check after the patch to make **Safe Ship**. A **Full House** also needs a craft step.
+
+The score comes from the transcript. Answers, changes, reported reviews and passing checks each earn chips once per turn. A failed tool costs five chips. Repeated edits and extra house rules earn no extra chips. Checking the latest edits earns a bonus. The final request can earn the combination multiplier when it reports a review or passes its checks.
+
+Click the chip count in the top bar for the session breakdown. The screenshots show an earlier version of the scoring.
 
 ## Drag, discard, draw
 
@@ -75,11 +82,13 @@ Click a card to add it to the input, or drag it. While a card is up, the table s
 
 House rules are standing instructions added to every prompt while they're on: *Minimal Diff*, *Staff Rigor*, *Strict TDD*, *Zero New Deps*, *Auto-Verify*. Switch them from the top bar.
 
-You don't pick them from a menu, you earn them. Clearing a goal wins one. The table also notices what you keep asking for ("you keep asking for tests") and offers a matching rule. New rules arrive switched off, so nothing changes your prompts without your say. If the project has an `AGENTS.md`, `CLAUDE.md` or `.cursorrules`, that's offered as a house rule too.
+All five rules are available immediately. Minimal Diff starts on for a new user. Deckcode can suggest a rule based on repeated requests or a project file such as `AGENTS.md`, `CLAUDE.md` or `.cursorrules`. Suggestions stay off until you enable them.
 
 ## Goals
 
-The input suggests a goal from the state of the repo, such as *Review, check and commit*. Hover it to see its checks. Start it, and the agent keeps working turn after turn until every check clears or you pause it. A running goal docks above the input with its progress and time.
+In a Git repository the input can suggest a goal such as *Review, check and commit*. Hover to see the checks. A running goal shows progress and elapsed time above the input. It pauses on a failed turn, a detected question or after eight turns.
+
+Deckcode uses reported tool activity, review receipts and local Git state as evidence. Edits reopen verification. A failed check needs a successful rerun. A review requires a reported finding or result, and a push needs the original branch tip to be caught up with its tracked upstream. Agents that omit tool details may leave checks open.
 
 ## Settings
 
@@ -96,7 +105,7 @@ The input suggests a goal from the state of the repo, such as *Review, check and
 ## The rest of the app
 
 - **Pick the model** from the input: the agent on the left, its models in a searchable list, and reasoning effort beside them.
-- **Sessions by project** in the sidebar, each with the project's own icon when it has one. The top bar shows where you are, *project / session*. A session is only kept once you send something.
+- **Sessions by project** in the sidebar, each with the project's own icon when it has one. The top bar shows where you are, *project / session*. A draft, a name or a first prompt keeps the session. Deckcode stores messages in SQLite under Application Support. On first launch it imports previous sessions and retains the old preferences as a recovery copy.
 - **Steer or queue.** Type while the agent works to queue a follow-up; **⌘⏎** interrupts it with your message instead.
 - **Permission requests** appear inline: **Y** to allow, **N** to decline.
 - **A terminal** beside the table (**`**). Start a prompt with `!` or `$` to run it as a shell command.
@@ -107,6 +116,7 @@ The input suggests a goal from the state of the repo, such as *Review, check and
 | Key | Does |
 |---|---|
 | **1** to **6** | Pick a card from the hand |
+| **⌘1** to **⌘9** | Load a saved hand in deck menu order |
 | **D** | Discard the card under the pointer |
 | **R** / **S** | Redraw the hand / sort it by suit |
 | **B** | Open the deck |
@@ -137,7 +147,7 @@ Run the tests from the same folder:
 flutter test
 ```
 
-The screenshots above come from the real app, driven from inside by an integration test against a small demo repo. It runs on in-memory settings, so yours are left alone:
+The preview comes from the widget render suite. The other screenshots come from the real app, driven from inside by an integration test against a small demo repo. It runs on in-memory settings, so yours are left alone:
 
 ```bash
 tool/make_demo_repo.sh /tmp/shots
@@ -159,4 +169,4 @@ packages/
   acp_client/        Agent Client Protocol client, agent registry, demo agent
 ```
 
-Agents are spoken to over the [Agent Client Protocol](https://agentclientprotocol.com). Deckcode starts the agent's command, and everything (prompts, plans, tool calls, permission requests) goes over that one connection. Combos and prompts are compiled in `card_deck.dart`; a turn's score is worked out in `turn_state.dart`.
+Agents are spoken to over the [Agent Client Protocol](https://agentclientprotocol.com). Deckcode starts the agent's command, and everything (prompts, plans, tool calls, permission requests) goes over that one connection. The hand compiler lives in `card_deck.dart`. The score, follow-up cards and goal engine share the activity recorded in `turn_report.dart`.

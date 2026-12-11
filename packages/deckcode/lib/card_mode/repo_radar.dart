@@ -28,6 +28,7 @@ class RepoSnapshot {
   final String? root;
   final String? head;
   final bool headIsCommit;
+  final int? changeSignature;
   final String? unstagedStat;
   final int changedFileCount;
   final int stagedFileCount;
@@ -48,6 +49,7 @@ class RepoSnapshot {
     this.root,
     this.head,
     this.headIsCommit = false,
+    this.changeSignature,
     this.unstagedStat,
     this.changedFileCount = 0,
     this.stagedFileCount = 0,
@@ -126,7 +128,9 @@ class RepoRadar {
         git(['diff', '--shortstat']),
         git(['reflog', '-1', '--format=%gs', 'HEAD']),
       ]);
-      if (results[5].exitCode != 0) return const RepoSnapshot();
+      if (results[5].exitCode != 0 || results[1].exitCode != 0) {
+        return const RepoSnapshot();
+      }
       final root = results[5].stdout.toString().trim();
       final head = results[0].exitCode == 0
           ? results[0].stdout.toString().trim()
@@ -172,6 +176,13 @@ class RepoRadar {
         branch: branch.isEmpty ? 'HEAD' : branch,
         root: root,
         head: head,
+        // Staging alone does not change the working copy. Include metadata
+        // for new files which git diff against HEAD cannot see yet.
+        changeSignature: [
+          results[4].stdout.toString(),
+          for (final line in lines.where((l) => l.startsWith('?? ')))
+            ..._fileStamp(root, _pathOf(line.substring(3))),
+        ].join('\x00').hashCode,
         headIsCommit: RegExp(
           r'^commit(?: \([^)]+\))?:',
         ).hasMatch(results[7].stdout.toString()),
@@ -195,6 +206,11 @@ class RepoRadar {
     } catch (_) {
       return const RepoSnapshot(isGitRepo: false);
     }
+  }
+
+  static List<Object> _fileStamp(String root, String path) {
+    final stat = File('$root/$path').statSync();
+    return [path, stat.size, stat.modified.microsecondsSinceEpoch];
   }
 
   /// Local branches, most recently committed first.

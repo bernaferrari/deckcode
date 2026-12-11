@@ -218,8 +218,12 @@ void main() {
 
     table.pauseGoal();
     terminal.finishTurn();
-    await settle();
-    await settle();
+    final idle = Completer<void>();
+    final sub = container.listen(cardTableProvider, (_, next) {
+      if (!next.isExecuting && !idle.isCompleted) idle.complete();
+    }, fireImmediately: true);
+    await idle.future.timeout(const Duration(seconds: 10));
+    sub.close();
     expect(terminal.prompts, hasLength(2));
     expect(state().goalRun?.running, isFalse);
 

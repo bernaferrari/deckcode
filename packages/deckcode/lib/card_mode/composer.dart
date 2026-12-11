@@ -21,8 +21,7 @@ class Composer extends StatelessWidget {
   final FocusNode focusNode;
   final List<PromptCard> cards;
 
-  /// The hand the picked cards make, previewed as chips × mult before it is
-  /// played; the same numbers the turn's score starts from.
+  /// The planned combination, before evidence from the run is available.
   final HandCombo? combo;
   final List<QueuedPlay> queue;
   final bool queuePaused;
@@ -45,6 +44,7 @@ class Composer extends StatelessWidget {
 
   /// Opens the deck to pull a card in.
   final VoidCallback? onAddCard;
+  final VoidCallback? onPreview;
 
   /// Cards still in the hand, so a removed chip can fly back to its place.
   final Set<String> inHand;
@@ -80,6 +80,7 @@ class Composer extends StatelessWidget {
     required this.onRemoveQueued,
     required this.onResumeQueue,
     this.onAddCard,
+    this.onPreview,
     this.inHand = const {},
     this.cardsFromHand = false,
     this.armed = false,
@@ -214,6 +215,13 @@ class Composer extends StatelessWidget {
                                                 ),
                                               ),
                                             ),
+                                            if (onPreview case final preview?)
+                                              _InkLink(
+                                                label: 'Preview',
+                                                tooltip:
+                                                    'Inspect requests, pin cards or save this hand',
+                                                onTap: preview,
+                                              ),
                                             // Before a run the table names
                                             // the hand already; say it once.
                                             if (combo case final c?
@@ -988,11 +996,11 @@ class _HandPreview extends StatelessWidget {
     return Tooltip(
       message:
           '${combo.name}: ${combo.description}.\n'
-          'The agent\'s work scores ${combo.multLabel}.',
+          'Verified work can earn ${combo.multLabel}.',
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 180),
         child: Row(
-          key: ValueKey('${combo.name}_${combo.totalMultiplier}'),
+          key: ValueKey('${combo.name}_${combo.baseMultiplier}'),
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(

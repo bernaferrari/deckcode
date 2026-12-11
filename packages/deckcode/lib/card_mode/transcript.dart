@@ -1,3 +1,4 @@
+import 'turn_report.dart';
 import 'dart:async';
 import 'package:deckcode/theme/deck_icons.dart';
 import 'dart:io';
@@ -35,44 +36,16 @@ List<Object> foldToolRuns(List<ChatMessage> history) {
   return out;
 }
 
-/// What a tool call did, read from its title.
-enum ToolKind { read, edit, run, search, other }
-
-ToolKind toolKindOf(String toolName) {
-  final n = toolName.toLowerCase();
-  if (n.startsWith('`')) return ToolKind.run;
-  bool any(List<String> words) => words.any(n.contains);
-  if (any(['edit', 'write', 'patch', 'create', 'delete'])) {
-    return ToolKind.edit;
-  }
-  if (any(['read', 'open', 'view', 'cat '])) return ToolKind.read;
-  if (any(['grep', 'search', 'find', 'glob', 'list'])) return ToolKind.search;
-  if (any([
-    'run',
-    'exec',
-    'bash',
-    'shell',
-    'command',
-    'terminal',
-    'test',
-    'analy',
-    'lint',
-  ])) {
-    return ToolKind.run;
-  }
-  return ToolKind.other;
-}
-
 /// "Read 2 files, ran a command" for a run of tool calls.
 String describeToolRun(List<ToolCallMessage> calls) {
   if (calls.length == 1) return calls.single.toolName;
   final counts = <ToolKind, int>{};
   for (final c in calls) {
-    counts.update(toolKindOf(c.toolName), (n) => n + 1, ifAbsent: () => 1);
+    counts.update(activityOf(c), (n) => n + 1, ifAbsent: () => 1);
   }
   String phrase(ToolKind kind, int n) => switch (kind) {
     ToolKind.read => n == 1 ? 'read a file' : 'read $n files',
-    ToolKind.edit => n == 1 ? 'edited a file' : 'edited $n files',
+    ToolKind.edit => n == 1 ? 'made an edit' : 'made $n edits',
     ToolKind.run => n == 1 ? 'ran a command' : 'ran $n commands',
     ToolKind.search => n == 1 ? 'searched once' : 'searched $n times',
     ToolKind.other => n == 1 ? 'used a tool' : 'used $n tools',
@@ -85,7 +58,7 @@ String describeToolRun(List<ToolCallMessage> calls) {
 }
 
 DeckGlyph _iconFor(List<ToolCallMessage> calls) {
-  final kinds = calls.map((c) => toolKindOf(c.toolName)).toSet();
+  final kinds = calls.map((c) => activityOf(c)).toSet();
   if (kinds.contains(ToolKind.edit)) return DeckGlyph.edit;
   if (kinds.contains(ToolKind.run)) return DeckGlyph.terminal;
   if (kinds.contains(ToolKind.search)) return DeckGlyph.search;

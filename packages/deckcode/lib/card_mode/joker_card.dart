@@ -112,7 +112,6 @@ class JokerArt extends StatelessWidget {
 /// can be switched on or off.
 class HouseRules extends StatefulWidget {
   final List<JokerCard> jokers;
-  final int locked;
   final ValueChanged<JokerCard> onToggle;
 
   /// Bumps each time a hand is played, so the rules in play give a little
@@ -132,7 +131,6 @@ class HouseRules extends StatefulWidget {
   const HouseRules({
     super.key,
     required this.jokers,
-    required this.locked,
     required this.onToggle,
     this.triggerCount = 0,
     this.offer,
@@ -202,7 +200,6 @@ class _HouseRulesState extends State<HouseRules>
         ),
         overlaySize: info.overlaySize,
         jokers: widget.jokers,
-        locked: widget.locked,
         offer: widget.offer,
         onKeepOffer: widget.onKeepOffer,
         onPassOffer: widget.onPassOffer,
@@ -375,7 +372,6 @@ class _RulesPanel extends StatelessWidget {
   final Rect anchor;
   final Size overlaySize;
   final List<JokerCard> jokers;
-  final int locked;
   final ValueChanged<JokerCard> onToggle;
   final VoidCallback onClose;
   final JokerOffer? offer;
@@ -386,7 +382,6 @@ class _RulesPanel extends StatelessWidget {
     required this.anchor,
     required this.overlaySize,
     required this.jokers,
-    required this.locked,
     required this.onToggle,
     required this.onClose,
     this.offer,
@@ -471,7 +466,6 @@ class _RulesPanel extends StatelessWidget {
                               fresh: j.id == offer?.joker.id,
                               onTap: () => onToggle(j),
                             ),
-                          if (locked > 0) _LockedRow(count: locked),
                         ],
                       ),
                     ),
@@ -635,48 +629,6 @@ class _Switch extends StatelessWidget {
   }
 }
 
-class _LockedRow extends StatelessWidget {
-  final int count;
-  const _LockedRow({required this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 30,
-            height: 42,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                for (var i = 0; i < math.min(count, 3); i++)
-                  Positioned(
-                    left: i * 2.0,
-                    top: -i * 2.0,
-                    child: const JokerArt(joker: null, width: 26),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              '$count more to unlock. Finish a suggested goal to win one.',
-              style: AppType.sans(
-                size: 11.5,
-                color: CardVisuals.inkMutedOnStock,
-              ).copyWith(height: 1.35),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A small gold dot: something new is waiting here.
 class _NewDot extends StatelessWidget {
   const _NewDot();
 

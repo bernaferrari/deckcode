@@ -87,6 +87,14 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                     ]),
                     _buildSection(context, 'Cards and terminal', [
                       (
+                        'Load a saved hand',
+                        'Use ⌘1 through ⌘9 in deck menu order',
+                        const SingleActivator(
+                          LogicalKeyboardKey.digit1,
+                          meta: true,
+                        ),
+                      ),
+                      (
                         'Open deck',
                         'Find a card to add to your hand',
                         const SingleActivator(LogicalKeyboardKey.keyB),

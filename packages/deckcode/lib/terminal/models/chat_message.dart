@@ -1,4 +1,4 @@
-import 'package:deckcode/terminal/widgets/status_message.dart'; // For StatusType
+enum StatusType { info, success, warning, error }
 
 /// Status of a tool call execution
 enum ToolCallStatus {
@@ -86,22 +86,16 @@ class PlanMessage extends ChatMessage {
 /// scored from it.
 class PlayedHand {
   final String name;
-  final int chips;
   final double mult;
 
-  const PlayedHand({
-    required this.name,
-    required this.chips,
-    required this.mult,
-  });
+  const PlayedHand({required this.name, required this.mult});
 
-  Map<String, dynamic> toJson() => {'name': name, 'chips': chips, 'mult': mult};
+  Map<String, dynamic> toJson() => {'name': name, 'mult': mult};
 
   static PlayedHand? fromJson(Object? json) {
     if (json is! Map) return null;
     return PlayedHand(
       name: json['name']?.toString() ?? '',
-      chips: (json['chips'] as num?)?.toInt() ?? 0,
       mult: (json['mult'] as num?)?.toDouble() ?? 1,
     );
   }
@@ -259,6 +253,7 @@ class ThoughtMessage extends ChatMessage {
 class ToolCallMessage extends ChatMessage {
   final String toolName;
   final String callId;
+  final String? kind;
   final String? command;
   String get commandOrTitle => command ?? toolName;
   final ToolCallStatus status;
@@ -269,6 +264,7 @@ class ToolCallMessage extends ChatMessage {
     required super.timestamp,
     required this.toolName,
     required this.callId,
+    this.kind,
     this.command,
     required this.status,
     this.output,
@@ -281,6 +277,7 @@ class ToolCallMessage extends ChatMessage {
     'timestamp': timestamp.toIso8601String(),
     'toolName': toolName,
     'callId': callId,
+    if (kind != null) 'kind': kind,
     if (command != null) 'command': command,
     'status': status.toJson(),
     'output': output,
@@ -292,6 +289,7 @@ class ToolCallMessage extends ChatMessage {
       timestamp: DateTime.parse(json['timestamp'] as String),
       toolName: json['toolName'] as String,
       callId: json['callId'] as String,
+      kind: json['kind'] as String?,
       command: json['command'] as String?,
       status: ToolCallStatus.fromJson(json['status']),
       output: json['output'] as String?,
@@ -300,6 +298,7 @@ class ToolCallMessage extends ChatMessage {
 
   ToolCallMessage copyWith({
     String? toolName,
+    String? kind,
     String? command,
     ToolCallStatus? status,
     String? output,
@@ -309,6 +308,7 @@ class ToolCallMessage extends ChatMessage {
       timestamp: timestamp,
       toolName: toolName ?? this.toolName,
       callId: callId,
+      kind: kind ?? this.kind,
       command: command ?? this.command,
       status: status ?? this.status,
       output: output ?? this.output,

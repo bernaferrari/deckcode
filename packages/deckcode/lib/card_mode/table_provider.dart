@@ -179,7 +179,6 @@ class CardTableState {
   final double? lastComboMultiplier;
   final bool isExecuting;
   final int handsPlayed;
-  final int totalScore;
   final String selectedAgentId; // 'demo', 'local', or AgentConfig.id
   final RepoSnapshot repoSnapshot;
   final List<QueuedPlay> queue;
@@ -203,9 +202,6 @@ class CardTableState {
   final TableProgress progress;
   final FailedCommand? failure;
 
-  /// Jokers that exist but are not earned yet.
-  final int lockedJokers;
-
   const CardTableState({
     this.activeDeckId = 'ship_safe',
     this.hand = const [],
@@ -218,7 +214,6 @@ class CardTableState {
     this.lastComboMultiplier,
     this.isExecuting = false,
     this.handsPlayed = 0,
-    this.totalScore = 0,
     this.selectedAgentId = 'demo',
     this.repoSnapshot = const RepoSnapshot(),
     this.queue = const [],
@@ -232,7 +227,6 @@ class CardTableState {
     this.jokerOffer,
     this.progress = const TableProgress(),
     this.failure,
-    this.lockedJokers = 0,
   });
 
   /// The hand without the cards laid out on the table.
@@ -262,11 +256,9 @@ class CardTableState {
 
   List<JokerCard> get activeJokers => jokers.where((j) => j.isActive).toList();
 
-  HandCombo get currentCombo =>
-      ComboDetector.evaluate(selectedCards, activeJokers);
+  HandCombo get currentCombo => ComboDetector.evaluate(selectedCards);
 
-  ComboUpgrade? get currentUpgrade =>
-      ComboDetector.upgrade(selectedCards, activeJokers);
+  ComboUpgrade? get currentUpgrade => ComboDetector.upgrade(selectedCards);
 
   StarterDeck get activeDeck => starterDecks.firstWhere(
     (d) => d.id == activeDeckId,
@@ -285,7 +277,6 @@ class CardTableState {
     double? lastComboMultiplier,
     bool? isExecuting,
     int? handsPlayed,
-    int? totalScore,
     String? selectedAgentId,
     RepoSnapshot? repoSnapshot,
     List<QueuedPlay>? queue,
@@ -296,11 +287,11 @@ class CardTableState {
     bool clearGoalRun = false,
     Set<String>? freshCardIds,
     TableGoal? goal,
+    bool clearGoal = false,
     TableMoment? moment,
     JokerOffer? jokerOffer,
     TableProgress? progress,
     FailedCommand? failure,
-    int? lockedJokers,
     bool clearPlayed = false,
     bool clearMoment = false,
     bool clearOffer = false,
@@ -327,7 +318,6 @@ class CardTableState {
           : (lastComboMultiplier ?? this.lastComboMultiplier),
       isExecuting: isExecuting ?? this.isExecuting,
       handsPlayed: handsPlayed ?? this.handsPlayed,
-      totalScore: totalScore ?? this.totalScore,
       selectedAgentId: selectedAgentId ?? this.selectedAgentId,
       repoSnapshot: repoSnapshot ?? this.repoSnapshot,
       queue: queue ?? this.queue,
@@ -336,12 +326,11 @@ class CardTableState {
       reshuffles: reshuffles ?? this.reshuffles,
       goalRun: clearGoalRun ? null : (goalRun ?? this.goalRun),
       freshCardIds: freshCardIds ?? this.freshCardIds,
-      goal: goal ?? this.goal,
+      goal: clearGoal ? null : goal ?? this.goal,
       moment: clearMoment ? null : (moment ?? this.moment),
       jokerOffer: clearOffer ? null : (jokerOffer ?? this.jokerOffer),
       progress: progress ?? this.progress,
       failure: clearFailure ? null : (failure ?? this.failure),
-      lockedJokers: lockedJokers ?? this.lockedJokers,
     );
   }
 
@@ -409,12 +398,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final initialDeck = starterDecks.first;
     workspace.retainWhileOpen(ref);
     ref.listen(sessionShellProvider(workspace), _onShellChanged);
-    ref.listen(tableProgressProvider, (_, progress) {
-      state = state.copyWith(
-        progress: progress,
-        jokers: _jokersFor(progress),
-        lockedJokers: _lockedCount(progress),
-      );
+    ref.listen(tableProgressProvider, (previous, progress) {
+      state = state.copyWith(progress: progress, jokers: _jokersFor(progress));
+      if (previous?.pins != progress.pins && progress.pins.isNotEmpty) {
+        _dealLive();
+      }
     });
     Future.microtask(reload);
     final deckCards = CardDeck().drawForDeck(initialDeck, count: 7);
@@ -422,7 +410,6 @@ class CardTableNotifier extends Notifier<CardTableState> {
       activeDeckId: initialDeck.id,
       hand: deckCards.take(Dealer.handSize).toList(),
       jokers: _jokersFor(const TableProgress()),
-      lockedJokers: _catalog().length - Dealer.startingJokers.length,
       selectedAgentId:
           ref
               .read(terminalProvider)
@@ -454,11 +441,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     _skills = skills;
     _rulesFile = rules;
     _loaded = true;
-    state = state.copyWith(
-      progress: progress,
-      jokers: _jokersFor(progress),
-      lockedJokers: _lockedCount(progress),
-    );
+    state = state.copyWith(progress: progress, jokers: _jokersFor(progress));
     _offerHouseRules();
     if (state.jokerOffer == null) _maybeOfferJoker();
     await refreshRepoRadar();
@@ -472,7 +455,6 @@ class CardTableNotifier extends Notifier<CardTableState> {
       : JokerCard(
           id: 'joker_house',
           name: 'House Rules',
-          badge: _rulesFile!,
           tagline: 'Follow this project\'s $_rulesFile',
           rulePrompt:
               'Follow the conventions in this project\'s $_rulesFile. Read it '
@@ -484,14 +466,14 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   List<JokerCard> _catalog() => [...defaultJokers, ?_houseRules];
 
-  int _lockedCount(TableProgress p) =>
-      _catalog().where((j) => !p.ownedJokers.contains(j.id)).length;
-
   List<JokerCard> _jokersFor(TableProgress progress) {
     return [
       for (final j in _catalog())
-        if (progress.ownedJokers.contains(j.id))
-          j.copyWith(isActive: !progress.offJokers.contains(j.id)),
+        j.copyWith(
+          isActive:
+              progress.ownedJokers.contains(j.id) &&
+              !progress.offJokers.contains(j.id),
+        ),
     ];
   }
 
@@ -520,18 +502,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     _grant(joker, habit.reason);
   }
 
-  /// Offers any Joker not owned yet, as a reward.
-  void _offerReward() {
-    if (state.jokerOffer != null) return;
-    final p = _progress;
-    final locked = _catalog()
-        .where((j) => !p.ownedJokers.contains(j.id))
-        .toList();
-    if (locked.isEmpty) return;
-    _grant(locked.first, 'Your reward for clearing a goal');
-  }
-
-  /// A rule earned: it joins the house rules straight away, switched off so
+  /// Remember a suggestion switched off so
   /// it never changes a prompt without the player's say, and is announced
   /// (as [CardTableState.jokerOffer]) with a way to turn it on.
   void _grant(JokerCard joker, String reason) {
@@ -542,13 +513,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
     state = state.copyWith(
       progress: progress,
       jokers: _jokersFor(progress),
-      lockedJokers: _lockedCount(progress),
       jokerOffer: JokerOffer(joker, reason),
     );
     ref.read(tableProgressProvider.notifier).replace(progress);
   }
 
-  /// Turns the newly earned rule on, and closes its announcement.
+  /// Turns the suggested rule on, and closes its announcement.
   void acceptJokerOffer() {
     final offer = state.jokerOffer;
     if (offer == null) return;
@@ -581,7 +551,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
     } else if (on == false) {
       off.add(jokerId);
     }
-    final progress = _progress.copyWith(offJokers: off);
+    final progress = _progress.copyWith(
+      ownedJokers: {..._progress.ownedJokers, jokerId},
+      offJokers: off,
+    );
     state = state.copyWith(jokers: updated, progress: progress);
     ref.read(tableProgressProvider.notifier).replace(progress);
   }
@@ -619,15 +592,36 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
     var goal = state.goal;
     if (goal != null &&
-        snapshot.isGitRepo &&
-        snapshot.branch != goal.startBranch) {
+        (!snapshot.isGitRepo || snapshot.branch != goal.startBranch)) {
       stopGoal();
       goal = null;
     }
-    if (goal == null || (goal.cleared && !state.isExecuting)) {
+    if (goal?.id == 'goal_ship' && goal?.startHead != snapshot.head) {
+      stopGoal();
+      goal = null;
+    }
+    final previous = state.repoSnapshot;
+    if (goal != null &&
+        previous.changeSignature != null &&
+        previous.changeSignature != snapshot.changeSignature &&
+        (previous.head == snapshot.head || snapshot.hasChanges)) {
+      goal = GoalEngine.invalidateChanges(goal);
+      _loot = const [];
+    }
+    if (goal != null &&
+        state.goalRun == null &&
+        goal.doneCount == 0 &&
+        !GoalEngine.goalOptions(
+          snapshot,
+          failure: state.failure,
+        ).any((g) => g.id == goal!.id) &&
+        previous.head == snapshot.head) {
+      goal = null;
+    }
+    if (goal == null) {
       goal = _nextGoal(snapshot);
     } else {
-      goal = Dealer.checkRepo(goal, snapshot);
+      goal = GoalEngine.checkRepo(goal, snapshot);
     }
     final enriched = [
       for (final card in state.hand)
@@ -707,6 +701,15 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final live = <PromptCard>[];
     for (final c in [..._loot, ...repoCards]) {
       if (live.length >= Dealer.maxLiveCards) break;
+      if (!state.selectedCardIds.contains(c.id) &&
+          {
+                ...state.selectedCardIds,
+                ...state.progress.pins,
+                ...live.map((c) => c.id),
+              }.length >=
+              Dealer.maxHandSize) {
+        continue;
+      }
       if (live.every((l) => l.id != c.id)) live.add(c);
     }
 
@@ -716,7 +719,13 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final keptLive = state.hand.where(
       (c) => _isLive(c) && selected.contains(c.id) && !liveIds.contains(c.id),
     );
-    final rest = state.hand.where((c) => !_isLive(c)).toList();
+    final pins = state.progress.pins;
+    final rest = [
+      for (final id in pins)
+        before[id] ?? fullDeck.firstWhere((c) => c.id == id),
+      for (final card in state.hand)
+        if (!_isLive(card) && !pins.contains(card.id)) card,
+    ];
 
     var hand = [...live, ...keptLive, ...rest];
     // Over size: drop unselected deck cards from the end.
@@ -726,7 +735,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       i--
     ) {
       final c = hand[i];
-      if (!_isLive(c) && !selected.contains(c.id)) {
+      if (!_isLive(c) && !selected.contains(c.id) && !pins.contains(c.id)) {
         _toDiscardPile([c]);
         hand.removeAt(i);
       }
@@ -740,7 +749,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
         hand.length != state.hand.length ||
         hand.indexed.any((e) {
           final old = before[e.$2.id];
-          return old == null || old.subtitle != e.$2.subtitle;
+          return old == null ||
+              old.subtitle != e.$2.subtitle ||
+              old.prompt != e.$2.prompt;
         });
     if (!changed) return;
     final fresh = {
@@ -806,14 +817,84 @@ class CardTableNotifier extends Notifier<CardTableState> {
     return out;
   }
 
+  void togglePin(String id) {
+    if (!fullDeck.any((c) => c.id == id)) return;
+    final pins = {..._progress.pins};
+    if (!pins.remove(id)) {
+      if (pins.length >= 2) return;
+      pins.add(id);
+      _burned.remove(id);
+      state = state.copyWith(discardPile: [...state.discardPile]..remove(id));
+    }
+    ref
+        .read(tableProgressProvider.notifier)
+        .replace(_progress.copyWith(pins: pins));
+  }
+
+  void saveHand(String name, List<PromptCard> cards) {
+    final key = name.trim();
+    if (key.isEmpty ||
+        cards.isEmpty ||
+        cards.length > maxSelectable ||
+        cards.any(
+          (c) => c.source != CardSource.deck && c.source != CardSource.forged,
+        )) {
+      return;
+    }
+    ref
+        .read(tableProgressProvider.notifier)
+        .replace(
+          _progress.copyWith(
+            savedHands: {
+              ..._progress.savedHands,
+              key: List.unmodifiable(cards),
+            },
+          ),
+        );
+  }
+
+  void forgetHand(String name) {
+    ref
+        .read(tableProgressProvider.notifier)
+        .replace(
+          _progress.copyWith(
+            savedHands: {..._progress.savedHands}..remove(name),
+          ),
+        );
+  }
+
+  void restoreHand(String name) {
+    final cards = _progress.savedHands[name];
+    if (cards == null) return;
+    final ids = cards.map((c) => c.id).toSet();
+    final others = state.hand.where((c) => !ids.contains(c.id));
+    final retained = [
+      ...others.where((c) => state.progress.pins.contains(c.id)),
+      ...others.where((c) => !state.progress.pins.contains(c.id)),
+    ];
+    final hand = [
+      ...cards,
+      ...retained.take(Dealer.maxHandSize - cards.length),
+    ];
+    _burned.removeAll(ids);
+    state = state.copyWith(
+      hand: hand,
+      selectedCardIds: ids.toList(),
+      discardPile: state.discardPile.where((id) => !ids.contains(id)).toList(),
+    );
+  }
+
   void selectDeck(String deckId) {
     final deck = starterDecks.firstWhere(
       (d) => d.id == deckId,
       orElse: () => starterDecks.first,
     );
-    final live = state.hand.where(_isLive).toList();
+    final live = state.hand
+        .where((c) => _isLive(c) || state.progress.pins.contains(c.id))
+        .toList();
     final deckCards = CardDeck()
         .drawForDeck(deck, count: 7)
+        .where((c) => !live.contains(c))
         .take(Dealer.handSize - live.length);
     state = state.copyWith(
       activeDeckId: deck.id,
@@ -827,7 +908,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
   bool redrawHand() {
     final selected = state.selectedCardIds.toSet();
     final keep = state.hand
-        .where((c) => _isLive(c) || selected.contains(c.id))
+        .where(
+          (c) =>
+              _isLive(c) ||
+              selected.contains(c.id) ||
+              state.progress.pins.contains(c.id),
+        )
         .toList();
     final thrown = state.hand.where((c) => !keep.contains(c)).toList();
     if (thrown.isEmpty) return false;
@@ -846,7 +932,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   void _toDiscardPile(Iterable<PromptCard> cards) {
     final deckIds = {for (final c in fullDeck) c.id};
-    final ids = cards.map((c) => c.id).where(deckIds.contains);
+    final ids = cards
+        .map((c) => c.id)
+        .where(
+          (id) => deckIds.contains(id) && !state.progress.pins.contains(id),
+        );
     if (ids.isEmpty) return;
     state = state.copyWith(
       discardPile: {...state.discardPile, ...ids}.toList(),
@@ -882,7 +972,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
     var hand = [...state.hand, card];
     if (hand.length > Dealer.maxHandSize) {
       final out = hand.lastIndexWhere(
-        (c) => c.id != card.id && !_isLive(c) && !selected.contains(c.id),
+        (c) =>
+            c.id != card.id &&
+            !_isLive(c) &&
+            !selected.contains(c.id) &&
+            !state.progress.pins.contains(c.id),
       );
       if (out != -1) {
         _toDiscardPile([hand[out]]);
@@ -898,6 +992,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   /// Swaps one card for a new one.
   bool discardCard(String cardId) {
+    if (state.progress.pins.contains(cardId)) return false;
     final index = state.hand.indexWhere((c) => c.id == cardId);
     if (index == -1) return false;
     final card = state.hand[index];
@@ -1036,46 +1131,47 @@ class CardTableNotifier extends Notifier<CardTableState> {
       suit: suit,
     );
 
-    final updatedHand = [custom, ...state.hand];
-    if (updatedHand.length > 8) {
-      updatedHand.removeLast();
-    }
-
+    pullCard(custom);
     final selected = [...state.selectedCardIds];
     if (selected.length < maxSelectable) {
       selected.add(custom.id);
     }
 
-    state = state.copyWith(hand: updatedHand, selectedCardIds: selected);
+    state = state.copyWith(selectedCardIds: selected);
   }
 
   // ---------------------------------------------------------------------------
   // Goals
 
-  TableGoal _nextGoal(RepoSnapshot repo, {String? after}) {
-    final options = Dealer.goalOptions(repo, failure: state.failure);
+  TableGoal? _nextGoal(RepoSnapshot repo, {String? after}) {
+    final options = GoalEngine.goalOptions(repo, failure: state.failure);
+    if (options.isEmpty) return null;
     final next = options.where((g) => g.id != after).firstOrNull;
-    return Dealer.checkRepo(next ?? options.first, repo);
+    return GoalEngine.checkRepo(next ?? options.first, repo);
   }
 
   /// Shows the next goal that fits the repo right now.
   void swapGoal() {
     if (state.goalRun != null) return;
-    final options = Dealer.goalOptions(
+    final options = GoalEngine.goalOptions(
       state.repoSnapshot,
       failure: state.failure,
     );
     if (options.length < 2) return;
     final at = options.indexWhere((g) => g.id == state.goal?.id);
     final next = options[(at + 1) % options.length];
-    state = state.copyWith(goal: Dealer.checkRepo(next, state.repoSnapshot));
+    state = state.copyWith(
+      goal: GoalEngine.checkRepo(next, state.repoSnapshot),
+    );
   }
 
-  void _setGoal(TableGoal goal) {
-    final wasCleared = state.goal?.cleared ?? false;
-    final sameGoal = state.goal?.id == goal.id;
-    state = state.copyWith(goal: goal);
-    if (goal.cleared && !(wasCleared && sameGoal)) _clearGoal(goal);
+  void _setGoal(TableGoal? goal) {
+    state = state.copyWith(
+      goal: goal,
+      clearGoal: goal == null,
+      clearGoalRun: goal == null,
+    );
+    if (goal != null && goal.cleared && !state.isExecuting) _clearGoal(goal);
   }
 
   void _clearGoal(TableGoal goal) {
@@ -1097,8 +1193,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
       ),
     );
     ref.read(tableProgressProvider.notifier).replace(progress);
-    _offerReward();
-    state = state.copyWith(goal: _nextGoal(state.repoSnapshot, after: goal.id));
+    final next = _nextGoal(state.repoSnapshot, after: goal.id);
+    state = state.copyWith(goal: next, clearGoal: next == null);
   }
 
   // ---------------------------------------------------------------------------
@@ -1122,7 +1218,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
       state = state.copyWith(clearFailure: true);
     }
     if (state.goal case final goal?) {
-      _setGoal(Dealer.checkShell(goal, entry.command, entry.exitCode!));
+      state = state.copyWith(
+        goal: GoalEngine.checkShell(goal, entry.command, entry.exitCode!),
+      );
     }
     if (_loaded) refreshRepoRadar();
   }
@@ -1218,7 +1316,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
     // Played cards leave the hand; the dealer fills the gaps.
     final playedIds = selected.map((c) => c.id).toSet();
     final remaining = state.hand
-        .where((c) => !playedIds.contains(c.id))
+        .where(
+          (c) =>
+              !playedIds.contains(c.id) || state.progress.pins.contains(c.id),
+        )
         .toList();
     _loot = _loot.where((c) => !playedIds.contains(c.id)).toList();
     _toDiscardPile(selected);
@@ -1345,10 +1446,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       ok = play.text != null
           ? await _runPrompt(play, steered: steered, current: current)
           : await _runHand(play, steered: steered, current: current);
-      if (current() &&
-          ok &&
-          state.goalRun?.running == true &&
-          state.repoSnapshot.isGitRepo) {
+      if (current() && ok && state.repoSnapshot.isGitRepo) {
         await refreshRepoRadar();
       }
     } finally {
@@ -1389,6 +1487,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
         .firstWhere((s) => s.id == workspace.id)
         .history;
     final report = TurnReport.fromHistory(history, since: since);
+    if (ok && report.passedCommands.contains(state.failure?.command)) {
+      state = state.copyWith(clearFailure: true);
+    }
 
     if (ok) {
       _loot = Dealer.lootCards(
@@ -1400,19 +1501,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
     _dealLive();
     if (state.goal case final goal?) {
-      _setGoal(
-        Dealer.checkTurn(
-          goal,
-          report,
-          played: play.cards,
-          ok: ok,
-          goalTurn: play.isGoal,
-        ),
-      );
+      _setGoal(GoalEngine.checkTurn(goal, report, ok: ok));
     }
     _maybeOfferJoker();
     _continueGoal(report, ok: ok);
-    refreshRepoRadar();
+    if (!ok || !state.repoSnapshot.isGitRepo) refreshRepoRadar();
   }
 
   // ---------------------------------------------------------------------------
@@ -1423,7 +1516,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   QueuedPlay _goalPlay(TableGoal goal, {required bool first}) => QueuedPlay(
     id: 'goal_${DateTime.now().microsecondsSinceEpoch}',
-    text: first ? Dealer.goalPrompt(goal) : Dealer.goalNudge(goal),
+    text: first ? GoalEngine.goalPrompt(goal) : GoalEngine.goalNudge(goal),
     displayText: first ? 'Goal · ${goal.title}' : 'Keep going · ${goal.title}',
     jokers: state.activeJokers,
     agent: _goalAgent,
@@ -1485,7 +1578,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     if (report.askedQuestion) {
       return pauseGoal(because: 'The agent asked you something');
     }
-    if (run.turns >= Dealer.maxGoalTurns) {
+    if (run.turns >= GoalEngine.maxGoalTurns) {
       return pauseGoal(because: 'Paused after ${run.turns} turns');
     }
     if (state.queue.isNotEmpty) return;
@@ -1501,10 +1594,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
     required bool Function() current,
   }) async {
     final activeJokers = play.jokers;
-    final combo = ComboDetector.evaluate(play.cards, activeJokers);
-    final stepsToRun = combo.actionCards.isNotEmpty
-        ? combo.actionCards
-        : combo.contextCards;
+    final combo = ComboDetector.evaluate(play.cards);
+    final stepsToRun = combo.steps;
 
     state = state.copyWith(
       isExecuting: true,
@@ -1514,7 +1605,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       ],
       playedContextCards: combo.contextCards,
       lastComboName: combo.name,
-      lastComboMultiplier: combo.totalMultiplier,
+      lastComboMultiplier: combo.baseMultiplier,
     );
 
     final connected = await _ensureAgentConnected(
@@ -1550,16 +1641,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
         ),
       );
 
-      final compiledPrompt = shell
-          ? stepCard.prompt.trim()
-          : [
-              ComboDetector.compileStepPrompt(
-                stepCard: stepCard,
-                contextCards: combo.contextCards,
-                activeJokers: activeJokers,
-              ),
-              if (play.note case final note?) 'A note from me: $note',
-            ].join('\n\n');
+      final compiledPrompt = combo.request(
+        stepCard,
+        activeJokers,
+        note: play.note,
+        shell: shell,
+      );
 
       final displayParts = <String>[
         if (steered && i == 0) 'Steer',
@@ -1578,13 +1665,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
         sessionId: workspace.id,
         activeRules: activeJokers.length,
         displayText: display,
-        // The hand rides on its first prompt, so that turn is scored from it.
-        hand: i == 0
-            ? PlayedHand(
-                name: combo.name,
-                chips: combo.chips,
-                mult: combo.totalMultiplier,
-              )
+        // Only the final request can earn the planned combination.
+        hand: i == stepsToRun.length - 1
+            ? PlayedHand(name: combo.name, mult: combo.baseMultiplier)
             : null,
       );
       stopwatch.stop();
@@ -1603,10 +1686,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       if (!ok) return false;
     }
 
-    state = state.copyWith(
-      handsPlayed: state.handsPlayed + 1,
-      totalScore: state.totalScore + combo.totalScore,
-    );
+    state = state.copyWith(handsPlayed: state.handsPlayed + 1);
     _discoverCombo(combo.name);
     return true;
   }
@@ -1646,7 +1726,6 @@ class CardTableNotifier extends Notifier<CardTableState> {
       emoji: '🃏',
       iconId: 'wand',
       role: CardRole.action,
-      chips: 35,
       isFoil: true,
     );
 
@@ -1662,7 +1741,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       ],
       playedContextCards: const [],
       lastComboName: 'Wildcard Play',
-      lastComboMultiplier: 1.0 + activeJokers.length * 0.5,
+      lastComboMultiplier: 1.0,
     );
 
     final stopwatch = Stopwatch()..start();
@@ -1702,11 +1781,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       ),
     );
     if (!ok) return false;
-    state = state.copyWith(
-      handsPlayed: state.handsPlayed + 1,
-      totalScore:
-          state.totalScore + (35 * (1.0 + activeJokers.length * 0.5)).round(),
-    );
+    state = state.copyWith(handsPlayed: state.handsPlayed + 1);
     return true;
   }
 

@@ -64,6 +64,23 @@ void main() {
     }
     await settle(tester, 6);
     await shoot(tester, 'picked');
+    await tester.tap(find.text('Preview'));
+    await settle(tester, 8);
+    for (
+      var i = 0;
+      i < 100 && find.text('Reading context…').evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 80)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Reading context…'), findsNothing);
+    expect(find.text('Show attached context'), findsWidgets);
+    await shoot(tester, 'preview');
+    await tester.tap(find.text('Done').last);
+    await settle(tester, 8);
 
     await tester.tap(find.byType(HouseRules));
     await settle(tester, 8);

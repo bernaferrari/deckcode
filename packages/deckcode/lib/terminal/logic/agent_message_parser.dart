@@ -1,7 +1,6 @@
 import 'package:acp_client/acp_client.dart' show AcpConfigOption;
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/models/session.dart';
-import 'package:deckcode/terminal/widgets/status_message.dart';
 import 'package:uuid/uuid.dart';
 
 class AgentMessageParser {
@@ -252,13 +251,12 @@ class AgentMessageParser {
           final callId = update?['toolCallId'] ?? const Uuid().v4();
           final output = toolOutput(update, resolveTerminal: resolveTerminal);
 
-          final existing = newState.history.indexWhere(
-            (m) => m is ToolCallMessage && m.callId == callId.toString(),
-          );
+          final existing = _callIndex(newState.history, callId.toString());
           if (existing != -1) {
             final base = [...newState.history];
             base[existing] = (base[existing] as ToolCallMessage).copyWith(
               toolName: title,
+              kind: update?['kind']?.toString(),
               command: _command(update),
               status: status,
               output: output,
@@ -274,6 +272,7 @@ class AgentMessageParser {
                 id: const Uuid().v4(),
                 timestamp: DateTime.now(),
                 toolName: title,
+                kind: update?['kind']?.toString(),
                 command: _command(update),
                 callId: callId.toString(),
                 status: status,
@@ -289,13 +288,12 @@ class AgentMessageParser {
           final callId = update?['toolCallId']?.toString();
 
           if (callId != null) {
-            final index = newState.history.indexWhere(
-              (m) => m is ToolCallMessage && m.callId == callId,
-            );
+            final index = _callIndex(newState.history, callId);
             if (index != -1) {
               final old = newState.history[index] as ToolCallMessage;
               final updated = old.copyWith(
                 toolName: title,
+                kind: update?['kind']?.toString(),
                 command: _command(update),
                 status: status,
                 output: output,
@@ -311,6 +309,7 @@ class AgentMessageParser {
                     id: const Uuid().v4(),
                     timestamp: DateTime.now(),
                     toolName: title ?? 'Tool',
+                    kind: update?['kind']?.toString(),
                     command: _command(update),
                     callId: callId,
                     status: status ?? ToolCallStatus.running,
@@ -347,6 +346,15 @@ class AgentMessageParser {
     }
 
     return newState;
+  }
+
+  static int _callIndex(List<ChatMessage> history, String id) {
+    for (var i = history.length - 1; i >= 0; i--) {
+      final message = history[i];
+      if (message is UserMessage) break;
+      if (message is ToolCallMessage && message.callId == id) return i;
+    }
+    return -1;
   }
 
   static String? _command(Map<String, dynamic>? update) {
