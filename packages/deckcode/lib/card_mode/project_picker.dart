@@ -186,5 +186,6 @@ Future<void> _openSession(WidgetRef ref, String path, String choice) async {
     'New session',
     workingDirectory: path,
     agentId: choice,
+    carryDraft: true,
   );
 }

@@ -228,6 +228,29 @@ class RepoRadar {
     return [path, stat.size, stat.modified.microsecondsSinceEpoch];
   }
 
+  /// Read just the checkout identity before sending delayed work. A detached
+  /// HEAD needs its commit, since different checkouts all report "HEAD".
+  static Future<String?> checkout(String directory) async {
+    try {
+      final branch = await Process.run('git', [
+        'symbolic-ref',
+        '--short',
+        '-q',
+        'HEAD',
+      ], workingDirectory: directory);
+      if (branch.exitCode == 0) return branch.stdout.toString().trim();
+      final head = await Process.run('git', [
+        'rev-parse',
+        '--verify',
+        'HEAD',
+      ], workingDirectory: directory);
+      if (head.exitCode == 0) return 'HEAD@${head.stdout.toString().trim()}';
+    } on ProcessException {
+      return null;
+    }
+    return null;
+  }
+
   /// Local branches, most recently committed first.
   static Future<List<String>> branches(String? workingDirectory) async {
     if (workingDirectory == null) return const [];

@@ -1,3 +1,5 @@
+import 'shell_entry.dart';
+import '../../card_mode/pending_work.dart';
 import 'package:acp_client/acp_client.dart' show AcpConfigOption, AcpMode;
 import 'package:equatable/equatable.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
@@ -39,10 +41,13 @@ class Session extends Equatable {
   /// What the session is about, taken from its first prompt.
   final String? title;
   final String draft;
-  // Runtime-only work lives in the session's table and terminal providers.
-  final int stagedCards;
-  final int queuedCount;
+  final PendingWork pending;
+  int get stagedCards => pending.selected;
+  int get queuedCount => pending.queue.length;
+  final bool agentRunning;
   final bool hasShellWork;
+  final bool rememberShell;
+  final List<ShellEntry> shellHistory;
 
   /// Modes the connected agent offers (live only, not persisted).
   final List<AcpMode> modes;
@@ -68,9 +73,11 @@ class Session extends Equatable {
     this.workingDirectory,
     this.title,
     this.draft = '',
-    this.stagedCards = 0,
-    this.queuedCount = 0,
+    this.pending = const PendingWork(),
+    this.agentRunning = false,
     this.hasShellWork = false,
+    this.rememberShell = false,
+    this.shellHistory = const [],
     this.modes = const [],
     this.currentModeId,
     this.agentCommands = const [],
@@ -81,8 +88,9 @@ class Session extends Equatable {
 
   bool get isBlank => !hasTransientWork && !hasConversation;
   bool get hasTransientWork =>
-      stagedCards > 0 || queuedCount > 0 || hasShellWork;
+      agentRunning || stagedCards > 0 || queuedCount > 0 || hasShellWork;
   bool get hasConversation =>
+      shellHistory.isNotEmpty ||
       title != null ||
       draft.trim().isNotEmpty ||
       history.any((m) => m is UserMessage);
@@ -94,7 +102,7 @@ class Session extends Equatable {
             ? 'Draft: ${draft.trim().split('\n').first}'
             : stagedCards > 0
             ? 'Draft · $stagedCards ${stagedCards == 1 ? "card" : "cards"}'
-            : hasShellWork
+            : hasShellWork || shellHistory.isNotEmpty
             ? 'Terminal'
             : history.isEmpty
             ? 'New session'
@@ -123,9 +131,11 @@ class Session extends Equatable {
     workingDirectory,
     title,
     draft,
-    stagedCards,
-    queuedCount,
+    pending,
+    agentRunning,
     hasShellWork,
+    rememberShell,
+    shellHistory,
     modes,
     currentModeId,
     agentCommands,
@@ -147,9 +157,11 @@ class Session extends Equatable {
     String? workingDirectory,
     String? title,
     String? draft,
-    int? stagedCards,
-    int? queuedCount,
+    PendingWork? pending,
+    bool? agentRunning,
     bool? hasShellWork,
+    bool? rememberShell,
+    List<ShellEntry>? shellHistory,
     List<AcpMode>? modes,
     String? currentModeId,
     List<String>? agentCommands,
@@ -169,9 +181,11 @@ class Session extends Equatable {
       workingDirectory: workingDirectory ?? this.workingDirectory,
       title: title ?? this.title,
       draft: draft ?? this.draft,
-      stagedCards: stagedCards ?? this.stagedCards,
-      queuedCount: queuedCount ?? this.queuedCount,
+      pending: pending ?? this.pending,
+      agentRunning: agentRunning ?? this.agentRunning,
       hasShellWork: hasShellWork ?? this.hasShellWork,
+      rememberShell: rememberShell ?? this.rememberShell,
+      shellHistory: shellHistory ?? this.shellHistory,
       modes: modes ?? this.modes,
       currentModeId: currentModeId ?? this.currentModeId,
       agentCommands: agentCommands ?? this.agentCommands,
@@ -193,6 +207,9 @@ class Session extends Equatable {
     'workingDirectory': workingDirectory,
     'title': title,
     if (draft.isNotEmpty) 'draft': draft,
+    if (rememberShell)
+      'shellHistory': shellHistory.map((e) => e.toJson()).toList(),
+    if (pending.hasSavedWork) 'pending': pending.toJson(),
   };
 
   /// No tool or permission from an interrupted turn can still complete here.
@@ -244,6 +261,9 @@ class Session extends Equatable {
           : DateTime.now(),
       workingDirectory: json['workingDirectory'] as String?,
       title: json['title'] as String?,
+      rememberShell: json['shellHistory'] is List,
+      shellHistory: ShellEntry.restore(json['shellHistory']),
+      pending: PendingWork.restore(json['pending']),
       draft: json['draft'] as String? ?? '',
     );
     if (json['turnInProgress'] != true) return session;

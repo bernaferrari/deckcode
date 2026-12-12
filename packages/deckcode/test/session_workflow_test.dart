@@ -270,6 +270,8 @@ void main() {
         terminal.activeSession.id,
         Directory.current.path,
       );
+      await terminal.connect('demo');
+      await terminal.submitCommand('demo example');
       await terminal.connect(
         'dart',
         args: [File('../acp_client/test/fake_agent.dart').absolute.path],
@@ -279,10 +281,11 @@ void main() {
       expect(await terminal.submitCommand('inspect this'), isFalse);
       final reply = terminal.activeSession.history
           .whereType<AgentMessage>()
-          .single
+          .last
           .text;
       expect(reply, contains('You are a software architect.'));
       expect(reply, contains('inspect this'));
+      expect(reply, isNot(contains('demo example')));
       expect(HandScore.of(terminal.activeSession.history).total, 0);
     },
     timeout: const Timeout(Duration(minutes: 2)),

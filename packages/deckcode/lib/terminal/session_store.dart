@@ -103,7 +103,7 @@ class SessionStore {
     final next = <String, _Record>{};
     for (final archived in [false, true]) {
       for (final session in archived ? closed : open) {
-        if (!session.hasConversation) continue;
+        if (!session.hasConversation && !session.pending.hasSavedWork) continue;
         next[session.id] = (
           session: session,
           closed: archived,

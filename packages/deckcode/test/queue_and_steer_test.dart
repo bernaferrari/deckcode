@@ -565,6 +565,36 @@ void main() {
     expect(state().hand.any((c) => c.source == CardSource.loot), isFalse);
   });
 
+  test(
+    'queue waits for its original branch even after an explicit resume',
+    () async {
+      terminal.connectAs('fixture');
+      await table.reload();
+      void branch(String name) =>
+          table.debugSetRepo(RepoSnapshot(isGitRepo: true, branch: name));
+      branch('main');
+      final work = table.playCustomPrompt('first');
+      await settle();
+      expect(terminal.activeSession.agentRunning, isTrue);
+      await table.playCustomPrompt('second');
+      branch('other');
+      terminal.finishTurn();
+      await work;
+      expect(terminal.activeSession.agentRunning, isFalse);
+      expect(state().queue.single.branch, 'main');
+      table.resumeQueue();
+      await table.sendQueuedNow(state().queue.single.id);
+      expect(state().queuePaused, isTrue);
+      expect(terminal.prompts, hasLength(1));
+      branch('main');
+      table.resumeQueue();
+      await settle();
+      expect(terminal.prompts.last, contains('second'));
+      terminal.finishTurn();
+      await settle();
+    },
+  );
+
   test('changing the picker pauses work targeted at another agent', () async {
     terminal.connectAs('fixture');
     final work = table.playCustomPrompt('now');

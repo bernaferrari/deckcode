@@ -25,9 +25,20 @@ Future<bool> confirmDiscard(
   List<Session> sessions, {
   bool quitting = false,
 }) async {
-  final queued = sessions.fold(0, (n, s) => n + s.queuedCount);
-  final cards = sessions.fold(0, (n, s) => n + s.stagedCards);
+  final queued = sessions.fold(
+    0,
+    (n, s) =>
+        n +
+        (quitting
+            ? s.pending.queue.where((play) => !play.recoverable).length
+            : s.queuedCount),
+  );
+  final cards = sessions.fold(
+    0,
+    (n, s) => n + (quitting && s.pending.canSaveHand ? 0 : s.stagedCards),
+  );
   final items = [
+    if (sessions.any((s) => s.agentRunning)) 'work in progress from the agent',
     if (queued > 0) '$queued queued ${queued == 1 ? "request" : "requests"}',
     if (cards > 0) '$cards selected ${cards == 1 ? "card" : "cards"}',
     if (sessions.any((s) => s.hasShellWork))
@@ -41,7 +52,7 @@ Future<bool> confirmDiscard(
           content: SizedBox(
             width: 380,
             child: Text(
-              'You’ll lose ${items.join(", ")}. Only the conversation and typed draft can be restored.',
+              'You’ll lose ${items.join(", ")}. ${quitting ? "Saved queues will reopen paused." : "The conversation and typed draft stay in history."}',
             ),
           ),
           actions: [

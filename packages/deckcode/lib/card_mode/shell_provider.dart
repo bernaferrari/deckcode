@@ -1,3 +1,5 @@
+import '../terminal/models/shell_entry.dart';
+export '../terminal/models/shell_entry.dart';
 import '../terminal/terminal_provider.dart';
 import '../terminal/session_workspace.dart';
 import 'dart:async';
@@ -6,56 +8,32 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class ShellEntry {
-  final int id;
-  final String command;
-  final String output;
-  final int? exitCode;
-  final DateTime startedAt;
-  final Duration? elapsed;
-
-  const ShellEntry({
-    required this.id,
-    required this.command,
-    required this.startedAt,
-    this.output = '',
-    this.exitCode,
-    this.elapsed,
-  });
-
-  bool get isRunning => exitCode == null;
-  bool get failed => exitCode != null && exitCode != 0;
-
-  ShellEntry copyWith({String? output, int? exitCode, Duration? elapsed}) {
-    return ShellEntry(
-      id: id,
-      command: command,
-      startedAt: startedAt,
-      output: output ?? this.output,
-      exitCode: exitCode ?? this.exitCode,
-      elapsed: elapsed ?? this.elapsed,
-    );
-  }
-}
-
 class ShellState {
   final List<ShellEntry> entries;
   final String cwd;
   final bool isOpen;
+  final bool remember;
 
   const ShellState({
     required this.cwd,
     this.entries = const [],
     this.isOpen = false,
+    this.remember = false,
   });
 
   bool get isRunning => entries.isNotEmpty && entries.last.isRunning;
 
-  ShellState copyWith({List<ShellEntry>? entries, String? cwd, bool? isOpen}) {
+  ShellState copyWith({
+    List<ShellEntry>? entries,
+    String? cwd,
+    bool? isOpen,
+    bool? remember,
+  }) {
     return ShellState(
       entries: entries ?? this.entries,
       cwd: cwd ?? this.cwd,
       isOpen: isOpen ?? this.isOpen,
+      remember: remember ?? this.remember,
     );
   }
 }
@@ -67,6 +45,7 @@ class ShellNotifier extends Notifier<ShellState> {
   static final _ansi = RegExp(r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07)');
 
   Process? _process;
+  bool _stopRequested = false;
   int _nextId = 0;
 
   final SessionWorkspace workspace;
@@ -76,19 +55,42 @@ class ShellNotifier extends Notifier<ShellState> {
   @override
   ShellState build() {
     workspace.retainWhileOpen(ref);
+    final saved = ref
+        .read(terminalProvider)
+        .sessions
+        .where((s) => s.id == workspace.id)
+        .firstOrNull;
+    final entries = saved?.shellHistory ?? const <ShellEntry>[];
+    _nextId = (entries.lastOrNull?.id ?? -1) + 1;
     listenSelf((old, next) {
-      if (old != null && old.entries.isEmpty != next.entries.isEmpty) {
-        ref
-            .read(terminalProvider.notifier)
-            .setWorkspaceActivity(
-              workspace.id,
-              hasShellWork: next.entries.isNotEmpty,
-            );
+      if (old == null ||
+          (old.remember == next.remember &&
+              old.isRunning == next.isRunning &&
+              old.entries.isEmpty == next.entries.isEmpty)) {
+        return;
       }
+      final completed = next.entries.where((e) => !e.isRunning).toList();
+      ref
+          .read(terminalProvider.notifier)
+          .setWorkspaceActivity(
+            workspace.id,
+            hasShellWork:
+                next.isRunning || (!next.remember && next.entries.isNotEmpty),
+            rememberShell: next.remember,
+            shellHistory: next.remember
+                ? completed.reversed.take(20).toList().reversed.toList()
+                : const [],
+          );
     });
     ref.onDispose(() => _process?.kill());
-    return ShellState(cwd: workspace.directory ?? Directory.current.path);
+    return ShellState(
+      cwd: workspace.directory ?? Directory.current.path,
+      entries: entries,
+      remember: saved?.rememberShell ?? false,
+    );
   }
+
+  void rememberHistory(bool value) => state = state.copyWith(remember: value);
 
   void toggle() => state = state.copyWith(isOpen: !state.isOpen);
   void open() => state = state.copyWith(isOpen: true);
@@ -99,7 +101,11 @@ class ShellNotifier extends Notifier<ShellState> {
     state = state.copyWith(entries: const []);
   }
 
-  void stop() => _process?.kill(ProcessSignal.sigint);
+  void stop() {
+    if (!state.isRunning) return;
+    _stopRequested = true;
+    _process?.kill(ProcessSignal.sigint);
+  }
 
   /// Runs [command] and resolves with the finished entry.
   Future<ShellEntry?> run(String command) async {
@@ -110,6 +116,7 @@ class ShellNotifier extends Notifier<ShellState> {
       return null;
     }
 
+    _stopRequested = false;
     final entry = ShellEntry(
       id: _nextId++,
       command: trimmed,
@@ -131,6 +138,7 @@ class ShellNotifier extends Notifier<ShellState> {
             : r'deckcode_status=$?; pwd -P > "$DECKCODE_CWD_FILE"; exit "$deckcode_status"';
         script = '$trimmed\n$report';
       }
+      if (!ref.mounted || _stopRequested) return _finish(entry.id, 130);
       final process = await Process.start(
         Platform.isWindows ? 'cmd' : shell,
         Platform.isWindows ? ['/c', trimmed] : ['-lc', script],
@@ -147,6 +155,7 @@ class ShellNotifier extends Notifier<ShellState> {
         return null;
       }
       _process = process;
+      if (_stopRequested) process.kill(ProcessSignal.sigint);
 
       final done = Completer<void>();
       var open = 2;

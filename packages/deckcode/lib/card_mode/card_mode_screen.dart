@@ -1,3 +1,5 @@
+import '../settings/settings_screen.dart';
+import 'repo_radar.dart';
 import 'table_dialog.dart';
 import 'project_picker.dart';
 import 'play_slots.dart';
@@ -628,6 +630,15 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
           }
         }
       }
+    });
+    ref.listen(settingsProvider.select((s) => s.isLoading), (before, loading) {
+      if (before != true || loading || !mounted) return;
+      final id = ref.read(cardTableProvider).selectedAgentId;
+      final agent = _resolveSelectedAgent(
+        id,
+        ref.read(settingsProvider).enabledAgents,
+      );
+      if (agent != null) _sessionTable.warmUp(agent);
     });
     final enabledAgents = ref.watch(settingsProvider).enabledAgents;
 
@@ -1931,6 +1942,44 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   }
 
   Future<void> _sendQueued(QueuedPlay play, {bool resume = false}) async {
+    if ((play.savedAgentName != null || play.agent != null) &&
+        play.agentId != 'demo' &&
+        _resolveSelectedAgent(
+              play.agentId,
+              ref.read(settingsProvider).enabledAgents,
+            ) ==
+            null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Enable ${play.destination} in Settings to resume this request.',
+          ),
+          action: SnackBarAction(
+            label: 'Settings',
+            onPressed: () {
+              if (mounted) showSettingsDialog(context);
+            },
+          ),
+        ),
+      );
+      return;
+    }
+    if (play.branch != null && _sessionTable.workspace.directory != null) {
+      final branch = await RepoRadar.checkout(
+        _sessionTable.workspace.directory!,
+      );
+      if (!mounted) return;
+      if (branch != play.branch) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Switch back to ${play.branch} to run this request.'),
+          ),
+        );
+        return;
+      }
+      await _sessionTable.refreshRepoRadar();
+      if (!mounted) return;
+    }
     if (!await _confirmDestination(play.agentId, play.destination) ||
         !mounted) {
       return;

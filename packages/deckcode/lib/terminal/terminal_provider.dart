@@ -1,3 +1,5 @@
+import 'models/shell_entry.dart';
+import '../card_mode/pending_work.dart';
 import 'dart:async';
 import 'logic/prompt_resolver.dart';
 import 'dart:convert';
@@ -98,14 +100,16 @@ class Terminal extends _$Terminal {
     }
   }
 
-  void flushSessions() {
+  bool flushSessions() {
     _saveTimer?.cancel();
     _saveTimer = null;
     try {
       _pendingSave?.call();
       _pendingSave = null;
+      return true;
     } catch (error) {
       print('Failed to save sessions: $error');
+      return false;
     }
   }
 
@@ -118,12 +122,19 @@ class Terminal extends _$Terminal {
     List<String> args = const [],
     String? workingDirectory,
     String? agentId,
+    bool carryDraft = false,
   }) async {
+    final source = activeSession;
+    final transfer =
+        carryDraft &&
+        source.workingDirectory == null &&
+        workingDirectory != null &&
+        (source.draft.isNotEmpty || source.pending.canSaveHand);
     final cwd = workingDirectory ?? activeSession.workingDirectory;
 
     // A blank session in the same folder is already the new session: go to
     // it rather than starting another. Blank ones elsewhere are dropped.
-    if (command == null) {
+    if (command == null && !transfer) {
       final reuse = state.sessions
           .where((s) => s.isBlank && s.workingDirectory == cwd)
           .firstOrNull;
@@ -158,6 +169,10 @@ class Terminal extends _$Terminal {
       name: name,
       workingDirectory: cwd,
       selectedAgentId: agentId,
+      draft: transfer ? source.draft : '',
+      pending: transfer && source.pending.canSaveHand
+          ? PendingWork(slots: source.pending.slots)
+          : const PendingWork(),
     );
 
     state = state.copyWith(
@@ -165,6 +180,7 @@ class Terminal extends _$Terminal {
       activeSessionId: newId,
     );
     _dropBlank(except: newId);
+    _save();
 
     if (command != null) {
       final parts = AgentConfig.splitCommandLine(command);
@@ -238,7 +254,11 @@ class Terminal extends _$Terminal {
     _disconnect(sessionId);
     final archived = state.sessions
         .firstWhere((s) => s.id == sessionId)
-        .copyWith(stagedCards: 0, queuedCount: 0, hasShellWork: false);
+        .copyWith(
+          pending: const PendingWork(),
+          agentRunning: false,
+          hasShellWork: false,
+        );
     final remaining = state.sessions.where((s) => s.id != sessionId).toList();
     if (remaining.isEmpty) {
       remaining.add(
@@ -293,16 +313,20 @@ class Terminal extends _$Terminal {
 
   void setWorkspaceActivity(
     String id, {
-    int? stagedCards,
-    int? queuedCount,
+    PendingWork? pending,
+    bool? agentRunning,
     bool? hasShellWork,
+    bool? rememberShell,
+    List<ShellEntry>? shellHistory,
   }) {
     _applySessionUpdate(
       id,
       (s) => s.copyWith(
-        stagedCards: stagedCards,
-        queuedCount: queuedCount,
+        pending: pending,
+        agentRunning: agentRunning,
         hasShellWork: hasShellWork,
+        rememberShell: rememberShell,
+        shellHistory: shellHistory,
       ),
     );
   }
@@ -328,9 +352,11 @@ class Terminal extends _$Terminal {
       sessionId,
       (s) => s.copyWith(
         workingDirectory: path,
+        shellHistory: const [],
+        rememberShell: false,
         clearAcpSession: true,
-        stagedCards: 0,
-        queuedCount: 0,
+        pending: const PendingWork(),
+        agentRunning: false,
         hasShellWork: false,
       ),
     );
@@ -878,7 +904,8 @@ class Terminal extends _$Terminal {
     await ref.read(profileProvider.notifier).ready;
     if (!ref.mounted) return prompt;
     final profile = ref.read(profileProvider).activeProfile;
-    if (profile != null && !session.history.any((m) => m is UserMessage)) {
+    if (profile != null &&
+        !session.history.any((m) => m is UserMessage && !m.simulated)) {
       prompt = '[System: ${profile.systemPrompt}]\n\n$prompt';
     }
     final context = _previousConversation[session.id];

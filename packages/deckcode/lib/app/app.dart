@@ -61,7 +61,35 @@ class _AppScreenState extends ConsumerState<AppScreen> {
         )) {
           return AppExitResponse.cancel;
         }
-        if (mounted) flush();
+        while (true) {
+          if (!mounted) return AppExitResponse.cancel;
+          if (ref.read(terminalProvider.notifier).flushSessions()) break;
+          final choice = await showDialog<String>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Couldn’t save sessions'),
+              content: const Text(
+                'Recent messages, drafts and queued requests may be lost if you quit now.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, 'cancel'),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, 'quit'),
+                  child: const Text('Quit without saving'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, 'retry'),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+          if (choice == 'quit') break;
+          if (choice != 'retry') return AppExitResponse.cancel;
+        }
         return AppExitResponse.exit;
       },
     );

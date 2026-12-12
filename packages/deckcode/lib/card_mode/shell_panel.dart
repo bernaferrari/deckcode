@@ -144,6 +144,56 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
                     ),
                   ),
                 ),
+                Tooltip(
+                  message: shell.remember
+                      ? 'Stop saving terminal history and remove the saved copy'
+                      : 'Keep the last 20 completed commands and their output on this Mac',
+                  child: IconButton(
+                    constraints: const BoxConstraints.tightFor(
+                      width: 28,
+                      height: 28,
+                    ),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(
+                      shell.remember ? Icons.history_toggle_off : Icons.history,
+                      size: 16,
+                      color: shell.remember
+                          ? CardVisuals.gold
+                          : CardVisuals.chalkMuted,
+                    ),
+                    onPressed: () async {
+                      final controller = ref.read(shellControllerProvider);
+                      if (shell.remember) {
+                        controller.rememberHistory(false);
+                        return;
+                      }
+                      final keep = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Keep terminal history?'),
+                          content: const Text(
+                            'Save the last 20 completed commands and their output in this session on your Mac. They may include secrets. Commands are never replayed.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Keep history'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (mounted &&
+                          keep == true &&
+                          controller == ref.read(shellControllerProvider)) {
+                        controller.rememberHistory(true);
+                      }
+                    },
+                  ),
+                ),
                 if (shell.entries.isNotEmpty && !shell.isRunning)
                   TableLink(
                     label: 'Clear',

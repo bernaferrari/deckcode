@@ -897,7 +897,11 @@ class _QueueRow extends StatelessWidget {
           if (play.cards.isNotEmpty) const SizedBox(width: 2),
           Expanded(
             child: Text(
-              [play.label, ?play.note].join('  ·  '),
+              [
+                if (play.branch != null) 'On ${play.branch}',
+                play.label,
+                ?play.note,
+              ].join('  ·  '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppType.sans(size: 12.5, color: CardVisuals.inkBlack),

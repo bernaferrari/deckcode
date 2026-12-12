@@ -1,3 +1,6 @@
+import '../app/settings_provider.dart';
+import 'pending_work.dart';
+export 'pending_work.dart';
 import 'package:path/path.dart' as p;
 import '../terminal/session_workspace.dart';
 import 'hand_suggestion.dart';
@@ -41,49 +44,6 @@ class PlayedCardStep {
       resultBadge: resultBadge ?? this.resultBadge,
     );
   }
-}
-
-/// A hand (or a typed prompt) waiting for the agent's current turn to end.
-class QueuedPlay {
-  final String id;
-  final List<PromptCard> cards;
-  final List<JokerCard> jokers;
-
-  /// Set for a typed prompt; [cards] is empty then.
-  final String? text;
-
-  /// Typed alongside cards; sent with every step of the hand.
-  final String? note;
-  final AgentConfig? agent;
-  final String agentId;
-
-  /// Shown in the transcript and queue instead of [text].
-  final String? displayText;
-
-  const QueuedPlay({
-    required this.id,
-    this.cards = const [],
-    this.jokers = const [],
-    this.text,
-    this.note,
-    this.agent,
-    this.agentId = 'demo',
-    this.displayText,
-  });
-
-  bool get isGoal => id.startsWith('goal_');
-  String get destination =>
-      agent?.name ?? (agentId == 'demo' ? 'Demo agent' : agentId);
-
-  String get label =>
-      displayText ?? text ?? cards.map((c) => c.title).join('  →  ');
-
-  /// Everything the player said with this play, for noticing habits.
-  String get spokenText => [
-    ?text,
-    ?note,
-    for (final c in cards) '${c.title} ${c.prompt}',
-  ].join('\n');
 }
 
 /// Something worth a moment of celebration on the table.
@@ -401,14 +361,15 @@ class CardTableNotifier extends Notifier<CardTableState> {
     workspace.retainWhileOpen(ref);
     listenSelf((old, next) {
       if (old != null &&
-          (old.selectedCardIds.length != next.selectedCardIds.length ||
-              old.queue.length != next.queue.length)) {
+          (!listEquals(old.slotIds, next.slotIds) ||
+              old.queue != next.queue ||
+              old.isExecuting != next.isExecuting)) {
         ref
             .read(terminalProvider.notifier)
             .setWorkspaceActivity(
               workspace.id,
-              stagedCards: next.selectedCardIds.length,
-              queuedCount: next.queue.length,
+              pending: PendingWork(slots: next.slotCards, queue: next.queue),
+              agentRunning: next.isExecuting,
             );
       }
     });
@@ -441,18 +402,26 @@ class CardTableNotifier extends Notifier<CardTableState> {
     });
     Future.microtask(reload);
     final deckCards = CardDeck().drawForDeck(initialDeck, count: 7);
+    final session = ref
+        .read(terminalProvider)
+        .sessions
+        .where((s) => s.id == workspace.id)
+        .firstOrNull;
+    final pending = session?.pending ?? const PendingWork();
+    final staged = pending.slots.whereType<PromptCard>().toList();
+    final ids = staged.map((c) => c.id).toSet();
     return CardTableState(
       activeDeckId: initialDeck.id,
-      hand: deckCards.take(Dealer.handSize).toList(),
+      hand: [
+        ...staged,
+        ...deckCards.where((c) => !ids.contains(c.id)),
+      ].take(Dealer.handSize).toList(),
       jokers: _jokersFor(const TableProgress()),
-      selectedAgentId:
-          ref
-              .read(terminalProvider)
-              .sessions
-              .where((s) => s.id == workspace.id)
-              .firstOrNull
-              ?.selectedAgentId ??
-          'demo',
+      selectedAgentId: session?.selectedAgentId ?? 'demo',
+    ).copyWith(
+      slotIds: staged.isEmpty ? null : pending.slots.map((c) => c?.id).toList(),
+      queue: pending.queue,
+      queuePaused: pending.queue.isNotEmpty,
     );
   }
 
@@ -465,6 +434,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   );
 
   Future<void> _loadTable() async {
+    if (!_open) return;
     final dir = _workingDirectory;
     final (_, skills, rules) = await (
       ref.read(tableProgressProvider.notifier).ready,
@@ -1549,6 +1519,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     if (selected.isEmpty || state.selectedAgentId == 'local') return;
     final trimmedNote = note?.trim();
     final play = QueuedPlay(
+      branch: _checkout,
       id: 'play_${DateTime.now().microsecondsSinceEpoch}',
       cards: selected,
       jokers: state.activeJokers,
@@ -1604,6 +1575,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     }
     await _dispatch(
       QueuedPlay(
+        branch: _checkout,
         id: 'play_${DateTime.now().microsecondsSinceEpoch}',
         text: trimmed,
         jokers: state.activeJokers,
@@ -1627,7 +1599,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
   /// Sends a queued play now, interrupting the current turn if there is one.
   Future<void> sendQueuedNow(String id) async {
     final play = state.queue.where((p) => p.id == id).firstOrNull;
-    if (play == null || play.agentId != state.selectedAgentId) return;
+    if (play == null ||
+        play.agentId != state.selectedAgentId ||
+        _wrongBranch(play)) {
+      return;
+    }
     state = state.copyWith(
       queue: state.queue.where((p) => p.id != id).toList(),
     );
@@ -1685,10 +1661,38 @@ class CardTableNotifier extends Notifier<CardTableState> {
     return true;
   }
 
+  String? get _checkout {
+    if (state.selectedAgentId == 'demo') return null;
+    final repo = state.repoSnapshot;
+    return repo.branch == 'HEAD' ? 'HEAD@${repo.head}' : repo.branch;
+  }
+
+  bool _wrongBranch(QueuedPlay play) =>
+      play.branch != null && play.branch != _checkout;
+
+  Future<bool> _stillOnBranch(QueuedPlay play) async {
+    if (play.branch == null) return true;
+    final dir = _workingDirectory;
+    if (dir == null) return !_wrongBranch(play);
+    return await RepoRadar.checkout(dir) == play.branch;
+  }
+
+  AgentConfig? _agentFor(QueuedPlay play) {
+    if ((play.savedAgentName == null && play.agent == null) ||
+        play.agentId == 'demo') {
+      return play.agent;
+    }
+    return ref
+        .read(settingsProvider)
+        .enabledAgents
+        .where((a) => a.id == play.agentId)
+        .firstOrNull;
+  }
+
   void _playNextQueued() {
     if (state.isExecuting || state.queuePaused || state.queue.isEmpty) return;
     final next = state.queue.first;
-    if (next.agentId != state.selectedAgentId) {
+    if (next.agentId != state.selectedAgentId || _wrongBranch(next)) {
       state = state.copyWith(queuePaused: true);
       return;
     }
@@ -1701,6 +1705,13 @@ class CardTableNotifier extends Notifier<CardTableState> {
       'did that still helps, and now do this instead:\n\n';
 
   Future<void> _run(QueuedPlay play, {bool steered = false}) async {
+    if (play.agentId != 'demo' &&
+        (play.agent != null || play.savedAgentName != null) &&
+        _agentFor(play) == null) {
+      _keepUnsent(play);
+      pauseGoal(because: 'Enable the agent in Settings');
+      return;
+    }
     final turn = ++_turn;
     bool current() => _open && turn == _turn;
     if (play.id.startsWith('checkout_')) {
@@ -1821,6 +1832,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   String get goalDestination => _goalAgent?.name ?? _goalAgentId;
 
   QueuedPlay _goalPlay(TableGoal goal, {required bool first}) => QueuedPlay(
+    branch: _checkout,
     id: 'goal_${DateTime.now().microsecondsSinceEpoch}',
     text: first ? GoalEngine.goalPrompt(goal) : GoalEngine.goalNudge(goal),
     displayText: first ? 'Goal · ${goal.title}' : 'Keep going · ${goal.title}',
@@ -1932,7 +1944,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     );
 
     final connected = await _ensureAgentConnected(
-      play.agent,
+      _agentFor(play),
       agentId: play.agentId,
     );
     if (!current()) return false;
@@ -1954,6 +1966,26 @@ class CardTableNotifier extends Notifier<CardTableState> {
     for (int i = 0; i < stepsToRun.length; i++) {
       if (!current()) return false;
 
+      if (play.branch != null && !await _stillOnBranch(play)) {
+        if (!current()) return false;
+        _keepUnsent(
+          i == 0
+              ? play
+              : QueuedPlay(
+                  id: play.id,
+                  branch: play.branch,
+                  cards: [...combo.contextCards, ...stepsToRun.skip(i)],
+                  jokers: play.jokers,
+                  note: play.note,
+                  agent: play.agent,
+                  agentId: play.agentId,
+                  savedAgentName: play.savedAgentName,
+                ),
+        );
+        await refreshRepoRadar();
+        return false;
+      }
+      if (!current()) return false;
       final stepCard = stepsToRun[i];
       final stopwatch = Stopwatch()..start();
       _updateStep(
@@ -2017,6 +2049,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
         if (report.askedQuestion || report.checkFailed) {
           final remaining = QueuedPlay(
             id: play.id,
+            branch: play.branch,
+            savedAgentName: play.savedAgentName,
             cards: [...combo.contextCards, ...stepsToRun.skip(i + 1)],
             jokers: play.jokers,
             note: play.note,
@@ -2097,9 +2131,18 @@ class CardTableNotifier extends Notifier<CardTableState> {
     );
 
     final stopwatch = Stopwatch()..start();
-    var ok = await _ensureAgentConnected(play.agent, agentId: play.agentId);
+    var ok = await _ensureAgentConnected(
+      _agentFor(play),
+      agentId: play.agentId,
+    );
     if (!current()) return false;
     final shell = play.agentId == 'local';
+    if (ok && play.branch != null && !await _stillOnBranch(play)) {
+      if (!current()) return false;
+      ok = false;
+      await refreshRepoRadar();
+    }
+    if (!current()) return false;
     if (!ok) _keepUnsent(play);
     if (ok) {
       final slashCommand = RegExp(r'^/[\w-]+(?:\s|$)').hasMatch(trimmed);

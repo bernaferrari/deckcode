@@ -42,7 +42,26 @@ void main() {
     );
     await tester.pumpAndSettle();
     final id = terminal.activeSession.id;
-    terminal.setWorkspaceActivity(id, queuedCount: 2);
+    terminal.setWorkspaceActivity(id, agentRunning: true);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('work in progress from the agent'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(terminal.activeSession.id, id);
+    terminal.setWorkspaceActivity(
+      id,
+      agentRunning: false,
+      pending: const PendingWork(
+        queue: [
+          QueuedPlay(id: 'one', text: 'first'),
+          QueuedPlay(id: 'two', text: 'second'),
+        ],
+      ),
+    );
     for (final action in ['Cancel', 'Discard and close']) {
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
