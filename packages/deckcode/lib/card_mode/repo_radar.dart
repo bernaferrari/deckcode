@@ -230,13 +230,14 @@ class RepoRadar {
 
   /// Local branches, most recently committed first.
   static Future<List<String>> branches(String? workingDirectory) async {
+    if (workingDirectory == null) return const [];
     try {
       final result = await Process.run('git', [
         'for-each-ref',
         '--sort=-committerdate',
         '--format=%(refname:short)',
         'refs/heads',
-      ], workingDirectory: workingDirectory ?? Directory.current.path);
+      ], workingDirectory: workingDirectory);
       if (result.exitCode != 0) return const [];
       return result.stdout
           .toString()
@@ -254,11 +255,12 @@ class RepoRadar {
     String? workingDirectory,
     String branch,
   ) async {
+    if (workingDirectory == null) return 'Open a project folder first.';
     try {
       final result = await Process.run('git', [
         'switch',
         branch,
-      ], workingDirectory: workingDirectory ?? Directory.current.path);
+      ], workingDirectory: workingDirectory);
       if (result.exitCode == 0) return null;
       final lines = result.stderr
           .toString()

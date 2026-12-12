@@ -79,8 +79,15 @@ class SettingsService {
   static String signatureCommand(AgentConfig agent) =>
       _signatureCommands[agent.id] ?? agent.command;
 
-  Future<bool> isInstalled(AgentConfig agent) =>
-      checkAgentAvailable(signatureCommand(agent));
+  Future<String?> missingCommand(AgentConfig agent) async {
+    for (final command in {signatureCommand(agent), agent.command}) {
+      if (!await checkAgentAvailable(command)) return command;
+    }
+    return null;
+  }
+
+  Future<bool> isInstalled(AgentConfig agent) async =>
+      await missingCommand(agent) == null;
 
   Future<bool> checkAgentAvailable(String command) async {
     try {

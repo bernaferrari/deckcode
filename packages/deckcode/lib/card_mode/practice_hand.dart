@@ -1,3 +1,5 @@
+import 'package:acp_client/acp_client.dart' show DemoAgentAdapter;
+import 'hand_preview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_type.dart';
@@ -123,6 +125,26 @@ class _PracticeHandState extends ConsumerState<PracticeHand> {
                     style: AppType.sans(
                       size: 13,
                       color: CardVisuals.chalkMuted,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => HandPreview(
+                        table: CardTableState(
+                          hand: CardTableNotifier.checkoutCards,
+                          selectedCardIds: [
+                            for (final card in CardTableNotifier.checkoutCards)
+                              card.id,
+                          ],
+                        ),
+                        note: DemoAgentAdapter.checkoutNote,
+                        practice: true,
+                      ),
+                    ),
+                    child: Text(
+                      'Preview requests',
+                      style: AppType.sans(size: 14, color: CardVisuals.chalk),
                     ),
                   ),
                   TextButton(

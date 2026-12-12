@@ -118,7 +118,7 @@ class ProjectAgentDialog extends StatelessWidget {
               'demo',
               'Demo agent',
               const AgentMark(id: 'demo', name: 'Demo', size: 28),
-              detail: 'Simulated replies. No files change.',
+              detail: 'Simulated replies. Terminal commands still run locally.',
             ),
           ],
         ),
@@ -133,10 +133,20 @@ class ProjectAgentDialog extends StatelessWidget {
   }
 }
 
-Future<void> openProject(WidgetRef ref) async {
+Future<void> openProject(
+  WidgetRef ref, {
+  String? agentId,
+  String? agentName,
+}) async {
   final context = ref.context;
-  final path = await getDirectoryPath(confirmButtonText: 'Open');
+  final path = await getDirectoryPath(
+    confirmButtonText: agentName == null ? 'Open' : 'Open with $agentName',
+  );
   if (!context.mounted || path == null) return;
+  if (agentId != null) {
+    await _openSession(ref, path, agentId);
+    return;
+  }
   await _chooseProjectAgent(ref, path);
 }
 
@@ -166,6 +176,10 @@ Future<void> _chooseProjectAgent(WidgetRef ref, String path) async {
   }
   if (choice != 'demo') await settings.toggleAgent(choice, true);
   if (!context.mounted) return;
+  await _openSession(ref, path, choice);
+}
+
+Future<void> _openSession(WidgetRef ref, String path, String choice) async {
   ref.read(projectsProvider.notifier).add(path);
   final terminal = ref.read(terminalProvider.notifier);
   await terminal.createSession(

@@ -230,7 +230,10 @@ class Session extends Equatable {
           },
       ],
       activeAgentName: json['activeAgentName'] as String?,
-      selectedAgentId: json['selectedAgentId'] == 'local'
+      selectedAgentId:
+          json['selectedAgentId'] == 'local' ||
+              (json['workingDirectory'] == null &&
+                  json['selectedAgentId'] != null)
           ? 'demo'
           : json['selectedAgentId'] as String?,
       acpSessionId: json['acpSessionId'] as String?,

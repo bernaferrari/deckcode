@@ -379,6 +379,20 @@ class Terminal extends _$Terminal {
     final targetId = sessionId ?? state.activeSessionId;
     final label = displayName ?? command;
     final session = state.sessions.firstWhere((s) => s.id == targetId);
+    if (command != 'demo' &&
+        command != 'local' &&
+        (session.workingDirectory?.isEmpty ?? true)) {
+      const message = 'Open a project folder before starting a coding agent.';
+      _applySessionUpdate(
+        targetId,
+        (s) => s.copyWith(
+          connectionState: ConnectionState.error,
+          statusMessage: message,
+          history: [...s.history, _system(message, StatusType.error)],
+        ),
+      );
+      return;
+    }
     final cwd = session.workingDirectory ?? Directory.current.path;
 
     _applySessionUpdate(
@@ -875,6 +889,46 @@ class Terminal extends _$Terminal {
     return prompt;
   }
 
+  void handleLocalCommand(String command, String sessionId) {
+    if (command == '/new') {
+      createSession('New Session');
+      return;
+    }
+    if (command != '/help') return;
+    final helpText =
+        '📋 Available Commands:\n\n'
+        'Slash Commands:\n'
+        '  /new              Start a new empty session\n'
+        '  /review           Ask agent to review current changes\n'
+        '  /compact          Summarize conversation to save context\n'
+        '  /help             Show this help\n\n'
+        'Context Mentions:\n'
+        '  @filename         Add file contents to context\n'
+        '  @folder:path      Add folder contents (max 20 files, 50KB)\n'
+        '  @git              Add git diff to context\n'
+        '  @git:staged       Add staged changes\n'
+        '  @git:status       Add git status\n'
+        '  @git:log          Add last 10 commits\n\n'
+        'Shell Commands:\n'
+        '  Open Terminal with ⌘` to run local commands.\n\n'
+        'Attachments need a project folder and a real agent.';
+
+    _applySessionUpdate(
+      sessionId,
+      (s) => s.copyWith(
+        history: [
+          ...s.history,
+          SystemMessage(
+            id: const Uuid().v4(),
+            timestamp: DateTime.now(),
+            text: helpText,
+            type: StatusType.info,
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Returns `false` when the turn could not run or ended in an error.
   Future<bool> submitCommand(
     String input, {
@@ -911,10 +965,9 @@ class Terminal extends _$Terminal {
       final cmd = parts.first.toLowerCase();
       switch (cmd) {
         case '/new':
-          // Start a new chat
-          await createSession('New Session');
+        case '/help':
+          handleLocalCommand(cmd, currentId);
           return true;
-
         case '/review':
           // Review changes - set the prompt and fall through to normal execution
           promptText =
@@ -928,41 +981,6 @@ class Terminal extends _$Terminal {
               'Please summarize our conversation so far to save context. Be concise and capture all key decisions and open tasks.';
           // Don't return, let it continue to prompt execution below
           break;
-
-        case '/help':
-          final helpText =
-              '📋 Available Commands:\n\n'
-              'Slash Commands:\n'
-              '  /new              Start a new empty session\n'
-              '  /review           Ask agent to review current changes\n'
-              '  /compact          Summarize conversation to save context\n'
-              '  /help             Show this help\n\n'
-              'Context Mentions:\n'
-              '  @filename         Add file contents to context\n'
-              '  @folder:path      Add folder contents (max 20 files, 50KB)\n'
-              '  @git              Add git diff to context\n'
-              '  @git:staged       Add staged changes\n'
-              '  @git:status       Add git status\n'
-              '  @git:log          Add last 10 commits\n\n'
-              'Shell Commands:\n'
-              '  Open Terminal with ⌘` to run local commands.\n\n'
-              '💡 Tip: Select a profile in the sidebar to customize agent behavior';
-
-          _applySessionUpdate(
-            currentId,
-            (s) => s.copyWith(
-              history: [
-                ...s.history,
-                SystemMessage(
-                  id: const Uuid().v4(),
-                  timestamp: DateTime.now(),
-                  text: helpText,
-                  type: StatusType.info,
-                ),
-              ],
-            ),
-          );
-          return true;
       }
     }
 
@@ -1032,7 +1050,10 @@ class Terminal extends _$Terminal {
           promptText,
           session,
           first: true,
-          local: adapter is LocalShellAdapter || adapter is DemoAgentAdapter,
+          local:
+              adapter is LocalShellAdapter ||
+              adapter is DemoAgentAdapter ||
+              isAgentCommand,
         );
         if (!current()) return false;
         final result = await adapter.prompt(finalPrompt, images: images);

@@ -12,6 +12,7 @@ const _removed = Color(0xFFE8857D);
 /// Opens a panel with the changes and the branches to switch to.
 class RepoChip extends StatefulWidget {
   final RepoSnapshot repo;
+  final bool simulated;
   final Future<List<String>> Function() loadBranches;
 
   /// Returns why the switch failed, or null when it worked.
@@ -26,6 +27,7 @@ class RepoChip extends StatefulWidget {
   const RepoChip({
     super.key,
     required this.repo,
+    this.simulated = false,
     required this.loadBranches,
     required this.onSwitch,
     this.onCommit,
@@ -200,7 +202,9 @@ class _RepoChipState extends State<RepoChip> {
               color: CardVisuals.chalk.withValues(alpha: 0.08),
             ),
             const SizedBox(height: 14),
-            const _Heading('Branches'),
+            _Heading(
+              widget.simulated ? 'Branches · read-only in Demo' : 'Branches',
+            ),
             const SizedBox(height: 6),
             if (branches == null)
               Padding(
@@ -230,7 +234,10 @@ class _RepoChipState extends State<RepoChip> {
                           name: b,
                           current: b == repo.branch,
                           busy: _switching == b,
-                          onTap: b == repo.branch || _switching != null
+                          onTap:
+                              widget.simulated ||
+                                  b == repo.branch ||
+                                  _switching != null
                               ? null
                               : () => _switch(b),
                         ),

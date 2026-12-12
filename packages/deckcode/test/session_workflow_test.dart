@@ -46,6 +46,60 @@ void main() {
     },
   );
 
+  test(
+    'real agents require a project and local commands bypass house rules',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.listen(terminalProvider, (_, _) {});
+      final terminal = c.read(terminalProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      await terminal.connect('fixture');
+      expect(terminal.activeSession.statusMessage, contains('Open a project'));
+      final table = c.read(cardTableControllerProvider);
+      await table.reload();
+      expect(c.read(cardTableProvider).activeJokers, isNotEmpty);
+      await table.playCustomPrompt('/help');
+      expect(terminal.activeSession.history.whereType<UserMessage>(), isEmpty);
+      expect(
+        (terminal.activeSession.history.last as SystemMessage).text,
+        contains('Available Commands'),
+      );
+      final id = terminal.activeSession.id;
+      terminal.nameFirstPlay(id, 'Keep this conversation');
+      await table.playCustomPrompt('/new');
+      expect(terminal.activeSession.id, isNot(id));
+    },
+  );
+
+  test(
+    'branch changes respect Demo and running commands in sibling sessions',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final dir = await Directory.systemTemp.createTemp('deck-worktree');
+      addTearDown(() => dir.delete(recursive: true));
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.listen(terminalProvider, (_, _) {});
+      final terminal = c.read(terminalProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      await terminal.createSession('First', workingDirectory: dir.path);
+      final first = c.read(cardTableControllerProvider);
+      expect(await first.switchBranch('other'), contains('Demo'));
+      final running = c.read(shellControllerProvider).run('echo waiting');
+      await terminal.createSession(
+        'Second',
+        workingDirectory: dir.path,
+        agentId: 'fixture',
+      );
+      final second = c.read(cardTableControllerProvider);
+      expect(second, isNot(first));
+      expect(await second.switchBranch('other'), contains('terminal command'));
+      await running;
+    },
+  );
+
   for (final crash in [false, true]) {
     test(
       crash
@@ -58,6 +112,10 @@ void main() {
         addTearDown(c.dispose);
         final terminal = c.read(terminalProvider.notifier);
         await Future<void>.delayed(Duration.zero);
+        await terminal.setWorkingDirectory(
+          terminal.activeSession.id,
+          Directory.current.path,
+        );
         await terminal.connect(
           'dart',
           args: [File('../acp_client/test/fake_agent.dart').absolute.path],
@@ -208,6 +266,10 @@ void main() {
       addTearDown(c.dispose);
       c.listen(terminalProvider, (_, _) {});
       final terminal = c.read(terminalProvider.notifier);
+      await terminal.setWorkingDirectory(
+        terminal.activeSession.id,
+        Directory.current.path,
+      );
       await terminal.connect(
         'dart',
         args: [File('../acp_client/test/fake_agent.dart').absolute.path],

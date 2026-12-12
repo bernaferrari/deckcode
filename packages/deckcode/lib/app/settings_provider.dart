@@ -20,9 +20,11 @@ class SettingsState {
   /// Whether each agent's command was found on this machine, by agent id.
   /// Missing until the check has run.
   final Map<String, bool> installed;
+  final Map<String, String> missingCommands;
 
   const SettingsState({
     this.installed = const {},
+    this.missingCommands = const {},
     this.cardBack = CardBack.lattice,
     this.agents = const [],
     this.isLoading = true,
@@ -42,11 +44,13 @@ class SettingsState {
     int? selectedColorIndex,
     ThemeMode? themeMode,
     Map<String, bool>? installed,
+    Map<String, String>? missingCommands,
     CardBack? cardBack,
   }) {
     return SettingsState(
       cardBack: cardBack ?? this.cardBack,
       installed: installed ?? this.installed,
+      missingCommands: missingCommands ?? this.missingCommands,
       agents: agents ?? this.agents,
       isLoading: isLoading ?? this.isLoading,
       selectedColorIndex: selectedColorIndex ?? this.selectedColorIndex,
@@ -93,11 +97,14 @@ class Settings extends _$Settings {
       if (!ref.mounted) return;
     }
     final found = <String, bool>{};
+    final missing = <String, String>{};
     for (final agent in state.agents) {
-      found[agent.id] = await _service.isInstalled(agent);
+      final command = await _service.missingCommand(agent);
+      found[agent.id] = command == null;
+      if (command != null) missing[agent.id] = command;
     }
     if (!ref.mounted) return;
-    state = state.copyWith(installed: found);
+    state = state.copyWith(installed: found, missingCommands: missing);
   }
 
   Future<void> toggleAgent(String id, bool enabled) async {

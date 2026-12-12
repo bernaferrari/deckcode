@@ -4,8 +4,12 @@ import 'package:path/path.dart' as p;
 /// Resolves explicit file and folder mentions for the composer and the prompt.
 class PromptAttachments {
   static final _mentions = RegExp(r'(?<![\w@])@(folder:[^\s]+|[\w./\\-]+)');
+  // Examples and terminal output are literal text, not attachment requests.
+  static final _code = RegExp(r'(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)', dotAll: true);
+  static String outsideCode(String input) => input.replaceAll(_code, ' ');
+
   static Iterable<String> mentions(String input) => _mentions
-      .allMatches(input)
+      .allMatches(outsideCode(input))
       .map((m) => m[1]!)
       .where((token) => token != 'git')
       .toSet();
@@ -34,12 +38,30 @@ class PromptAttachments {
     String? cwd,
   ) async {
     final result = PromptAttachments();
+    if (mentions.isEmpty) return result;
+    if (cwd == null || cwd.isEmpty) {
+      result._context.writeln('[Open a project folder to attach files.]');
+      return result;
+    }
+    String root;
+    try {
+      root = await Directory(cwd).resolveSymbolicLinks();
+    } on FileSystemException {
+      result._context.writeln('[Project folder unavailable.]');
+      return result;
+    }
     for (final token in mentions) {
       final folder = token.startsWith('folder:');
       final name = folder ? token.substring(7) : token;
-      final path = p.normalize(p.join(cwd ?? Directory.current.path, name));
+      final path = p.normalize(p.join(root, name));
       try {
         final resolved = await File(path).resolveSymbolicLinks();
+        if (resolved != root && !p.isWithin(root, resolved)) {
+          result._context.writeln(
+            '<file path="$name">[Skipped: outside project]</file>',
+          );
+          continue;
+        }
         if (_excluded(path) || _excluded(resolved)) {
           result._context.writeln(
             '<file path="$name">[Skipped: potentially sensitive file]</file>',

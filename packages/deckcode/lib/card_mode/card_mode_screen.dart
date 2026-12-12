@@ -976,15 +976,20 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                 const SizedBox(width: 12),
                 RepoChip(
                   repo: repo,
-                  onCommit: () => _ask(
-                    'Commit the current changes. Group them into sensible '
-                    'commits if they cover more than one thing, and write clear '
-                    'commit messages. Do not push.',
-                  ),
-                  onReview: () => _ask(
-                    'Review the uncommitted changes: point out bugs, risky edits '
-                    'and anything left unfinished, most important first.',
-                  ),
+                  simulated: table.selectedAgentId == 'demo',
+                  onCommit: table.selectedAgentId == 'demo'
+                      ? null
+                      : () => _ask(
+                          'Commit the current changes. Group them into sensible '
+                          'commits if they cover more than one thing, and write clear '
+                          'commit messages. Do not push.',
+                        ),
+                  onReview: table.selectedAgentId == 'demo'
+                      ? null
+                      : () => _ask(
+                          'Review the uncommitted changes: point out bugs, risky edits '
+                          'and anything left unfinished, most important first.',
+                        ),
                   onShowStatus: () =>
                       _runInShell('git status --short --branch'),
                   loadBranches: () =>
@@ -1262,6 +1267,14 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
         linkError: link.error,
         onRetry: retry,
         onSelectAgent: (id) {
+          if (id != 'demo' && _sessionTable.workspace.directory == null) {
+            openProject(
+              ref,
+              agentId: id,
+              agentName: _resolveSelectedAgent(id, enabledAgents)?.name ?? id,
+            );
+            return;
+          }
           final notifier = ref.read(cardTableControllerProvider);
           notifier.selectAgent(id);
           notifier.warmUp(_resolveSelectedAgent(id, enabledAgents));

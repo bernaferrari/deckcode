@@ -47,6 +47,16 @@ void main() {
     expect(find.byType(PlayingCard), findsNWidgets(3));
     expect(find.text('Open folder'), findsOneWidget);
     await shoot(tester, 'practice');
+    if (film == null) {
+      await tester.tap(find.text('Preview requests'));
+      await advance(10);
+      expect(find.text('2 requests'), findsOneWidget);
+      expect(find.text('1   Patch Bug'), findsOneWidget);
+      expect(find.text('2   Add Tests'), findsOneWidget);
+      expect(find.text('Save hand'), findsNothing);
+      await tester.tap(find.text('Done'));
+      await advance(10);
+    }
     await tester.tap(find.text('Play checkout demo'));
     await advance(275);
     await shoot(tester, 'results');

@@ -1,3 +1,5 @@
+import 'package:acp_client/acp_client.dart' show AgentConfig;
+import 'package:deckcode/services/settings_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,7 +7,25 @@ import 'package:deckcode/card_mode/table_provider.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/terminal_provider.dart';
 
+class _Commands extends SettingsService {
+  final Set<String> commands;
+  _Commands(this.commands);
+
+  @override
+  Future<bool> checkAgentAvailable(String command) async =>
+      commands.contains(command);
+}
+
 void main() {
+  test('presets check the actual launcher as well as the vendor CLI', () async {
+    final codex = AgentConfig.knownAgents().firstWhere(
+      (agent) => agent.id == 'codex',
+    );
+    expect(await _Commands({'codex'}).missingCommand(codex), 'npx');
+    expect(await _Commands({'npx'}).missingCommand(codex), 'codex');
+    expect(await _Commands({'codex', 'npx'}).isInstalled(codex), isTrue);
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('on a fresh start, the first hand goes to the picked agent', () async {

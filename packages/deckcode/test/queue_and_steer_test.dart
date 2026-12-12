@@ -74,7 +74,7 @@ class _FakeTerminal extends Terminal {
     );
   }
 
-  void addSamplePass() {
+  void addSampleCheck({bool failed = false}) {
     state = state.copyWith(
       sessions: [
         activeSession.copyWith(
@@ -85,7 +85,7 @@ class _FakeTerminal extends Terminal {
               timestamp: DateTime.now(),
               toolName: 'flutter test',
               callId: 'pass',
-              status: ToolCallStatus.completed,
+              status: failed ? ToolCallStatus.failed : ToolCallStatus.completed,
             ),
           ],
         ),
@@ -395,6 +395,35 @@ void main() {
     },
   );
 
+  test(
+    'unresolved checks pause the rest of a hand before queued work',
+    () async {
+      for (final id in ['clubs_diff', 'spades_fix', 'diamonds_tests']) {
+        table.toggleCardSelection(id);
+      }
+      final hand = table.playSelectedHand(note: 'keep my note');
+      await settle();
+      await table.playCustomPrompt('commit later');
+      terminal.addSampleCheck(failed: true);
+      terminal.finishTurn(answer: 'Tests failed.');
+      await settle();
+      expect(terminal.prompts, hasLength(1));
+      await hand;
+      expect(state().queuePaused, isTrue);
+      expect(state().queue.first.note, 'keep my note');
+      expect(state().queue.last.text, 'commit later');
+      expect(state().playedSteps.last.resultBadge, 'FAIL');
+      table.resumeQueue();
+      await settle();
+      expect(terminal.prompts.last, contains('Write focused unit tests'));
+      terminal.addSampleCheck(failed: true);
+      terminal.finishTurn();
+      await settle();
+      expect(state().queuePaused, isTrue);
+      expect(state().queue.single.text, 'commit later');
+    },
+  );
+
   test('a resumed goal gets a fresh run budget and retains elapsed time', () {
     final now = DateTime(2026);
     final paused = GoalRun(
@@ -526,7 +555,7 @@ void main() {
     final goal = state().goal!;
     final work = table.playCustomPrompt('test this');
     await settle();
-    terminal.addSamplePass();
+    terminal.addSampleCheck();
     terminal.finishTurn();
     await work;
     expect(state().goal, same(goal));

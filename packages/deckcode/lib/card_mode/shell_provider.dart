@@ -235,6 +235,10 @@ String shellEntryAsContext(ShellEntry entry, {int maxChars = 6000}) {
   if (output.length > maxChars) {
     output = '…\n${output.substring(output.length - maxChars)}';
   }
-  return 'Terminal output of `${entry.command}` '
-      '(exit ${entry.exitCode ?? '?'}):\n```\n$output\n```';
+  final longest = RegExp(r'`+')
+      .allMatches('${entry.command}\n$output')
+      .fold(2, (n, match) => match[0]!.length > n ? match[0]!.length : n);
+  final fence = '`' * (longest + 1);
+  return 'Terminal output (exit ${entry.exitCode ?? '?'}):\n'
+      '$fence\n\$ ${entry.command}\n$output\n$fence';
 }

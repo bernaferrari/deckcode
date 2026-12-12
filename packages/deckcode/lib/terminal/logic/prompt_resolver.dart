@@ -12,12 +12,17 @@ Future<String> resolvePrompt(String promptText, String? directory) async {
   contextBuffer.write(attachments.context);
 
   // @git - Add git diff to context
-  final gitMentions = RegExp(
-    r'(?<![\w@])@git(?::(staged|status|log|diff))?(?![\w:])',
-  ).allMatches(promptText).map((m) => m[1] ?? 'diff').toSet();
+  final gitMentions =
+      RegExp(r'(?<![\w@])@git(?::(staged|status|log|diff))?(?![\w:])')
+          .allMatches(PromptAttachments.outsideCode(promptText))
+          .map((m) => m[1] ?? 'diff')
+          .toSet();
   for (final variant in gitMentions) {
     try {
-      final wd = directory ?? Directory.current.path;
+      if (directory == null || directory.isEmpty) {
+        contextBuffer.writeln('[Open a project folder to attach Git context.]');
+        break;
+      }
       final args = switch (variant) {
         'staged' => ['diff', '--staged'],
         'status' => ['status', '--short'],
@@ -26,7 +31,7 @@ Future<String> resolvePrompt(String promptText, String? directory) async {
       };
       final gitCommand = "git ${args.join(' ')}";
       final result = await Isolate.run(
-        () => Process.runSync('git', args, workingDirectory: wd),
+        () => Process.runSync('git', args, workingDirectory: directory),
       );
       final output = result.stdout.toString().trim();
       if (result.exitCode != 0) {

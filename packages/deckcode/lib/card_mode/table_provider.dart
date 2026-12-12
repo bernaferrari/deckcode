@@ -1,3 +1,4 @@
+import 'package:path/path.dart' as p;
 import '../terminal/session_workspace.dart';
 import 'hand_suggestion.dart';
 
@@ -640,9 +641,45 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   /// Returns why the switch failed, or null.
   Future<String?> switchBranch(String branch) async {
-    if (state.isExecuting) return 'Wait for the agent to finish first';
+    if (state.selectedAgentId == 'demo') {
+      return 'Branch switching is disabled in Demo.';
+    }
+    final root = state.repoSnapshot.root ?? _workingDirectory;
+    if (root == null) return 'Open a project folder first.';
+    bool inside(String? path) =>
+        path != null && (path == root || p.isWithin(root, path));
+    final affected = <CardTableNotifier>{this};
+    for (final session in ref.read(terminalProvider).sessions) {
+      final key = (id: session.id, directory: session.workingDirectory);
+      final provider = sessionTableProvider(key);
+      final table = ref.read(provider.exists) ? ref.read(provider) : null;
+      final shared =
+          key == workspace ||
+          session.workingDirectory == _workingDirectory ||
+          (table?.repoSnapshot.root == null
+              ? inside(key.directory)
+              : table?.repoSnapshot.root == root);
+      if (shared && table != null) {
+        if (table.isExecuting) {
+          return 'Wait for the agent in this project to finish first.';
+        }
+        affected.add(ref.read(provider.notifier));
+      }
+      final shell = sessionShellProvider(key);
+      if (ref.read(shell.exists)) {
+        final terminal = ref.read(shell);
+        if (terminal.isRunning && (shared || inside(terminal.cwd))) {
+          return 'Wait for the terminal command in this project to finish first.';
+        }
+      }
+    }
     final error = await RepoRadar.switchTo(_workingDirectory, branch);
-    if (error == null) await refreshRepoRadar();
+    if (error == null) {
+      await Future.wait([
+        for (final table in affected)
+          if (table._open) table.refreshRepoRadar(),
+      ]);
+    }
     return error;
   }
 
@@ -1258,9 +1295,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
           id: 'shell_fix_${entry.id}',
           title: 'Make it pass',
           prompt:
-              'The command $cmd exits with ${entry.exitCode}. '
-              'Find the root cause from its output, fix it, and run '
-              '$cmd again to confirm.',
+              'Find the cause of the failed command in the terminal output, '
+              'fix it, and rerun the command to confirm.',
           suit: CardSuit.spades,
           rank: CardRank.queen,
           role: CardRole.action,
@@ -1553,6 +1589,19 @@ class CardTableNotifier extends Notifier<CardTableState> {
   }) async {
     final trimmed = rawText.trim();
     if (trimmed.isEmpty) return;
+    if ((trimmed == '/help' || trimmed == '/new') &&
+        state.selectedAgentId != 'local') {
+      final session = ref
+          .read(terminalProvider)
+          .sessions
+          .firstWhere((s) => s.id == workspace.id);
+      if (!session.agentCommands.contains(trimmed.substring(1))) {
+        ref
+            .read(terminalProvider.notifier)
+            .handleLocalCommand(trimmed, workspace.id);
+        return;
+      }
+    }
     await _dispatch(
       QueuedPlay(
         id: 'play_${DateTime.now().microsecondsSinceEpoch}',
@@ -1708,7 +1757,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
     // A sample run is isolated from the project's goals and saved hands.
     if (play.id.startsWith('checkout_')) return;
     final report = _reportSince(since);
-    if (report.askedQuestion && state.queue.isNotEmpty) {
+    if ((report.askedQuestion || report.checkFailed) &&
+        state.queue.isNotEmpty) {
       state = state.copyWith(queuePaused: true);
     }
     final demo = play.agentId == 'demo';
@@ -1844,6 +1894,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
     if (run == null || !run.running || goal == null) return;
     if (goal.id != run.goalId || goal.cleared) return;
     if (!ok) return pauseGoal(because: 'The last turn failed');
+    if (report.checkFailed) {
+      return pauseGoal(because: 'A check failed');
+    }
     if (report.askedQuestion) {
       return pauseGoal(because: 'The agent asked you something');
     }
@@ -1946,20 +1999,22 @@ class CardTableNotifier extends Notifier<CardTableState> {
       );
       stopwatch.stop();
       if (!current()) return false;
+      final report = _reportSince(stepStart);
+      final passed = ok && !report.checkFailed;
       final secs = (stopwatch.elapsedMilliseconds / 1000).toStringAsFixed(1);
       _updateStep(
         i,
         (s) => s.copyWith(
-          status: ok
+          status: passed
               ? CardExecutionStatus.completed
               : CardExecutionStatus.failed,
           elapsed: stopwatch.elapsed,
-          resultBadge: ok ? '${secs}s' : 'FAIL',
+          resultBadge: passed ? '${secs}s' : 'FAIL',
         ),
       );
       if (!ok) return false;
       if (i + 1 < stepsToRun.length && !shell) {
-        if (_reportSince(stepStart).askedQuestion) {
+        if (report.askedQuestion || report.checkFailed) {
           final remaining = QueuedPlay(
             id: play.id,
             cards: [...combo.contextCards, ...stepsToRun.skip(i + 1)],
@@ -2047,7 +2102,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
     final shell = play.agentId == 'local';
     if (!ok) _keepUnsent(play);
     if (ok) {
-      final compiled = shell
+      final slashCommand = RegExp(r'^/[\w-]+(?:\s|$)').hasMatch(trimmed);
+      final compiled = shell || slashCommand
           ? trimmed
           : ComboDetector.compileStepPrompt(
               stepCard: wildcard,
@@ -2057,9 +2113,11 @@ class CardTableNotifier extends Notifier<CardTableState> {
       ok = await ref
           .read(terminalProvider.notifier)
           .submitCommand(
-            steered && !shell ? '$_steerPreamble$compiled' : compiled,
+            steered && !shell && !slashCommand
+                ? '$_steerPreamble$compiled'
+                : compiled,
             sessionId: workspace.id,
-            activeRules: activeJokers.length,
+            activeRules: slashCommand ? 0 : activeJokers.length,
             displayText: [
               if (steered) 'Steer',
               play.displayText ?? trimmed,

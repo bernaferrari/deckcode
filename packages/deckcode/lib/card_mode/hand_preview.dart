@@ -11,7 +11,13 @@ import 'table_provider.dart';
 class HandPreview extends ConsumerStatefulWidget {
   final CardTableState table;
   final String note;
-  const HandPreview({super.key, required this.table, required this.note});
+  final bool practice;
+  const HandPreview({
+    super.key,
+    required this.table,
+    required this.note,
+    this.practice = false,
+  });
 
   @override
   ConsumerState<HandPreview> createState() => _HandPreviewState();
@@ -112,7 +118,7 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                     ? 'Demo simulates replies without attaching files or Git context.'
                     : count == 1
                     ? 'Files and Git context refresh when you send.'
-                    : 'Requests run in order. A question pauses the hand. Files and Git context refresh before each request.',
+                    : 'Requests run in order. Questions and failed checks pause the hand. Files and Git context refresh before each request.',
                 style: caption,
               ),
               const SizedBox(height: 16),
@@ -131,7 +137,8 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                             ),
                             const SizedBox(width: 10),
                             Expanded(child: Text(card.title, style: body)),
-                            if (card.source == CardSource.deck)
+                            if (!widget.practice &&
+                                card.source == CardSource.deck)
                               TextButton(
                                 onPressed:
                                     progress.pins.contains(card.id) ||
@@ -202,7 +209,12 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (reusable) ...[
+              if (widget.practice)
+                Text(
+                  'Git Diff provides context for both requests. Patch Bug runs first, then Add Tests checks the fix.',
+                  style: body,
+                )
+              else if (reusable) ...[
                 Text(
                   'Save the cards in this order. Notes and active rules stay separate.',
                   style: caption,

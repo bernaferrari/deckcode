@@ -249,6 +249,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _AgentRow(
               agent: agent,
               installed: settings.installed[agent.id],
+              missingCommand: settings.missingCommands[agent.id],
               first: i == 0,
               last: i == all.length - 1,
               onToggle: (on) =>
@@ -789,6 +790,7 @@ class _AgentRow extends StatefulWidget {
 
   /// Whether its command was found; null until checked.
   final bool? installed;
+  final String? missingCommand;
   final ValueChanged<bool> onToggle;
   final VoidCallback? onDelete;
 
@@ -799,6 +801,7 @@ class _AgentRow extends StatefulWidget {
   const _AgentRow({
     required this.agent,
     this.installed,
+    this.missingCommand,
     required this.onToggle,
     this.onDelete,
     this.first = false,
@@ -869,7 +872,9 @@ class _AgentRowState extends State<_AgentRow> {
                             const SizedBox(width: 8),
                             _InstallTag(
                               found: found,
-                              command: SettingsService.signatureCommand(agent),
+                              command:
+                                  widget.missingCommand ??
+                                  SettingsService.signatureCommand(agent),
                             ),
                           ],
                         ],
@@ -944,7 +949,11 @@ class _InstallTag extends StatelessWidget {
           ),
           const SizedBox(width: 5),
           Text(
-            found ? 'Installed' : 'Not installed',
+            found
+                ? 'Installed'
+                : command == 'npx'
+                ? 'Needs npx'
+                : 'Not installed',
             style: AppType.sans(size: 11, color: color),
           ),
         ],
