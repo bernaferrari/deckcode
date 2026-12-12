@@ -29,6 +29,9 @@ void main() {
           (s) => s.id == container.read(terminalProvider).activeSessionId,
         );
     expect(session.activeAgentName, 'Demo agent');
+    final user = session.history.whereType<UserMessage>().single;
+    expect(user.hand?.demo, isTrue);
+    expect(UserMessage.fromJson(user.toJson()).simulated, isTrue);
     expect(session.history.whereType<AgentMessage>(), isNotEmpty);
     final text = session.history
         .whereType<AgentMessage>()

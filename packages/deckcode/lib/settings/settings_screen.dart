@@ -147,7 +147,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         _Section.agents => _title(
                           'Agents',
                           'Switch on the ones you use. The Demo agent and '
-                              'Local shell are always there.',
+                              'terminal are always available.',
                           colorScheme,
                         ),
                         _Section.updates => _title(

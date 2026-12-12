@@ -250,46 +250,47 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('a prompt starting with ! runs in the local shell', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 820);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'demo messages starting with ! and dollar amounts never run locally',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: ThemeData.dark(),
-          home: const CardModeScreen(),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: const CardModeScreen(),
+          ),
         ),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 800));
+      );
+      await tester.pump(const Duration(milliseconds: 800));
 
-    final composer = find.descendant(
-      of: find.byType(Composer),
-      matching: find.byType(TextField),
-    );
-    expect(composer, findsOneWidget);
-    await tester.showKeyboard(composer);
-    await tester.enterText(composer, '!echo deckcode-bang');
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
-    await tester.pump(const Duration(milliseconds: 400));
-
-    final shell = container.read(shellProvider);
-    expect(shell.isOpen, isTrue);
-    expect(shell.entries.map((e) => e.command), contains('echo deckcode-bang'));
-    // It went to the shell, not to the agent.
-    expect(container.read(cardTableProvider).isExecuting, isFalse);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 2));
-  });
+      final composer = find.descendant(
+        of: find.byType(Composer),
+        matching: find.byType(TextField),
+      );
+      expect(composer, findsOneWidget);
+      await tester.showKeyboard(composer);
+      await tester.enterText(composer, '!echo deckcode-bang');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(composer, r'$50 cart');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      final shell = container.read(shellProvider);
+      expect(shell.isOpen, isFalse);
+      expect(shell.entries, isEmpty);
+      expect(container.read(cardTableProvider).queue.single.text, r'$50 cart');
+      await container.read(cardTableControllerProvider).cancelExecution();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    },
+  );
 }

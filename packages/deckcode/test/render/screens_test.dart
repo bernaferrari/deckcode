@@ -90,7 +90,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Reading context…'), findsNothing);
-    expect(find.text('Show attached context'), findsWidgets);
+    expect(find.textContaining('Demo simulates replies'), findsOneWidget);
+    expect(find.text('Show attached context'), findsNothing);
     await shoot(tester, 'preview');
     await tester.tap(find.text('Done').last);
     await settle(tester, 8);

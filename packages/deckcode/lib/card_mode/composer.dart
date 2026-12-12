@@ -27,6 +27,7 @@ class Composer extends StatelessWidget {
   final bool queuePaused;
   final bool busy;
   final String agentLabel;
+  final bool simulated;
   final bool awaitingAnswer;
   final String? workingDirectory;
 
@@ -71,6 +72,7 @@ class Composer extends StatelessWidget {
     required this.queuePaused,
     required this.busy,
     required this.agentLabel,
+    this.simulated = false,
     this.awaitingAnswer = false,
     this.workingDirectory,
     this.settings = const [],
@@ -161,18 +163,9 @@ class Composer extends StatelessWidget {
               child: ListenableBuilder(
                 listenable: controller,
                 builder: (context, _) {
-                  final text = controller.text.trimLeft();
-                  final shell =
-                      cards.isEmpty &&
-                      (text.startsWith('!') || text.startsWith(r'$'));
-                  final mentions = shell
-                      ? const <String>[]
-                      : PromptAttachments.mentions(
-                          [
-                            ...cards.map((c) => c.prompt),
-                            controller.text,
-                          ].join('\n'),
-                        ).toList();
+                  final mentions = PromptAttachments.mentions(
+                    [...cards.map((c) => c.prompt), controller.text].join('\n'),
+                  ).toList();
                   final hasContent =
                       controller.text.trim().isNotEmpty || cards.isNotEmpty;
                   final mode = busy && !hasContent
@@ -276,7 +269,7 @@ class Composer extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (mentions.isNotEmpty)
+                      if (!simulated && mentions.isNotEmpty)
                         _AttachmentPreview(
                           key: ValueKey((
                             workingDirectory,
@@ -879,6 +872,19 @@ class _QueueRow extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 19),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 105),
+            child: Text(
+              play.destination,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.sans(
+                size: 12,
+                weight: FontWeight.w600,
+                color: CardVisuals.inkMutedOnStock,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
           for (final card in play.cards.take(4))
             Padding(
               padding: const EdgeInsets.only(right: 4),

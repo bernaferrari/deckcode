@@ -1,3 +1,4 @@
+import 'table_dialog.dart';
 import 'project_picker.dart';
 import 'play_slots.dart';
 import 'card_receipt.dart';
@@ -337,39 +338,16 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     return KeyEventResult.handled;
   }
 
-  void _pinShellEntry(ShellEntry entry) {
-    final cmd = entry.command;
-    ref
+  void _stageShellEntry(ShellEntry entry, {bool fix = false}) {
+    if (ref
         .read(cardTableControllerProvider)
-        .forgeCustomCard(
-          title: cmd.length > 22 ? '\$ ${cmd.substring(0, 21)}…' : '\$ $cmd',
-          prompt: shellEntryAsContext(entry),
-          suit: CardSuit.clubs,
-          subtitle: entry.failed
-              ? 'Terminal · exit ${entry.exitCode}'
-              : 'Terminal output',
-        );
-  }
-
-  /// Builds a two-card hand from a failed command, the output as Context and
-  /// a fix as Code, and plays it.
-  Future<void> _askAgentToFix(
-    ShellEntry entry,
-    List<AgentConfig> enabledAgents,
-  ) async {
-    final notifier = ref.read(cardTableControllerProvider);
-    notifier.clearSelection();
-    _pinShellEntry(entry);
-    notifier.forgeCustomCard(
-      title: 'Make it pass',
-      prompt:
-          'The command `${entry.command}` exits with ${entry.exitCode}. '
-          'Find the root cause from its output, fix it, and run '
-          '`${entry.command}` again to confirm.',
-      suit: CardSuit.spades,
-      subtitle: 'Fix the failing command',
+        .stageShellEntry(entry, fix: fix)) {
+      _wildcardFocus.requestFocus();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Remove a selected card to make room.')),
     );
-    await _submitComposer(steer: false);
   }
 
   /// Throws a card away, taking it off the table first when it is in a slot,
@@ -430,26 +408,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     final table = ref.read(cardTableProvider);
     final hasCards = table.selectedCardIds.isNotEmpty;
     if (text.isEmpty && !hasCards) return;
-
-    // "!ls" or "$ls" runs in the local shell instead of going to the agent,
-    // as in Claude Code and Codex.
-    if (!hasCards && (text.startsWith('!') || text.startsWith(r'$'))) {
-      final command = text.substring(1).trim();
-      if (command.isEmpty) return;
-      if (ref.read(shellProvider).isRunning) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'The terminal is busy. Your command is still in the input.',
-            ),
-          ),
-        );
-        return;
-      }
-      _wildcardController.clear();
-      ref.read(shellControllerProvider).run(command);
-      return;
-    }
 
     HapticFeedback.mediumImpact();
     _wildcardController.clear();
@@ -752,8 +710,8 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
     final panel = ShellPanel(
       focusNode: _shellFocus,
-      onPin: _pinShellEntry,
-      onAskAgent: (e) => _askAgentToFix(e, enabledAgents),
+      onPin: _stageShellEntry,
+      onAskAgent: (e) => _stageShellEntry(e, fix: true),
     );
 
     return Focus(
@@ -978,7 +936,16 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    ScoreButton(key: _scoreKey, hands: _timeline.scores),
+                    ScoreButton(
+                      key: _scoreKey,
+                      hands: _timeline.scores
+                          .where(
+                            (e) =>
+                                e.$1.simulated ==
+                                (table.selectedAgentId == 'demo'),
+                          )
+                          .toList(),
+                    ),
                   ],
                 ),
               ),
@@ -1283,11 +1250,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   ? agent.description
                   : agent.commandLine,
             ),
-          const PickerAgent(
-            id: 'local',
-            name: 'Local shell',
-            subtitle: 'Run prompts as shell commands',
-          ),
         ],
         selectedAgentId: table.selectedAgentId,
         options: linkState == PickerLink.ready
@@ -1920,6 +1882,54 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 
   // ---------------------------------------------------------------------------
 
+  Future<bool> _confirmDestination(String id, String destination) async {
+    if (_sessionTable.workspace.id !=
+        ref.read(terminalProvider).activeSessionId) {
+      return false;
+    }
+    if (ref.read(cardTableProvider).selectedAgentId == id) return true;
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => TableDialog(
+        title: Text('Switch to $destination?'),
+        content: Text(
+          'This work was prepared for $destination. Continuing switches agents and sends it there.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Switch and send'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        changed != true ||
+        _sessionTable.workspace.id !=
+            ref.read(terminalProvider).activeSessionId) {
+      return false;
+    }
+    _sessionTable.selectAgent(id);
+    return true;
+  }
+
+  Future<void> _sendQueued(QueuedPlay play, {bool resume = false}) async {
+    if (!await _confirmDestination(play.agentId, play.destination) ||
+        !mounted) {
+      return;
+    }
+    final queue = ref.read(cardTableProvider).queue;
+    if (resume) {
+      if (queue.firstOrNull?.id == play.id) _sessionTable.resumeQueue();
+    } else {
+      await _sessionTable.sendQueuedNow(play.id);
+    }
+  }
+
   Widget _buildComposer(
     CardTableState table,
     List<AgentConfig> enabledAgents, {
@@ -1965,7 +1975,15 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     ),
                   ),
                   onPause: notifier.pauseGoal,
-                  onResume: notifier.resumeGoal,
+                  onResume: () async {
+                    if (await _confirmDestination(
+                          notifier.goalAgentId,
+                          notifier.goalDestination,
+                        ) &&
+                        mounted) {
+                      await notifier.resumeGoal();
+                    }
+                  },
                   onStop: notifier.stopGoal,
                   onSwap: notifier.swapGoal,
                 ),
@@ -1983,6 +2001,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     queue: table.queue,
                     queuePaused: table.queuePaused,
                     busy: table.isExecuting,
+                    simulated: table.selectedAgentId == 'demo',
                     agentLabel: _agentLabel(table, enabledAgents),
                     settings: _buildComposerSettings(table, enabledAgents),
                     awaitingAnswer: _timeline.awaitingAnswer,
@@ -2029,9 +2048,14 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                         _submitComposer(steer: steer),
                     onStop: notifier.cancelExecution,
                     onRemoveCard: notifier.returnCard,
-                    onSendQueuedNow: notifier.sendQueuedNow,
+                    onSendQueuedNow: (id) =>
+                        _sendQueued(table.queue.firstWhere((p) => p.id == id)),
                     onRemoveQueued: notifier.removeQueued,
-                    onResumeQueue: notifier.resumeQueue,
+                    onResumeQueue: () {
+                      if (table.queue.isNotEmpty) {
+                        _sendQueued(table.queue.first, resume: true);
+                      }
+                    },
                     onPreview: _preview,
                     onAddCard: _openDeckBrowser,
                     inHand: {for (final c in table.hand) c.id},

@@ -1,3 +1,4 @@
+import '../terminal/terminal_provider.dart';
 import '../terminal/session_workspace.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -75,6 +76,16 @@ class ShellNotifier extends Notifier<ShellState> {
   @override
   ShellState build() {
     workspace.retainWhileOpen(ref);
+    listenSelf((old, next) {
+      if (old != null && old.entries.isEmpty != next.entries.isEmpty) {
+        ref
+            .read(terminalProvider.notifier)
+            .setWorkspaceActivity(
+              workspace.id,
+              hasShellWork: next.entries.isNotEmpty,
+            );
+      }
+    });
     ref.onDispose(() => _process?.kill());
     return ShellState(cwd: workspace.directory ?? Directory.current.path);
   }

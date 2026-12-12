@@ -1,3 +1,4 @@
+import '../terminal/close_session.dart';
 import 'dart:ui' show AppExitResponse;
 
 import '../settings/settings_screen.dart';
@@ -53,7 +54,14 @@ class _AppScreenState extends ConsumerState<AppScreen> {
     _lifecycle = AppLifecycleListener(
       onInactive: flush,
       onExitRequested: () async {
-        flush();
+        if (!await confirmDiscard(
+          context,
+          ref.read(terminalProvider).sessions,
+          quitting: true,
+        )) {
+          return AppExitResponse.cancel;
+        }
+        if (mounted) flush();
         return AppExitResponse.exit;
       },
     );
@@ -72,7 +80,7 @@ class _AppScreenState extends ConsumerState<AppScreen> {
 
   void _handleCloseSession() {
     final state = ref.read(terminalProvider);
-    ref.read(terminalProvider.notifier).closeSession(state.activeSessionId);
+    requestCloseSession(ref, state.activeSessionId);
   }
 
   void _handleToggleSidebar() {

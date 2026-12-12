@@ -71,6 +71,8 @@ class QueuedPlay {
   });
 
   bool get isGoal => id.startsWith('goal_');
+  String get destination =>
+      agent?.name ?? (agentId == 'demo' ? 'Demo agent' : agentId);
 
   String get label =>
       displayText ?? text ?? cards.map((c) => c.title).join('  →  ');
@@ -396,6 +398,19 @@ class CardTableNotifier extends Notifier<CardTableState> {
   CardTableState build() {
     final initialDeck = starterDecks.first;
     workspace.retainWhileOpen(ref);
+    listenSelf((old, next) {
+      if (old != null &&
+          (old.selectedCardIds.length != next.selectedCardIds.length ||
+              old.queue.length != next.queue.length)) {
+        ref
+            .read(terminalProvider.notifier)
+            .setWorkspaceActivity(
+              workspace.id,
+              stagedCards: next.selectedCardIds.length,
+              queuedCount: next.queue.length,
+            );
+      }
+    });
     ref.listen(sessionShellProvider(workspace), _onShellChanged);
     // A folder selected from the picker can reuse a blank, already open table.
     ref.listen(
@@ -407,7 +422,13 @@ class CardTableNotifier extends Notifier<CardTableState> {
       ),
       (_, id) {
         if (id != null && state.selectedAgentId != id) {
-          state = state.copyWith(selectedAgentId: id);
+          pauseGoal(because: 'Agent changed');
+          _loot = const [];
+          state = state.copyWith(
+            selectedAgentId: id,
+            queuePaused: state.queue.isNotEmpty,
+          );
+          _dealLive();
         }
       },
     );
@@ -1215,6 +1236,51 @@ class CardTableNotifier extends Notifier<CardTableState> {
     state = state.copyWith(clearPlayed: true);
   }
 
+  /// Stage terminal context for review without saving output in the deck.
+  bool stageShellEntry(ShellEntry entry, {bool fix = false}) {
+    final cmd = entry.command;
+    final cards = [
+      PromptCard(
+        id: 'shell_${entry.id}',
+        title: cmd.length > 22 ? '\$ ${cmd.substring(0, 21)}…' : '\$ $cmd',
+        prompt: shellEntryAsContext(entry),
+        suit: CardSuit.clubs,
+        role: CardRole.context,
+        source: CardSource.repo,
+        rank: CardRank.queen,
+        emoji: '💻',
+        subtitle: entry.failed
+            ? 'Terminal · exit ${entry.exitCode}'
+            : 'Terminal output',
+      ),
+      if (fix)
+        PromptCard(
+          id: 'shell_fix_${entry.id}',
+          title: 'Make it pass',
+          prompt:
+              'The command $cmd exits with ${entry.exitCode}. '
+              'Find the root cause from its output, fix it, and run '
+              '$cmd again to confirm.',
+          suit: CardSuit.spades,
+          rank: CardRank.queen,
+          role: CardRole.action,
+          source: CardSource.repo,
+          emoji: '🔧',
+          subtitle: 'Fix the failing command',
+        ),
+    ];
+    final selected = state.selectedCardIds.toSet();
+    if ({...selected, ...cards.map((c) => c.id)}.length > maxSelectable) {
+      return false;
+    }
+    for (final card in cards) {
+      if (selected.contains(card.id)) continue;
+      pullCard(card);
+      toggleCardSelection(card.id);
+    }
+    return true;
+  }
+
   void forgeCustomCard({
     required String title,
     required String prompt,
@@ -1444,7 +1510,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     String? note,
   }) async {
     final selected = state.selectedCards;
-    if (selected.isEmpty) return;
+    if (selected.isEmpty || state.selectedAgentId == 'local') return;
     final trimmedNote = note?.trim();
     final play = QueuedPlay(
       id: 'play_${DateTime.now().microsecondsSinceEpoch}',
@@ -1512,7 +1578,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
   /// Sends a queued play now, interrupting the current turn if there is one.
   Future<void> sendQueuedNow(String id) async {
     final play = state.queue.where((p) => p.id == id).firstOrNull;
-    if (play == null) return;
+    if (play == null || play.agentId != state.selectedAgentId) return;
     state = state.copyWith(
       queue: state.queue.where((p) => p.id != id).toList(),
     );
@@ -1573,6 +1639,10 @@ class CardTableNotifier extends Notifier<CardTableState> {
   void _playNextQueued() {
     if (state.isExecuting || state.queuePaused || state.queue.isEmpty) return;
     final next = state.queue.first;
+    if (next.agentId != state.selectedAgentId) {
+      state = state.copyWith(queuePaused: true);
+      return;
+    }
     state = state.copyWith(queue: state.queue.sublist(1));
     _run(next);
   }
@@ -1586,7 +1656,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
     bool current() => _open && turn == _turn;
     if (play.id.startsWith('checkout_')) {
       dismissPractice();
-    } else {
+    } else if (play.agentId != 'demo') {
       _noticeHabits(play);
     }
     final since = _historyLength;
@@ -1598,6 +1668,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
       if (current() &&
           ok &&
           play.agentId != 'demo' &&
+          _workingDirectory != null &&
           state.repoSnapshot.isGitRepo) {
         await refreshRepoRadar();
       }
@@ -1640,12 +1711,13 @@ class CardTableNotifier extends Notifier<CardTableState> {
     if (report.askedQuestion && state.queue.isNotEmpty) {
       state = state.copyWith(queuePaused: true);
     }
-    if (ok && report.passedCommands.contains(state.failure?.command)) {
+    final demo = play.agentId == 'demo';
+    if (!demo && ok && report.passedCommands.contains(state.failure?.command)) {
       state = state.copyWith(clearFailure: true);
     }
 
     if (ok) {
-      if (play.agentId != 'demo' &&
+      if (!demo &&
           play.cards.isNotEmpty &&
           !report.askedQuestion &&
           !report.checkFailed) {
@@ -1671,14 +1743,17 @@ class CardTableNotifier extends Notifier<CardTableState> {
               );
         }
       }
-      _loot = Dealer.lootCards(
-        report,
-        state.repoSnapshot,
-        lastPrompt: play.text ?? play.cards.map((c) => c.prompt).join('\n\n'),
-        turn: turn,
-      );
+      if (play.agentId == state.selectedAgentId) {
+        _loot = Dealer.lootCards(
+          report,
+          demo ? const RepoSnapshot() : state.repoSnapshot,
+          lastPrompt: play.text ?? play.cards.map((c) => c.prompt).join('\n\n'),
+          turn: turn,
+        );
+      }
     }
     _dealLive();
+    if (demo) return;
     if (state.goal case final goal?) {
       _setGoal(GoalEngine.checkTurn(goal, report, ok: ok));
     }
@@ -1692,6 +1767,8 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
   AgentConfig? _goalAgent;
   String _goalAgentId = 'demo';
+  String get goalAgentId => _goalAgentId;
+  String get goalDestination => _goalAgent?.name ?? _goalAgentId;
 
   QueuedPlay _goalPlay(TableGoal goal, {required bool first}) => QueuedPlay(
     id: 'goal_${DateTime.now().microsecondsSinceEpoch}',
@@ -1705,7 +1782,13 @@ class CardTableNotifier extends Notifier<CardTableState> {
   /// Hands the goal to the agent and keeps it going after every turn.
   Future<void> startGoal({AgentConfig? resolvedAgent}) async {
     final goal = state.goal;
-    if (goal == null || goal.cleared || state.goalRun != null) return;
+    if (state.selectedAgentId == 'demo' ||
+        state.selectedAgentId == 'local' ||
+        goal == null ||
+        goal.cleared ||
+        state.goalRun != null) {
+      return;
+    }
     _goalAgent = resolvedAgent;
     _goalAgentId = state.selectedAgentId;
     state = state.copyWith(
@@ -1732,7 +1815,12 @@ class CardTableNotifier extends Notifier<CardTableState> {
   Future<void> resumeGoal() async {
     final run = state.goalRun;
     final goal = state.goal;
-    if (run == null || run.running || goal == null) return;
+    if (run == null ||
+        run.running ||
+        goal == null ||
+        state.selectedAgentId != _goalAgentId) {
+      return;
+    }
     final ready = !state.isExecuting && state.queue.isEmpty;
     final resumed = run.resume(DateTime.now());
     state = state.copyWith(goalRun: ready ? resumed.withTurn() : resumed);
@@ -1852,7 +1940,7 @@ class CardTableNotifier extends Notifier<CardTableState> {
         hand: PlayedHand(
           name: combo.name,
           card: stepCard.title,
-          demo: play.id.startsWith('checkout_'),
+          demo: play.agentId == 'demo',
           mult: i == stepsToRun.length - 1 ? combo.baseMultiplier : 1,
         ),
       );
@@ -1892,7 +1980,9 @@ class CardTableNotifier extends Notifier<CardTableState> {
 
     state = state.copyWith(handsPlayed: state.handsPlayed + 1);
     final result = _reportSince(handStart);
-    if (!result.checkFailed && !result.askedQuestion) {
+    if (play.agentId != 'demo' &&
+        !result.checkFailed &&
+        !result.askedQuestion) {
       _discoverCombo(combo.name);
     }
     return true;

@@ -45,6 +45,7 @@ class CardReceipt extends StatelessWidget {
         .map((e) => e.text)
         .join('\n\n');
     final facts = [
+      if (hand.demo) 'Simulated',
       if (stopped)
         'Stopped'
       else if (report.checkFailed)
@@ -125,7 +126,7 @@ class CardReceipt extends StatelessWidget {
                           children: [
                             if (hand.demo)
                               const Text(
-                                'Simulated checkout · No project files changed',
+                                'Demo agent · No project files changed',
                               ),
                             Text(user.text),
                             const Divider(),

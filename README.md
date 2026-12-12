@@ -23,7 +23,7 @@ You can also type a request or add a note to a hand.
 
 [Download Deckcode](https://github.com/bernaferrari/deckcode/releases/latest/download/Deckcode.dmg) for Apple silicon or Intel, or [watch a 20-second hand](https://bernaferrari.github.io/deckcode/). Open the disk image and drag Deckcode to Applications. This build has no Developer ID signature or notarization. macOS may block it. The [release page](https://github.com/bernaferrari/deckcode/releases/latest) includes a SHA-256 checksum. You can also [build from source](#running-it).
 
-Choose **Play checkout demo** to see why a $50 cart still pays for delivery. The simulated agent fixes the comparison and reports three sample checks. The practice hand runs locally without a CLI or API key. **Skip demo** goes straight to the table. To replay it, choose the Demo agent and open the starter deck menu.
+Choose **Play checkout demo** to see why a $50 cart still pays for delivery. The simulated agent fixes the comparison and reports three sample checks. The practice hand runs locally without a CLI or API key. Demo checks never count toward project goals, and Demo messages stay out of the history sent to real agents. **Skip demo** goes straight to the table. To replay it, choose the Demo agent and open the starter deck menu.
 
 Choose **Open folder** in the toolbar or press **⌘O** to pick a folder and an agent. New sessions in the same folder remember your choice while its conversations are open. Inspect a finished card by clicking its result under the answer. You'll see the tool output the agent reported and can copy its response.
 
@@ -60,9 +60,9 @@ The hand is dealt from your repo, too. Cards marked **YOUR REPO** come from what
 
 ## Preview and reuse a hand
 
-![Previewing two requests with Git context and Minimal Diff](docs/screenshots/preview.png)
+![Previewing two simulated requests with Minimal Diff](docs/screenshots/preview.png)
 
-The send button shows the request count. Click **Preview** or press **⌘⇧P** to inspect the requests in order. You can read the prompts, inspect the attached context and see how many requests the hand will send. Each action gets a fresh copy of the shared context when it runs. A hand made up entirely of context cards sends one inspection request.
+The send button shows the request count. Click **Preview** or press **⌘⇧P** to inspect the requests in order. You can read the prompts and see how many requests the hand will send. With a real agent you can also inspect attached files and Git context. Each action gets a fresh copy of the shared context when it runs. A hand made up entirely of context cards sends one inspection request.
 
 - **Pin to hand** keeps up to two deck cards available across plays, redraws and deck changes. Unpin a card in Preview before discarding it.
 - **Save hand** remembers the order of deck and forged cards. Open the starter deck menu to load it again, then add a note or change the house rules. Loading a hand never sends it. Open Preview again to update or forget it.
@@ -136,10 +136,10 @@ Deckcode uses reported tool activity, review receipts and local Git state as evi
 ## The rest of the app
 
 - **Pick the model** from the input: the agent on the left, its models in a searchable list, and reasoning effort beside them.
-- **Sessions by project** in the sidebar, each with the project's own icon when it has one. The top bar shows where you are, *project / session*. A draft, a name or a first prompt keeps the session. Deckcode stores messages in SQLite under Application Support. On first launch it imports previous sessions and retains the old preferences as a recovery copy.
-- **Steer or queue.** Type while the agent works to queue a follow-up. **⌘⏎** interrupts it with your message. If Deckcode detects a question halfway through a hand, the remaining cards wait at the front of the queue. Reply normally, then choose **Resume queue** when ready.
+- **Sessions by project** in the sidebar, each with the project's own icon when it has one. The top bar shows where you are, *project / session*. A draft, a name or a first prompt keeps the session. Selected cards and terminal output stay available when you switch sessions. Closing the session or quitting clears them. Deckcode stores messages in SQLite under Application Support. On first launch it imports previous sessions and retains the old preferences as a recovery copy.
+- **Steer or queue.** Type while the agent works to queue a follow-up. **⌘⏎** interrupts it with your message. If Deckcode detects a question halfway through a hand, the remaining cards wait at the front of the queue. Reply normally, then choose **Resume queue** when ready. Each request shows its destination. Switching agents pauses the queue. Closing a session or quitting discards queued work after confirmation.
 - **Permission requests** appear inline: **Y** to allow, **N** to decline.
-- **A terminal** beside the table (**`**). Start a prompt with `!` or `$` to run it as a shell command.
+- **A terminal** beside the table (press the backtick key outside a text field). Type local commands in the terminal. Messages starting with `!` or `$` stay in the agent composer. **Prepare fix** adds the failed command and its output to your hand for review before sending.
 - **Your repo in the top bar**: branch, lines changed and the changed files. From there you can ask the agent to commit or review, or switch branches.
 
 ## Keyboard

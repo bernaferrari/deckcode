@@ -72,7 +72,7 @@ class PromptBubble extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
-                  session.stripRuleCount(message.text),
+                  '${message.simulated ? "Demo · " : ""}${session.stripRuleCount(message.text)}',
                   style: AppType.sans(
                     size: 13.5,
                     color: CardVisuals.chalk,

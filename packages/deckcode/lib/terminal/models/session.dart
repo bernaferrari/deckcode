@@ -39,6 +39,10 @@ class Session extends Equatable {
   /// What the session is about, taken from its first prompt.
   final String? title;
   final String draft;
+  // Runtime-only work lives in the session's table and terminal providers.
+  final int stagedCards;
+  final int queuedCount;
+  final bool hasShellWork;
 
   /// Modes the connected agent offers (live only, not persisted).
   final List<AcpMode> modes;
@@ -64,6 +68,9 @@ class Session extends Equatable {
     this.workingDirectory,
     this.title,
     this.draft = '',
+    this.stagedCards = 0,
+    this.queuedCount = 0,
+    this.hasShellWork = false,
     this.modes = const [],
     this.currentModeId,
     this.agentCommands = const [],
@@ -72,19 +79,23 @@ class Session extends Equatable {
 
   bool get isConnected => connectionState == ConnectionState.connected;
 
-  /// Nothing sent and not named yet: a session only becomes real once you do
-  /// something in it. Blank sessions are not saved or listed, and a new one
-  /// replaces them rather than piling up.
-  bool get isBlank =>
-      title == null &&
-      draft.trim().isEmpty &&
-      !history.any((m) => m is UserMessage);
+  bool get isBlank => !hasTransientWork && !hasConversation;
+  bool get hasTransientWork =>
+      stagedCards > 0 || queuedCount > 0 || hasShellWork;
+  bool get hasConversation =>
+      title != null ||
+      draft.trim().isNotEmpty ||
+      history.any((m) => m is UserMessage);
 
   /// The label shown for this session in lists.
   String get displayTitle => stripRuleCount(
     title ??
         (draft.trim().isNotEmpty
             ? 'Draft: ${draft.trim().split('\n').first}'
+            : stagedCards > 0
+            ? 'Draft · $stagedCards ${stagedCards == 1 ? "card" : "cards"}'
+            : hasShellWork
+            ? 'Terminal'
             : history.isEmpty
             ? 'New session'
             : name),
@@ -112,6 +123,9 @@ class Session extends Equatable {
     workingDirectory,
     title,
     draft,
+    stagedCards,
+    queuedCount,
+    hasShellWork,
     modes,
     currentModeId,
     agentCommands,
@@ -133,6 +147,9 @@ class Session extends Equatable {
     String? workingDirectory,
     String? title,
     String? draft,
+    int? stagedCards,
+    int? queuedCount,
+    bool? hasShellWork,
     List<AcpMode>? modes,
     String? currentModeId,
     List<String>? agentCommands,
@@ -152,6 +169,9 @@ class Session extends Equatable {
       workingDirectory: workingDirectory ?? this.workingDirectory,
       title: title ?? this.title,
       draft: draft ?? this.draft,
+      stagedCards: stagedCards ?? this.stagedCards,
+      queuedCount: queuedCount ?? this.queuedCount,
+      hasShellWork: hasShellWork ?? this.hasShellWork,
       modes: modes ?? this.modes,
       currentModeId: currentModeId ?? this.currentModeId,
       agentCommands: agentCommands ?? this.agentCommands,
@@ -210,7 +230,9 @@ class Session extends Equatable {
           },
       ],
       activeAgentName: json['activeAgentName'] as String?,
-      selectedAgentId: json['selectedAgentId'] as String?,
+      selectedAgentId: json['selectedAgentId'] == 'local'
+          ? 'demo'
+          : json['selectedAgentId'] as String?,
       acpSessionId: json['acpSessionId'] as String?,
       acpAgentKey: json['acpAgentKey'] as String?,
       statusMessage: json['statusMessage'] as String?,

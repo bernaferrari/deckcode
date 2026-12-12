@@ -45,6 +45,10 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
         note: widget.note,
         shell: local,
       );
+      if (widget.table.selectedAgentId == 'demo') {
+        prompts.add(input);
+        continue;
+      }
       final resolved = await resolvePrompt(input, session.workingDirectory);
       if (!mounted) return [];
       prompts.add(
@@ -104,7 +108,9 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                 ],
               ),
               Text(
-                count == 1
+                widget.table.selectedAgentId == 'demo'
+                    ? 'Demo simulates replies without attaching files or Git context.'
+                    : count == 1
                     ? 'Files and Git context refresh when you send.'
                     : 'Requests run in order. A question pauses the hand. Files and Git context refresh before each request.',
                 style: caption,

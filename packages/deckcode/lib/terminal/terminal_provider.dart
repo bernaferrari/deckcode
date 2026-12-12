@@ -9,7 +9,6 @@ import 'session_store.dart';
 import 'package:deckcode/terminal/models/session.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/logic/agent_message_parser.dart';
-import 'package:deckcode/terminal/logic/tool_executor.dart';
 import 'package:uuid/uuid.dart';
 import 'package:deckcode/usage/usage_provider.dart';
 import 'package:deckcode/profiles/profile_provider.dart';
@@ -237,7 +236,9 @@ class Terminal extends _$Terminal {
     }
     final interrupted = _runningPrompts.containsKey(sessionId);
     _disconnect(sessionId);
-    final archived = state.sessions.firstWhere((s) => s.id == sessionId);
+    final archived = state.sessions
+        .firstWhere((s) => s.id == sessionId)
+        .copyWith(stagedCards: 0, queuedCount: 0, hasShellWork: false);
     final remaining = state.sessions.where((s) => s.id != sessionId).toList();
     if (remaining.isEmpty) {
       remaining.add(
@@ -259,7 +260,7 @@ class Terminal extends _$Terminal {
       activeSessionId: activeId,
       closedSessions: [
         ...state.closedSessions,
-        if (!archived.isBlank)
+        if (archived.hasConversation)
           interrupted
               ? archived.copyWith(
                   history: archived.finishInterruptedTurn(
@@ -290,6 +291,22 @@ class Terminal extends _$Terminal {
     _applySessionUpdate(sessionId, (s) => s.copyWith(selectedAgentId: agentId));
   }
 
+  void setWorkspaceActivity(
+    String id, {
+    int? stagedCards,
+    int? queuedCount,
+    bool? hasShellWork,
+  }) {
+    _applySessionUpdate(
+      id,
+      (s) => s.copyWith(
+        stagedCards: stagedCards,
+        queuedCount: queuedCount,
+        hasShellWork: hasShellWork,
+      ),
+    );
+  }
+
   void setDraft(String sessionId, String text) {
     final session = state.sessions.where((s) => s.id == sessionId).firstOrNull;
     if (session == null || session.draft == text) return;
@@ -309,7 +326,13 @@ class Terminal extends _$Terminal {
     if (session.workingDirectory == path) return;
     _applySessionUpdate(
       sessionId,
-      (s) => s.copyWith(workingDirectory: path, clearAcpSession: true),
+      (s) => s.copyWith(
+        workingDirectory: path,
+        clearAcpSession: true,
+        stagedCards: 0,
+        queuedCount: 0,
+        hasShellWork: false,
+      ),
     );
     await _disconnect(sessionId);
     _applySessionUpdate(
@@ -837,13 +860,11 @@ class Terminal extends _$Terminal {
     required bool first,
     required bool local,
   }) async {
-    if (!first) return prompt;
+    if (!first || local) return prompt;
     await ref.read(profileProvider.notifier).ready;
     if (!ref.mounted) return prompt;
     final profile = ref.read(profileProvider).activeProfile;
-    if (!local &&
-        profile != null &&
-        !session.history.any((m) => m is UserMessage)) {
+    if (profile != null && !session.history.any((m) => m is UserMessage)) {
       prompt = '[System: ${profile.systemPrompt}]\n\n$prompt';
     }
     final context = _previousConversation[session.id];
@@ -882,53 +903,16 @@ class Terminal extends _$Terminal {
     final isAgentCommand =
         agentCommand != null && session.agentCommands.contains(agentCommand);
 
-    if (input.startsWith('/') && !isAgentCommand) {
+    if (hand == null &&
+        adapter is! LocalShellAdapter &&
+        input.startsWith('/') &&
+        !isAgentCommand) {
       final parts = input.split(' ');
       final cmd = parts.first.toLowerCase();
-      final argsStr = parts.length > 1
-          ? input.substring(cmd.length).trim()
-          : '';
-
       switch (cmd) {
-        case '/connect':
-          await createSession('Remote ($argsStr)', command: argsStr);
-          return true;
-
         case '/new':
           // Start a new chat
           await createSession('New Session');
-          return true;
-
-        case '/init':
-          // Create AGENTS.md
-          final result = await ToolExecutor.execute(
-            'write_file',
-            {
-              'path': 'AGENTS.md',
-              'content':
-                  '# Agent Instructions\n\n'
-                  'This file contains instructions for AI agents working in this codebase.\n'
-                  '1. Always run tests after changes.\n'
-                  '2. Follow the existing project structure.\n'
-                  '3. Use descriptive commit messages.\n',
-            },
-            workingDirectory:
-                session.workingDirectory ?? Directory.current.path,
-          );
-          _applySessionUpdate(
-            currentId,
-            (s) => s.copyWith(
-              history: [
-                ...s.history,
-                SystemMessage(
-                  id: const Uuid().v4(),
-                  timestamp: DateTime.now(),
-                  text: result,
-                  type: StatusType.info,
-                ),
-              ],
-            ),
-          );
           return true;
 
         case '/review':
@@ -945,61 +929,13 @@ class Terminal extends _$Terminal {
           // Don't return, let it continue to prompt execution below
           break;
 
-        case '/feedback':
-          // Send logs (Simulated)
-          _applySessionUpdate(
-            currentId,
-            (s) => s.copyWith(
-              history: [
-                ...s.history,
-                SystemMessage(
-                  id: const Uuid().v4(),
-                  timestamp: DateTime.now(),
-                  text:
-                      'Feedback and logs have been sent to the developers. Thank you!',
-                  type: StatusType.info,
-                ),
-              ],
-            ),
-          );
-          return true;
-
-        case '/mcp':
-          // List MCP tools
-          // For now, these are hardcoded in ToolExecutor, but we list them here.
-          final tools = [
-            'edit_file (write_file)',
-            'read_file',
-            'list_files (ls)',
-            'run_command (bash)',
-          ];
-          _applySessionUpdate(
-            currentId,
-            (s) => s.copyWith(
-              history: [
-                ...s.history,
-                SystemMessage(
-                  id: const Uuid().v4(),
-                  timestamp: DateTime.now(),
-                  text: 'Available Tools:\n- ${tools.join('\n- ')}',
-                  type: StatusType.info,
-                ),
-              ],
-            ),
-          );
-          return true;
-
         case '/help':
           final helpText =
               '📋 Available Commands:\n\n'
               'Slash Commands:\n'
-              '  /connect <agent>  Connect to an agent (claude, codex, local)\n'
               '  /new              Start a new empty session\n'
-              '  /init             Create AGENTS.md with instructions\n'
               '  /review           Ask agent to review current changes\n'
               '  /compact          Summarize conversation to save context\n'
-              '  /mcp              List available tools\n'
-              '  /feedback         Send feedback/logs\n'
               '  /help             Show this help\n\n'
               'Context Mentions:\n'
               '  @filename         Add file contents to context\n'
@@ -1009,7 +945,7 @@ class Terminal extends _$Terminal {
               '  @git:status       Add git status\n'
               '  @git:log          Add last 10 commits\n\n'
               'Shell Commands:\n'
-              '  !<command>        Execute shell command immediately\n\n'
+              '  Open Terminal with ⌘` to run local commands.\n\n'
               '💡 Tip: Select a profile in the sidebar to customize agent behavior';
 
           _applySessionUpdate(
@@ -1030,83 +966,10 @@ class Terminal extends _$Terminal {
       }
     }
 
-    // Bang commands - Run user provided shell commands
-    // Tip: You can run any shell command from Codex using ! (e.g. !ls)
-    if (input.startsWith('!')) {
-      final cmd = input.substring(1).trim();
-
-      // Echo user input
-      _applySessionUpdate(
-        currentId,
-        (s) => s.copyWith(
-          history: [
-            ...s.history,
-            UserMessage(
-              id: const Uuid().v4(),
-              timestamp: DateTime.now(),
-              text: input,
-            ),
-          ],
-        ),
-      );
-
-      // Run command
-      try {
-        final workingDirectory =
-            session.workingDirectory ?? Directory.current.path;
-
-        // Show processing state
-        _applySessionUpdate(
-          currentId,
-          (s) => s.copyWith(statusMessage: 'Running: $cmd...'),
-        );
-
-        final result = await ToolExecutor.execute('run_command', {
-          'command': cmd,
-        }, workingDirectory: workingDirectory);
-
-        final isError =
-            result.startsWith('Error:') || result.startsWith('Exit code:');
-
-        _applySessionUpdate(
-          currentId,
-          (s) => s.copyWith(
-            history: [
-              ...s.history,
-              SystemMessage(
-                id: const Uuid().v4(),
-                timestamp: DateTime.now(),
-                text: result,
-                type: isError ? StatusType.error : StatusType.info,
-              ),
-            ],
-            clearStatus: true,
-          ),
-        );
-      } catch (e) {
-        _applySessionUpdate(
-          currentId,
-          (s) => s.copyWith(
-            history: [
-              ...s.history,
-              SystemMessage(
-                id: const Uuid().v4(),
-                timestamp: DateTime.now(),
-                text: 'Failed to execute command: $e',
-                type: StatusType.error,
-              ),
-            ],
-            clearStatus: true,
-          ),
-        );
-      }
-      return true;
-    }
-
     // Context Injection for @file mentions
 
     if (hand?.demo == true && adapter is! DemoAgentAdapter) return false;
-    if (adapter is! DemoAgentAdapter) {
+    if (adapter is! DemoAgentAdapter && adapter is! LocalShellAdapter) {
       promptText = await resolvePrompt(promptText, session.workingDirectory);
     }
 
@@ -1124,6 +987,7 @@ class Terminal extends _$Terminal {
             text: displayText ?? input,
             imagePaths: imagePaths,
             hand: hand,
+            simulated: adapter is DemoAgentAdapter,
             activeRules: activeRules,
           ),
         ],
@@ -1168,7 +1032,7 @@ class Terminal extends _$Terminal {
           promptText,
           session,
           first: true,
-          local: adapter is LocalShellAdapter,
+          local: adapter is LocalShellAdapter || adapter is DemoAgentAdapter,
         );
         if (!current()) return false;
         final result = await adapter.prompt(finalPrompt, images: images);
@@ -1274,7 +1138,14 @@ class Terminal extends _$Terminal {
     const maxChars = 16000;
     var remaining = maxChars;
     final lines = <String>[];
-    for (final message in history.reversed) {
+    // Demo exchanges are local examples and must not be replayed to an agent.
+    final real = <ChatMessage>[];
+    var simulated = false;
+    for (final m in history) {
+      if (m is UserMessage) simulated = m.simulated;
+      if (!simulated) real.add(m);
+    }
+    for (final message in real.reversed) {
       final line = switch (message) {
         UserMessage(:final text) => 'User: $text',
         AgentMessage(:final text) => 'Agent: $text',

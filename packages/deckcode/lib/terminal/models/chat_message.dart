@@ -120,6 +120,7 @@ class UserMessage extends ChatMessage {
   final List<String> imagePaths;
   final PlayedHand? hand;
   final int activeRules;
+  final bool simulated;
 
   const UserMessage({
     required super.id,
@@ -128,6 +129,7 @@ class UserMessage extends ChatMessage {
     this.imagePaths = const [],
     this.hand,
     this.activeRules = 0,
+    this.simulated = false,
   });
 
   @override
@@ -137,6 +139,7 @@ class UserMessage extends ChatMessage {
     'timestamp': timestamp.toIso8601String(),
     'text': text,
     'imagePaths': imagePaths,
+    if (simulated) 'simulated': true,
     if (hand != null) 'hand': hand!.toJson(),
     if (activeRules > 0) 'activeRules': activeRules,
   };
@@ -148,6 +151,9 @@ class UserMessage extends ChatMessage {
       text: json['text'] as String,
       imagePaths:
           (json['imagePaths'] as List<dynamic>?)?.cast<String>() ?? const [],
+      simulated:
+          json['simulated'] == true ||
+          PlayedHand.fromJson(json['hand'])?.demo == true,
       hand: PlayedHand.fromJson(json['hand']),
       activeRules: json['activeRules'] as int? ?? 0,
     );
@@ -160,6 +166,7 @@ class UserMessage extends ChatMessage {
       text: text ?? this.text,
       imagePaths: imagePaths ?? this.imagePaths,
       hand: hand,
+      simulated: simulated,
       activeRules: activeRules,
     );
   }

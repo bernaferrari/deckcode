@@ -1,3 +1,4 @@
+import '../terminal/close_session.dart';
 import 'package:deckcode/theme/deck_button.dart';
 import 'dart:async';
 
@@ -484,7 +485,7 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
       case 'rename':
         _startRename();
       case 'close':
-        ref.read(terminalProvider.notifier).closeSession(widget.session.id);
+        requestCloseSession(ref, widget.session.id);
     }
   }
 
@@ -583,9 +584,7 @@ class _SessionRowState extends ConsumerState<_SessionRow> {
                   size: 12,
                   onTap: () {
                     HapticFeedback.lightImpact();
-                    ref
-                        .read(terminalProvider.notifier)
-                        .closeSession(session.id);
+                    requestCloseSession(ref, session.id);
                   },
                 )
               else

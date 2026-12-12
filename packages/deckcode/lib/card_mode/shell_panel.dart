@@ -8,8 +8,7 @@ import 'card_hand.dart';
 import 'card_visuals.dart';
 import 'shell_provider.dart';
 
-/// The terminal at the side of the table. Any finished command can be pinned
-/// to the hand as a Context card, or handed to the agent when it fails.
+/// The terminal at the side of the table. Stage output for review before sending it.
 class ShellPanel extends ConsumerStatefulWidget {
   final FocusNode focusNode;
   final ValueChanged<ShellEntry> onPin;
@@ -31,7 +30,6 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
 
   final _input = TextEditingController();
   final _scroll = ScrollController();
-  final _pinned = <int>{};
   int _historyIndex = -1;
   String _pendingInput = '';
 
@@ -267,8 +265,8 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Run anything. Pin the output to your hand and it plays as context; '
-            'when a command fails, hand it to the agent.',
+            'Commands run on your Mac, even in Demo. Add output to your hand '
+            'or choose Prepare fix after a failed command.',
             style: AppType.sans(
               size: 12,
               height: 1.5,
@@ -286,7 +284,6 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
 
   Widget _buildEntry(ShellEntry entry) {
     final output = entry.output.trimRight();
-    final pinned = _pinned.contains(entry.id);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -358,18 +355,13 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
                 ),
                 const Spacer(),
                 TableLink(
-                  label: pinned ? 'Pinned' : 'Pin to hand',
+                  label: 'Add to hand',
                   size: 11.5,
-                  onTap: pinned
-                      ? null
-                      : () {
-                          setState(() => _pinned.add(entry.id));
-                          widget.onPin(entry);
-                        },
+                  onTap: () => widget.onPin(entry),
                 ),
                 if (entry.failed)
                   TableLink(
-                    label: 'Ask agent to fix',
+                    label: 'Prepare fix',
                     size: 11.5,
                     onTap: () => widget.onAskAgent(entry),
                   ),

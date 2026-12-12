@@ -68,6 +68,31 @@ class _FakeTerminal extends Terminal {
     if (turn case final t? when !t.isCompleted) t.complete(false);
   }
 
+  void connectAs(String id) {
+    state = state.copyWith(
+      sessions: [activeSession.copyWith(acpAgentKey: id, selectedAgentId: id)],
+    );
+  }
+
+  void addSamplePass() {
+    state = state.copyWith(
+      sessions: [
+        activeSession.copyWith(
+          history: [
+            ...activeSession.history,
+            ToolCallMessage(
+              id: 'sample',
+              timestamp: DateTime.now(),
+              toolName: 'flutter test',
+              callId: 'pass',
+              status: ToolCallStatus.completed,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   void finishTurn({String? answer}) {
     if (answer != null) {
       final session = activeSession;
@@ -212,6 +237,52 @@ void main() {
     await tester.pump();
     expect(terminal.prompts.single, contains('@git:staged'));
     expect(terminal.prompts.single, contains('Review the current changes'));
+    terminal.finishTurn();
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('resuming with a different picker requires confirmation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1180, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: const CardModeScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    table.dismissPractice();
+    terminal.connectAs('fixture');
+    final work = table.playCustomPrompt('now');
+    await tester.pump();
+    await table.playCustomPrompt('later');
+    expect(terminal.activeSession.queuedCount, 1);
+    table.selectAgent('demo');
+    terminal.finishTurn();
+    await tester.pump();
+    await work;
+    for (final action in ['Cancel', 'Switch and send']) {
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Resume queue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Switch to fixture?'), findsOneWidget);
+      expect(terminal.prompts, hasLength(1));
+      await tester.tap(find.text(action));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(state().selectedAgentId, 'fixture');
+    expect(terminal.prompts.last, contains('later'));
+    expect(terminal.activeSession.queuedCount, 0);
     terminal.finishTurn();
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
@@ -442,6 +513,53 @@ void main() {
     expect(state().hand.length, lessThanOrEqualTo(Dealer.maxHandSize));
   });
 
+  test('simulated passes never change the real goal', () async {
+    await table.reload();
+    table.debugSetRepo(
+      const RepoSnapshot(
+        isGitRepo: true,
+        changedFileCount: 1,
+        branch: 'main',
+        head: 'before',
+      ),
+    );
+    final goal = state().goal!;
+    final work = table.playCustomPrompt('test this');
+    await settle();
+    terminal.addSamplePass();
+    terminal.finishTurn();
+    await work;
+    expect(state().goal, same(goal));
+    expect(state().progress.verifiedHands, 0);
+    expect(state().hand.any((c) => c.source == CardSource.loot), isTrue);
+    table.selectAgent('fixture');
+    expect(state().hand.any((c) => c.source == CardSource.loot), isFalse);
+  });
+
+  test('changing the picker pauses work targeted at another agent', () async {
+    terminal.connectAs('fixture');
+    final work = table.playCustomPrompt('now');
+    await settle();
+    await table.playCustomPrompt('later');
+    final queued = state().queue.single;
+    expect(queued.destination, 'fixture');
+    table.selectAgent('demo');
+    terminal.finishTurn();
+    await work;
+    table.resumeQueue();
+    await table.sendQueuedNow(queued.id);
+    await settle();
+    expect(terminal.prompts, hasLength(1));
+    expect(state().queue.single.id, queued.id);
+    expect(state().queuePaused, isTrue);
+    table.selectAgent('fixture');
+    table.resumeQueue();
+    await settle();
+    expect(terminal.prompts.last, contains('later'));
+    terminal.finishTurn();
+    await settle();
+  });
+
   test('a goal run keeps going, pauses, resumes, and stops', () async {
     await table.reload();
     expect(state().goal, isNull);
@@ -455,6 +573,9 @@ void main() {
     );
     expect(state().goal, isNotNull);
 
+    await table.startGoal();
+    expect(terminal.prompts, isEmpty);
+    terminal.connectAs('fixture');
     final firstTurn = table.startGoal();
     await settle();
     expect(terminal.prompts.single, contains('Goal: '));

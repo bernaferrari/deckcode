@@ -129,7 +129,12 @@ class _ScorePanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Chips this session', style: faint),
+            Text(
+              hands.first.$1.simulated
+                  ? 'Demo chips · simulated'
+                  : 'Chips this session',
+              style: faint,
+            ),
             const SizedBox(height: 2),
             Text(
               '$total',
