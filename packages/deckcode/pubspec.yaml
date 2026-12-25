@@ -3,7 +3,7 @@ description: Repeatable, verified workflows for any coding agent.
 
 publish_to: 'none'
 
-version: 2.0.0+5
+version: 1.3.0+5
 resolution: workspace
 
 environment:
