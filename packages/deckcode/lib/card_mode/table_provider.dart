@@ -1,3 +1,4 @@
+import 'check_command.dart' show checkKey;
 import '../app/settings_provider.dart';
 import 'pending_work.dart';
 export 'pending_work.dart';
@@ -90,6 +91,9 @@ class CardTableState {
   final RepoSnapshot repoSnapshot;
   final List<QueuedPlay> queue;
 
+  /// The steps of the current workflow that have not finished.
+  final QueuedPlay? running;
+
   /// Stopping a turn holds the queue until the user resumes it.
   final bool queuePaused;
 
@@ -115,6 +119,7 @@ class CardTableState {
     this.repoSnapshot = const RepoSnapshot(),
     this.queue = const [],
     this.queuePaused = false,
+    this.running,
     this.goalRun,
     this.freshCardIds = const {},
     this.goal,
@@ -164,6 +169,8 @@ class CardTableState {
     RepoSnapshot? repoSnapshot,
     List<QueuedPlay>? queue,
     bool? queuePaused,
+    QueuedPlay? running,
+    bool clearRunning = false,
     GoalRun? goalRun,
     bool clearGoalRun = false,
     Set<String>? freshCardIds,
@@ -195,6 +202,7 @@ class CardTableState {
       selectedAgentId: selectedAgentId ?? this.selectedAgentId,
       repoSnapshot: repoSnapshot ?? this.repoSnapshot,
       queue: queue ?? this.queue,
+      running: clearRunning ? null : (running ?? this.running),
       queuePaused:
           (queue ?? this.queue).isNotEmpty && (queuePaused ?? this.queuePaused),
       goalRun: clearGoalRun ? null : (goalRun ?? this.goalRun),
@@ -277,12 +285,17 @@ class CardTableNotifier extends Notifier<CardTableState>
       if (old != null &&
           (!listEquals(old.slotIds, next.slotIds) ||
               old.queue != next.queue ||
+              old.running != next.running ||
               old.isExecuting != next.isExecuting)) {
         ref
             .read(terminalProvider.notifier)
             .setWorkspaceActivity(
               workspace.id,
-              pending: PendingWork(slots: next.slotCards, queue: next.queue),
+              pending: PendingWork(
+                slots: next.slotCards,
+                queue: next.queue,
+                running: next.running,
+              ),
               agentRunning: next.isExecuting,
             );
       }
@@ -1232,7 +1245,10 @@ class CardTableNotifier extends Notifier<CardTableState>
       state = state.copyWith(queuePaused: true);
     }
     final demo = play.agentId == 'demo';
-    if (!demo && ok && report.passedCommands.contains(state.failure?.command)) {
+    if (state.failure case final failure?
+        when !demo &&
+            ok &&
+            report.passedCommands.contains(checkKey(failure.command))) {
       state = state.copyWith(clearFailure: true);
     }
 

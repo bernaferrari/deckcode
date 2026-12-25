@@ -55,7 +55,10 @@ class CardReceipt extends StatelessWidget {
       if (reads > 0) '$reads ${reads == 1 ? 'read' : 'reads'}',
       if (report.edits > 0)
         '${report.edits} ${report.edits == 1 ? "edit" : "edits"}',
-      if (report.verified && !stopped) 'Checks passed',
+      if (report.verified && !stopped)
+        'Checks passed'
+      else if (hand.check && !stopped && !report.checkFailed)
+        'No check recorded',
       if (report.hasReview)
         'Reviewed ${report.reviewedFiles.length} '
             '${report.reviewedFiles.length == 1 ? "file" : "files"}'
@@ -65,6 +68,7 @@ class CardReceipt extends StatelessWidget {
           report.edits == 0 &&
           !report.verified &&
           !report.claimedReview &&
+          !hand.check &&
           !failed)
         if (report.answered) 'Answer ready' else 'No result',
     ];

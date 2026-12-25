@@ -67,7 +67,7 @@ class _Reader extends StatelessWidget {
               const SizedBox(width: 7),
             ],
             Text(
-              (skill ? 'Skill' : CardVisuals.suitRole(card.suit)).toUpperCase(),
+              (skill ? 'Skill' : cardRole(card)).toUpperCase(),
               style: AppType.sans(
                 size: 10,
                 weight: FontWeight.w700,

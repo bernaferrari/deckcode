@@ -143,11 +143,43 @@ mixin _PlayQueue on Notifier<CardTableState> {
   /// Stops the agent. Anything queued waits until [resumeQueue].
   Future<void> cancelExecution() async {
     pauseGoal(because: 'You stopped it');
+    _holdRest();
     state = state.copyWith(queuePaused: state.queue.isNotEmpty);
     await _interrupt();
   }
 
+  /// Puts the unfinished steps of the current workflow at the front of the
+  /// paused queue. [afterCurrent] drops the step a new message replaces.
+  void _holdRest({bool afterCurrent = false}) {
+    final running = state.running;
+    if (running == null) return;
+    final rest = afterCurrent
+        ? _rest(running, WorkflowPlan.of(running.cards), 1)
+        : running;
+    state = state.copyWith(clearRunning: true);
+    if (rest != null) _keepUnsent(rest);
+  }
+
+  /// [play] from step [from] on, or null when nothing is left.
+  QueuedPlay? _rest(QueuedPlay play, WorkflowPlan plan, int from) {
+    final steps = plan.steps;
+    if (from >= steps.length) return null;
+    if (from == 0) return play;
+    return QueuedPlay(
+      id: play.id,
+      branch: play.branch,
+      cards: [...plan.contextCards, ...steps.skip(from)],
+      finished: [...play.finished, ...steps.take(from)],
+      jokers: play.jokers,
+      note: play.note,
+      agent: play.agent,
+      agentId: play.agentId,
+      savedAgentName: play.savedAgentName,
+    );
+  }
+
   Future<void> _steer(QueuedPlay play) async {
+    _holdRest(afterCurrent: true);
     if (await _interrupt()) await _run(play, steered: true);
   }
 
@@ -248,7 +280,7 @@ mixin _PlayQueue on Notifier<CardTableState> {
       }
     } finally {
       if (current()) {
-        state = state.copyWith(isExecuting: false);
+        state = state.copyWith(isExecuting: false, clearRunning: true);
         _afterTurn(play, since: since, ok: ok, turn: turn);
         if (!ok && state.queue.isNotEmpty) {
           state = state.copyWith(queuePaused: true);
@@ -301,26 +333,18 @@ mixin _PlayQueue on Notifier<CardTableState> {
 
       if (play.branch != null && !await _stillOnBranch(play)) {
         if (!current()) return false;
-        _keepUnsent(
-          i == 0
-              ? play
-              : QueuedPlay(
-                  id: play.id,
-                  branch: play.branch,
-                  cards: [...plan.contextCards, ...stepsToRun.skip(i)],
-                  finished: plan.before(stepsToRun[i]),
-                  jokers: play.jokers,
-                  note: play.note,
-                  agent: play.agent,
-                  agentId: play.agentId,
-                  savedAgentName: play.savedAgentName,
-                ),
-        );
+        _keepUnsent(_rest(play, plan, i)!);
         await refreshRepoRadar();
         return false;
       }
       if (!current()) return false;
       final stepCard = stepsToRun[i];
+      // One request can simply be sent again. A workflow keeps its place.
+      final rest = _rest(play, plan, i);
+      final multi = stepsToRun.length + play.finished.length > 1;
+      if (multi && !play.id.startsWith('checkout_')) {
+        state = state.copyWith(running: rest);
+      }
       final stopwatch = Stopwatch()..start();
       _updateStep(
         i,
@@ -359,12 +383,15 @@ mixin _PlayQueue on Notifier<CardTableState> {
           name: stepCard.title,
           card: stepCard.title,
           demo: play.agentId == 'demo',
+          check: runsChecks(stepCard),
         ),
       );
       stopwatch.stop();
       if (!current()) return false;
       final report = _reportSince(stepStart);
-      final passed = ok && !report.checkFailed;
+      // A test step that shows no passing test has not done its job.
+      final unchecked = !shell && runsChecks(stepCard) && !report.verified;
+      final passed = ok && !report.checkFailed && !unchecked;
       final secs = (stopwatch.elapsedMilliseconds / 1000).toStringAsFixed(1);
       _updateStep(
         i,
@@ -373,26 +400,22 @@ mixin _PlayQueue on Notifier<CardTableState> {
               ? CardExecutionStatus.completed
               : CardExecutionStatus.failed,
           elapsed: stopwatch.elapsed,
-          resultBadge: passed ? '${secs}s' : 'FAIL',
+          resultBadge: passed
+              ? '${secs}s'
+              : ok && !report.checkFailed
+              ? 'NO CHECK'
+              : 'FAIL',
         ),
       );
-      if (!ok) return false;
+      if (!ok) {
+        _holdRest();
+        return false;
+      }
       if (i + 1 < stepsToRun.length && !shell) {
-        if (report.askedQuestion || report.checkFailed) {
-          final remaining = QueuedPlay(
-            id: play.id,
-            branch: play.branch,
-            savedAgentName: play.savedAgentName,
-            cards: [...plan.contextCards, ...stepsToRun.skip(i + 1)],
-            finished: plan.before(stepsToRun[i + 1]),
-            jokers: play.jokers,
-            note: play.note,
-            agent: play.agent,
-            agentId: play.agentId,
-          );
+        if (report.askedQuestion || !passed) {
+          _keepUnsent(_rest(play, plan, i + 1)!);
           state = state.copyWith(
-            queue: [remaining, ...state.queue],
-            queuePaused: true,
+            clearRunning: true,
             playedSteps: state.playedSteps.take(i + 1).toList(),
           );
           return true;

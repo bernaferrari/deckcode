@@ -93,7 +93,7 @@ class _FakeTerminal extends Terminal {
     );
   }
 
-  void finishTurn({String? answer}) {
+  void finishTurn({String? answer, bool ok = true}) {
     if (answer != null) {
       final session = activeSession;
       state = state.copyWith(
@@ -112,7 +112,7 @@ class _FakeTerminal extends Terminal {
         ],
       );
     }
-    turn!.complete(true);
+    turn!.complete(ok);
   }
 }
 
@@ -676,6 +676,83 @@ void main() {
     table.resumeQueue();
     await settle();
     expect(terminal.prompts.last, contains('reported in "Find Bugs" above'));
+  });
+
+  group('an interrupted workflow keeps its place', () {
+    Future<void> start() async {
+      for (final id in ['diamonds_bugs', 'spades_fix', 'diamonds_tests']) {
+        table.pullCard(fullDeck.firstWhere((c) => c.id == id));
+        table.toggleCardSelection(id);
+      }
+      unawaited(table.playSelectedHand(note: 'Keep the API'));
+      await settle();
+      terminal.finishTurn();
+      await settle();
+      await settle();
+      expect(terminal.prompts, hasLength(2));
+    }
+
+    void expectHeld(List<String> ids) {
+      final held = state().queue.single;
+      expect(held.cards.map((c) => c.id), ids);
+      expect(held.finished.first.id, 'diamonds_bugs');
+      expect(held.note, 'Keep the API');
+      expect(state().queuePaused, isTrue);
+      expect(state().running, isNull);
+    }
+
+    test('when the agent fails', () async {
+      await start();
+      terminal.finishTurn(ok: false);
+      await settle();
+      expectHeld(['spades_fix', 'diamonds_tests']);
+      table.resumeQueue();
+      await settle();
+      expect(terminal.prompts.last, contains('reported in "Find Bugs" above'));
+    });
+
+    test('when stopped', () async {
+      await start();
+      await table.cancelExecution();
+      await settle();
+      expectHeld(['spades_fix', 'diamonds_tests']);
+    });
+
+    test('when a new message replaces the step', () async {
+      await start();
+      unawaited(table.playCustomPrompt('Fix it another way', steer: true));
+      await settle();
+      await settle();
+      expectHeld(['diamonds_tests']);
+      expect(terminal.prompts.last, contains('Fix it another way'));
+    });
+
+    test('when the app quits mid-step', () async {
+      await start();
+      final saved = PendingWork.restore(
+        terminal.activeSession.pending.toJson(),
+      );
+      expect(saved.queue.single.cards.map((c) => c.id), [
+        'spades_fix',
+        'diamonds_tests',
+      ]);
+      expect(terminal.activeSession.queuedCount, 0);
+    });
+  });
+
+  test('a test step without a passing test holds the rest', () async {
+    for (final id in ['diamonds_tests', 'hearts_pr']) {
+      table.pullCard(fullDeck.firstWhere((c) => c.id == id));
+      table.toggleCardSelection(id);
+    }
+    unawaited(table.playSelectedHand());
+    await settle();
+    terminal.finishTurn(answer: 'All good.');
+    await settle();
+    await settle();
+    expect(terminal.prompts, hasLength(1));
+    expect(state().playedSteps.single.resultBadge, 'NO CHECK');
+    expect(state().queue.single.cards.single.id, 'hearts_pr');
   });
 
   test('cards can be picked while the agent works', () async {

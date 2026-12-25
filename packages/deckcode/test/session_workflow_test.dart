@@ -364,6 +364,7 @@ void main() {
         isGitRepo: true,
         head: 'before',
         changedFileCount: 1,
+        changedFiles: ['a.dart'],
       );
       final goal = GoalEngine.goalOptions(repo).first;
       final reviewed = GoalEngine.checkTurn(

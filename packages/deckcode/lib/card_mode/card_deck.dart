@@ -707,9 +707,17 @@ bool changesCode(PromptCard card) =>
     card.id != 'spades_arch' &&
     (card.suit == CardSuit.spades || card.id == 'hearts_ui');
 
-/// The card runs something that can pass or fail, rather than reading.
+final _asksForCheck = RegExp(
+  r'\b(?:tests?|lint(?:er)?|analy[sz]er?|type-?check)\b',
+  caseSensitive: false,
+);
+
+/// The card runs something that can pass or fail, rather than reading. A
+/// card of your own counts when its prompt asks for a test or analyzer.
 bool runsChecks(PromptCard card) =>
-    card.role == CardRole.verify && stepPhase(card) == 3;
+    card.role == CardRole.verify &&
+    stepPhase(card) == 3 &&
+    _asksForCheck.hasMatch(card.prompt);
 
 /// The card looks for problems and reports them.
 bool findsProblems(PromptCard card) =>
@@ -720,14 +728,18 @@ bool findsProblems(PromptCard card) =>
 String? stepHandoff(PromptCard step, List<PromptCard> previous) {
   if (previous.isEmpty) return null;
   final last = previous.last;
-  final report = previous.lastWhere(findsProblems, orElse: () => last);
   final change = previous.lastWhere(changesCode, orElse: () => last);
-  if (changesCode(step) &&
-      findsProblems(report) &&
-      previous.indexOf(report) >= previous.indexOf(change)) {
-    return 'This continues the workflow. Work from the problems reported in '
-        '"${report.title}" above: confirm each one, then fix it. If it '
-        'reported none, say so and change nothing.';
+  if (changesCode(step)) {
+    // Every review since the last change, not only the latest one.
+    final reports = previous
+        .skip(changesCode(change) ? previous.indexOf(change) + 1 : 0)
+        .where(findsProblems)
+        .map((c) => '"${c.title}"');
+    if (reports.isNotEmpty) {
+      return 'This continues the workflow. Work from the problems reported '
+          'in ${reports.join(' and ')} above: confirm each one, then fix it. '
+          'If there were none, say so and change nothing.';
+    }
   }
   if (step.role == CardRole.verify && changesCode(change)) {
     return 'This continues the workflow. Check the changes made in '

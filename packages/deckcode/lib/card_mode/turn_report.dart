@@ -1,4 +1,6 @@
 import '../terminal/models/chat_message.dart';
+import 'check_command.dart';
+export 'check_command.dart' show looksLikeVerification, toolCommand;
 
 /// What a tool call did, read from its title.
 enum ToolKind { read, edit, run, search, other }
@@ -28,51 +30,16 @@ ToolKind toolKindOf(String toolName) {
   return ToolKind.other;
 }
 
-// Accept a check invocation, including the command label emitted by ACP tools.
-final _toolPrefix = RegExp(
-  r'^(?:run_command|bash|shell|terminal|exec_command)\s*[·:]\s*',
-  caseSensitive: false,
-);
-String toolCommand(String title) {
-  final command = title.trim().replaceFirst(_toolPrefix, '');
-  return command.length >= 2 && command.startsWith("`") && command.endsWith("`")
-      ? command.substring(1, command.length - 1)
-      : command;
-}
-
-final _verifyCommand = RegExp(
-  r'^(?:(?:flutter|dart)\s+(?:test|analyze|build)|cargo\s+(?:test|check|clippy|build)|go\s+(?:test|vet|build)|'
-  r'(?:python3?\s+-m\s+)?(?:pytest|unittest)|(?:npx\s+)?(?:jest|vitest|tsc|eslint)|'
-  r'(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|check|typecheck|build)|'
-  r'(?:make|gradle|\./gradlew)\s+(?:test|lint|check|build)|(?:swift|xcodebuild)\s+test)(?:\s|$)',
-);
-// Only && propagates failure from every step. Keep the original command
-// as the retry key, including the directory where the check ran.
-final _changeDirectory = RegExp(
-  r"""^cd[ \t]+(?:--[ \t]+)?(?:[^\s'";&|]+|'[^']+'|"[^"]+")$""",
-);
-final _notACheck = RegExp(
-  r'[;|\r\n]|\s(?:--help|-h|--version|--listTests|--collect-only|--dry-run)(?:\s|$)',
-);
-bool looksLikeVerification(String title) {
-  final command = toolCommand(title);
-  if (_notACheck.hasMatch(command)) return false;
-  final steps = command.split('&&').map((step) => step.trim()).toList();
-  for (final (i, step) in steps.indexed) {
-    if (step.contains('&')) return false;
-    if (i < steps.length - 1 && _changeDirectory.hasMatch(step)) continue;
-    if (!_verifyCommand.hasMatch(step)) return false;
-  }
-  return true;
-}
-
 ToolKind activityOf(ToolCallMessage call) => switch (call.kind) {
   'edit' || 'delete' || 'move' => ToolKind.edit,
   'read' => ToolKind.read,
   'search' => ToolKind.search,
   'execute' => ToolKind.run,
   _ =>
-    call.command != null || looksLikeVerification(call.commandOrTitle)
+    call.command != null ||
+            includesCheck(call.toolName) ||
+            changesFiles(call.toolName) ||
+            RegExp(r'^(?:cd|git)\s').hasMatch(toolCommand(call.toolName))
         ? ToolKind.run
         : toolKindOf(call.toolName),
 };
@@ -87,13 +54,11 @@ final _reviewReceipt = RegExp(
   multiLine: true,
   caseSensitive: false,
 );
-final _fileName = RegExp(r'[\w@+.-]*\w\.[A-Za-z]\w{0,9}\b');
-final _readsDiff = RegExp(r'\bgit\b[^;&|]*\s(?:diff|show)\b');
 
-/// File names cited on a review line, without their folders.
+/// Files cited on a review line.
 Set<String> _citedFiles(String text) => {
   for (final receipt in _reviewReceipt.allMatches(text))
-    for (final file in _fileName.allMatches(receipt[1]!)) file[0]!,
+    ...pathsIn(receipt[1]!),
 };
 
 /// What the agent did in one play, read from the transcript.
@@ -137,7 +102,11 @@ class TurnReport {
   });
 
   bool get didWork => edits > 0 || commands > 0;
-  bool get checkFailed => failedCommands.any(looksLikeVerification);
+  bool get checkFailed => failedCommands.any(includesCheck);
+
+  /// The review covered at least one of [files].
+  bool reviewedAny(Iterable<String> files) =>
+      files.any((f) => reviewedFiles.any((r) => samePath(f, r)));
   factory TurnReport.fromHistory(
     Iterable<ChatMessage> history, {
     int since = 0,
@@ -152,7 +121,7 @@ class TurnReport {
     var editedSinceCheck = false;
     // Reading that happened since the last edit: a review of older code
     // says nothing about the code as it is now.
-    final inspected = <String>[];
+    final inspected = <String>{};
     final reviewed = <String>{};
     var claimed = false;
     var lastText = '';
@@ -162,15 +131,18 @@ class TurnReport {
           if (status == ToolCallStatus.running) continue;
           final success = status == ToolCallStatus.completed;
           final kind = activityOf(m);
-          final command = toolCommand(m.commandOrTitle);
+          final command = checkKey(m.commandOrTitle);
           final key = (kind, command);
           if (success) {
             failed.remove(key);
           } else {
             failed[key] = m.commandOrTitle;
           }
-          if (kind == ToolKind.edit && success) {
-            edits++;
+          // A failed command may still have changed something.
+          final shellEdit =
+              kind == ToolKind.run && changesFiles(m.commandOrTitle);
+          if (shellEdit || kind == ToolKind.edit && success) {
+            if (success) edits++;
             // Edits invalidate earlier passes. A failing check stays open
             // until that specific check passes on the changed code.
             results.removeWhere(
@@ -182,11 +154,11 @@ class TurnReport {
             reviewed.clear();
             claimed = false;
           }
-          if (success && kind != ToolKind.edit) {
-            final diff = _readsDiff.hasMatch(command);
-            inspected.add(
-              [m.toolName, command, if (diff) m.output ?? ''].join('\n'),
-            );
+          if (success && kind == ToolKind.read) {
+            inspected.addAll(pathsIn(m.toolName));
+          }
+          if (success && kind == ToolKind.run) {
+            inspected.addAll(filesShown(m.commandOrTitle, m.output));
           }
           if (kind == ToolKind.run) {
             commands++;
@@ -201,11 +173,9 @@ class TurnReport {
           lastText = text;
           if (_reviewReceipt.hasMatch(text)) claimed = true;
           reviewed.addAll(
-            _citedFiles(text).where(
-              (file) => inspected.any(
-                RegExp('(?<![\\w.-])${RegExp.escape(file)}(?!\\w)').hasMatch,
-              ),
-            ),
+            _citedFiles(
+              text,
+            ).where((file) => inspected.any((seen) => samePath(seen, file))),
           );
         default:
           break;

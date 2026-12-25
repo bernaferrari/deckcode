@@ -39,6 +39,9 @@ class RepoSnapshot {
   /// Commits not on the upstream yet, or null with no upstream.
   final int? ahead;
   final List<String> changedFiles;
+
+  /// Files in commits that are not on the upstream yet.
+  final List<String> unpushedFiles;
   final List<String> conflicted;
   final bool apiChanged;
   final List<TodoHit> todos;
@@ -59,6 +62,7 @@ class RepoSnapshot {
     this.deletions = 0,
     this.ahead,
     this.changedFiles = const [],
+    this.unpushedFiles = const [],
     this.conflicted = const [],
     this.apiChanged = false,
     this.todos = const [],
@@ -147,6 +151,7 @@ class RepoRadar {
         git(['rev-parse', '--show-toplevel']),
         git(['diff', '--shortstat', '--', '.']),
         git(['reflog', '-1', '--format=%gs', 'HEAD']),
+        git(['diff', '--name-only', '-z', '@{u}...HEAD', '--', '.']),
       ]);
       if (results[5].exitCode != 0 || results[1].exitCode != 0) {
         return const RepoSnapshot();
@@ -213,6 +218,13 @@ class RepoRadar {
         deletions: delMatch != null ? int.parse(delMatch.group(1)!) : 0,
         ahead: ahead,
         changedFiles: changed,
+        unpushedFiles: results[8].exitCode != 0
+            ? const []
+            : results[8].stdout
+                  .toString()
+                  .split('\x00')
+                  .where((path) => path.isNotEmpty)
+                  .toList(),
         conflicted: conflicted,
         apiChanged: touchesApi(results[4].stdout.toString()),
         todos: parseAddedTodos(() {

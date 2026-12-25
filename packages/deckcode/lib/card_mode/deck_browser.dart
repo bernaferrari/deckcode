@@ -776,7 +776,7 @@ class _Footer extends StatelessWidget {
                                 ),
                                 TextSpan(
                                   text:
-                                      '   ${card.source == CardSource.skill ? 'SKILL' : CardVisuals.suitRole(card.suit).toUpperCase()}',
+                                      '   ${card.source == CardSource.skill ? 'SKILL' : cardRole(card).toUpperCase()}',
                                   style: AppType.sans(
                                     size: 9.5,
                                     weight: FontWeight.w600,

@@ -148,7 +148,7 @@ class _LiftedCardInfo extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  CardVisuals.suitRole(card.suit).toUpperCase(),
+                  cardRole(card).toUpperCase(),
                   style: AppType.sans(
                     size: 10,
                     weight: FontWeight.w700,

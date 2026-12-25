@@ -301,7 +301,7 @@ class CardFace extends StatelessWidget {
         if (sourceTag(card.source) ??
                 (showRole
                     ? (
-                        CardVisuals.suitRole(card.suit).toUpperCase(),
+                        cardRole(card).toUpperCase(),
                         CardVisuals.inkMutedOnStock,
                       )
                     : null)
@@ -386,6 +386,11 @@ class CardFace extends StatelessWidget {
     );
   }
 }
+
+/// What kind of step a card is. Reading for problems and running tests are
+/// both diamonds, but only one of them proves a change works.
+String cardRole(PromptCard card) =>
+    findsProblems(card) ? 'Review' : CardVisuals.suitRole(card.suit);
 
 /// The printed tag for a card that did not come from the starter deck.
 (String, Color)? sourceTag(CardSource source) => switch (source) {

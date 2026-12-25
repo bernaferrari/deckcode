@@ -167,6 +167,7 @@ void main() {
         goal,
         const TurnReport(reviewedFiles: {'a.dart'}),
         ok: true,
+        changedFiles: ['a.dart'],
       );
       expect(goal.doneCount, 1);
 

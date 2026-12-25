@@ -103,18 +103,24 @@ bool _terminalCard(PromptCard card) => card.id.startsWith('shell_');
 class PendingWork {
   final List<PromptCard?> slots;
   final List<QueuedPlay> queue;
-  const PendingWork({this.slots = const [], this.queue = const []});
+
+  /// The rest of the workflow the agent is on, so quitting keeps it.
+  final QueuedPlay? running;
+  const PendingWork({
+    this.slots = const [],
+    this.queue = const [],
+    this.running,
+  });
+  Iterable<QueuedPlay> get _saved =>
+      [?running, ...queue].where((q) => q.recoverable);
   int get selected => slots.whereType<PromptCard>().length;
   bool get canSaveHand =>
       selected > 0 && !slots.whereType<PromptCard>().any(_terminalCard);
-  bool get hasSavedWork => canSaveHand || queue.any((q) => q.recoverable);
+  bool get hasSavedWork => canSaveHand || _saved.isNotEmpty;
   Map<String, dynamic> toJson() => {
     if (canSaveHand)
       'slots': [for (final card in slots) card == null ? null : _encode(card)],
-    'queue': [
-      for (final q in queue)
-        if (q.recoverable) q.toJson(),
-    ],
+    'queue': [for (final q in _saved) q.toJson()],
   };
 
   factory PendingWork.restore(dynamic data) {

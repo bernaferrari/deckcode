@@ -1,3 +1,4 @@
+import 'check_command.dart' show checkKey;
 import 'repo_radar.dart';
 import 'turn_report.dart';
 
@@ -41,6 +42,9 @@ class TableGoal {
   final String? command;
   final Set<String> failedChecks;
 
+  /// Files in the change when the goal was set.
+  final List<String> files;
+
   const TableGoal({
     required this.id,
     required this.title,
@@ -50,6 +54,7 @@ class TableGoal {
     this.startBranch,
     this.command,
     this.failedChecks = const {},
+    this.files = const [],
   });
 
   bool get cleared => checks.every((c) => c.done);
@@ -80,6 +85,7 @@ class TableGoal {
   TableGoal _withChecks(GoalCheckKind kind, bool done, Set<String> failed) {
     return TableGoal(
       failedChecks: failed,
+      files: files,
       id: id,
       title: title,
       why: why,
@@ -183,6 +189,7 @@ abstract final class GoalEngine {
           id: 'goal_land',
           title: 'Review, check and commit',
           why: repo.shortSummary,
+          files: repo.changedFiles,
           startHead: head,
           startBranch: repo.branch,
           checks: const [
@@ -199,6 +206,7 @@ abstract final class GoalEngine {
           id: 'goal_ship',
           title: 'Ship the branch',
           why: '${repo.ahead} commits not pushed',
+          files: repo.unpushedFiles,
           startHead: head,
           startBranch: repo.branch,
           checks: const [
@@ -275,7 +283,8 @@ abstract final class GoalEngine {
     } else if (report.checks.isNotEmpty) {
       g = g.mark(GoalCheckKind.verify, false);
     }
-    if (goal.command case final cmd?) {
+    if (goal.command case final failing?) {
+      final cmd = checkKey(failing);
       if (report.failedCommands.contains(cmd)) {
         g = g.mark(GoalCheckKind.fixCommand, false);
       }
@@ -286,11 +295,7 @@ abstract final class GoalEngine {
     if (!ok) return g;
     if (report.edits > 0) g = g.mark(GoalCheckKind.play);
     // Reading some other file is not a review of this change.
-    if (report.hasReview &&
-        (changedFiles.isEmpty ||
-            changedFiles.any(
-              (path) => report.reviewedFiles.contains(path.split('/').last),
-            ))) {
+    if (report.reviewedAny([...goal.files, ...changedFiles])) {
       g = g.mark(GoalCheckKind.review);
     }
     return g;
@@ -299,7 +304,7 @@ abstract final class GoalEngine {
   static TableGoal checkShell(TableGoal goal, String command, int exitCode) {
     var g = goal;
     if (looksLikeVerification(command)) {
-      g = g.recordCheck(toolCommand(command), exitCode == 0);
+      g = g.recordCheck(checkKey(command), exitCode == 0);
     }
     if (goal.command == command) {
       g = g.mark(GoalCheckKind.fixCommand, exitCode == 0);

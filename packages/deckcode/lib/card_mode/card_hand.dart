@@ -853,7 +853,7 @@ class CardPromptLine extends StatelessWidget {
               ),
             ),
           TextSpan(
-            text: '${CardVisuals.suitRole(card.suit).toUpperCase()}   ',
+            text: '${cardRole(card).toUpperCase()}   ',
             style: AppType.sans(
               size: 9.5,
               weight: FontWeight.w600,

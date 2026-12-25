@@ -88,12 +88,21 @@ class PlayedHand {
 
   final String? card;
   final bool demo;
-  const PlayedHand({required this.name, this.card, this.demo = false});
+
+  /// The step was meant to run a test or analyzer.
+  final bool check;
+  const PlayedHand({
+    required this.name,
+    this.card,
+    this.demo = false,
+    this.check = false,
+  });
 
   Map<String, dynamic> toJson() => {
     'name': name,
     if (card != null) 'card': card,
     if (demo) 'demo': true,
+    if (check) 'check': true,
   };
 
   static PlayedHand? fromJson(Object? json) {
@@ -102,6 +111,7 @@ class PlayedHand {
       name: json['name']?.toString() ?? '',
       card: json['card'] as String?,
       demo: json['demo'] == true,
+      check: json['check'] == true,
     );
   }
 }

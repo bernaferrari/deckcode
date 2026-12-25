@@ -74,6 +74,10 @@ void main() {
         stepHandoff(fix, [bugs]),
         allOf(contains('problems reported in "Find Bugs"'), contains('none')),
       );
+      expect(
+        stepHandoff(fix, [bugs, card('diamonds_security')]),
+        contains('"Find Bugs" and "Security Scan" above'),
+      );
       // A second change follows the first one, not the older report.
       expect(
         stepHandoff(card('spades_refactor'), [bugs, fix]),
@@ -104,6 +108,16 @@ void main() {
       expect(WorkflowPlan.of([tests, fix]).needsCheck, isTrue);
       expect(WorkflowPlan.of([fix, tests]).needsCheck, isFalse);
       expect(WorkflowPlan.of([diff, bugs]).needsCheck, isFalse);
+      PromptCard own(String prompt) => PromptCard(
+        id: 'own',
+        title: 'Mine',
+        prompt: prompt,
+        suit: CardSuit.diamonds,
+        emoji: '',
+        role: CardRole.verify,
+      );
+      expect(WorkflowPlan.of([fix, own('Read it again')]).needsCheck, isTrue);
+      expect(WorkflowPlan.of([fix, own('Run the tests')]).needsCheck, isFalse);
     });
   });
 

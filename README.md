@@ -19,7 +19,7 @@ You ask a coding agent for the same things in the same order: look at the diff, 
 
 1. **Pick up to four cards.** Each card is a prompt. Context cards, such as *Git Diff*, are shared by every step. Every other card is one request.
 2. **Preview.** Read the exact requests before they go out (**⌘⇧P**). If a change has no check after it, the table offers to add one.
-3. **Send.** Steps run one after another. A fix is told to work on what the review before it found. If the agent asks a question or a check fails, the remaining steps wait for you.
+3. **Send.** Steps run one after another. A fix is told to work on what the review before it found. If the agent asks a question, a check fails or a test step shows no passing test, the remaining steps wait for you. They also wait if you stop, quit or the agent fails.
 4. **Save it.** Load the workflow in any project and with any agent. Export it as a `.deck.json` file to share it.
 
 The same project always shows the same cards in the same places. Up to three suggestions come first, based on what is in the repository: a failed command, a merge conflict, changes without tests.
@@ -28,12 +28,12 @@ The same project always shows the same cards in the same places. Up to three sug
 
 Deckcode reads the agent's reported tool calls, not its summary.
 
-- **A check passes** when a test or analyzer command succeeds. Commands that hide their result, such as `flutter test || true`, don't count.
-- **An edit cancels earlier results.** Checks and reviews have to run again on the new code.
+- **A check passes** when a test, lint or analyzer command it recognizes succeeds. Commands that can hide their result, such as `flutter test | tail` or `flutter test || true`, don't count.
+- **An edit cancels earlier results.** That includes common shell edits such as `sed -i` and `git checkout`.
 - **A failed check stays failed** until the same command passes.
-- **A review counts** when the agent names a file and the tool calls show it opened that file or saw it in a diff since the last edit. Otherwise the result says *Review not confirmed*. To complete a goal, the file must also be part of your change.
+- **A review counts** when the agent names a file that it opened, or that appeared in a diff it ran, since the last edit. Otherwise the result says *Review not confirmed*. To complete a goal, the file must also be part of your change.
 
-This shows that the work happened. It can't tell you whether a review was any good. Agents that leave out tool details may have steps that stay unconfirmed.
+This is evidence, not proof. Deckcode relies on what the agent reports and recognizes commands by their text. It can miss an unusual test command or an edit made inside a script, and it can't tell whether a review was any good. Keep your CI.
 
 <p align="center">
   <img src="docs/screenshots/results.png" alt="The checkout demo with three cart totals and a result that reads 1 edit, checks passed">

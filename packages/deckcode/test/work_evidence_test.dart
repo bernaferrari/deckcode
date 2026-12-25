@@ -97,6 +97,14 @@ void main() {
         [read, says('I looked at lib/cart.dart.')],
         [tool('Read lib/shopping_cart.dart'), says(receipt)],
         [tool('Read lib/cart.dart', failed: true), says(receipt)],
+        [tool('Read test/cart.dart'), says(receipt)],
+        [tool('git add lib/cart.dart'), says(receipt)],
+        [tool('ls lib/cart.dart'), says(receipt)],
+        [
+          tool('git diff --stat', output: ' lib/cart.dart | 2 +-'),
+          says(receipt),
+        ],
+        [tool('Read the code'), says('Review completed: Read the code.')],
       ]) {
         expect(report(events).hasReview, isFalse);
       }
@@ -104,7 +112,7 @@ void main() {
     });
 
     test('counts when a named file was read or shown in a diff', () {
-      expect(report([read, says(receipt)]).reviewedFiles, {'cart.dart'});
+      expect(report([read, says(receipt)]).reviewedFiles, {'lib/cart.dart'});
       expect(
         report([
           tool('git diff', output: '+++ b/lib/cart.dart'),
@@ -113,11 +121,15 @@ void main() {
         isTrue,
       );
       expect(
+        report([tool('cd app && cat lib/cart.dart'), says(receipt)]).hasReview,
+        isTrue,
+      );
+      expect(
         report([
-          tool('ls lib', output: 'lib/cart.dart'),
-          says(receipt),
+          tool('Read /work/app/Dockerfile'),
+          says('Review completed: Dockerfile. No issues.'),
         ]).hasReview,
-        isFalse,
+        isTrue,
       );
     });
 
@@ -137,6 +149,8 @@ void main() {
       ).needs(GoalCheckKind.review);
       expect(needs(['lib/cart.dart']), isFalse);
       expect(needs(['lib/total.dart']), isTrue);
+      expect(needs(['app/lib/cart.dart']), isFalse);
+      expect(needs(const []), isTrue, reason: 'no change to compare with');
     });
   });
   test(
@@ -195,10 +209,11 @@ void main() {
       goal,
       const TurnReport(
         verified: true,
-        reviewedFiles: {'a.dart'},
+        reviewedFiles: {'lib/a.dart'},
         passedCommands: ['flutter test'],
       ),
       ok: true,
+      changedFiles: ['lib/a.dart'],
     );
     expect(goal.doneCount, 2);
     goal = GoalEngine.checkTurn(
@@ -298,6 +313,90 @@ void main() {
       isFalse,
     );
     expect(TurnReport.fromHistory([...events, tool(command)]).verified, isTrue);
+  });
+
+  test('common ways to run a check are recognized', () {
+    for (final command in [
+      'flutter test 2>&1',
+      'flutter test > /tmp/out.txt',
+      'npm run test:unit',
+      'pnpm --filter web test',
+      'uv run pytest -v',
+      'CI=1 npm test',
+      'mvn -q test',
+      'dotnet test',
+      'npx playwright test',
+      'fvm flutter test',
+      'bundle exec rspec',
+      './gradlew :app:testDebug',
+      'go test -v ./...',
+    ]) {
+      expect(looksLikeVerification(command), isTrue, reason: command);
+      expect(
+        TurnReport.fromHistory([tool(command, failed: true)]).checkFailed,
+        isTrue,
+        reason: command,
+      );
+    }
+  });
+
+  test('a command that tests nothing is not a check', () {
+    for (final command in [
+      'cargo test --no-run',
+      'pytest --co',
+      'go test -run XXX ./...',
+      'eslint -v',
+      'flutter build macos',
+      'npm run build',
+    ]) {
+      expect(looksLikeVerification(command), isFalse, reason: command);
+    }
+  });
+
+  test('a failure behind a pipe or build still counts as a failure', () {
+    for (final command in [
+      'flutter test 2>&1 | tail -20',
+      'dart format . && flutter test',
+      'flutter build macos',
+    ]) {
+      final report = TurnReport.fromHistory([tool(command, failed: true)]);
+      expect(report.checkFailed, isTrue, reason: command);
+      expect(TurnReport.fromHistory([tool(command)]).verified, isFalse);
+    }
+    expect(
+      TurnReport.fromHistory([tool('ls lib', failed: true)]).checkFailed,
+      isFalse,
+    );
+  });
+
+  test('edits made in the shell cancel earlier passes', () {
+    for (final command in [
+      'sed -i "" s/a/b/ lib/a.dart',
+      'git apply fix.patch',
+      'git checkout -- lib/a.dart',
+      'dart format .',
+      'eslint --fix src',
+      'cat > lib/a.dart <<EOF',
+      'cd app && rm lib/a.dart',
+    ]) {
+      final report = TurnReport.fromHistory([check, tool(command)]);
+      expect(report.verified, isFalse, reason: command);
+      expect(report.edits, 1, reason: command);
+    }
+    for (final command in [
+      'sed -n 1,20p lib/a.dart',
+      'git status',
+      'git commit -m "Fix rm"',
+      'echo done > /tmp/log',
+      'dart format --output=none .',
+      'grep -rn "sed" lib',
+    ]) {
+      expect(
+        TurnReport.fromHistory([check, tool(command)]).verified,
+        isTrue,
+        reason: command,
+      );
+    }
   });
 
   test('only chains that propagate check results count', () {
