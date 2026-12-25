@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 (unreleased)
+## 1.3.0
 
 Deckcode is now about one thing: repeatable, verified workflows for any coding agent. The cards stay. The card game is gone.
 

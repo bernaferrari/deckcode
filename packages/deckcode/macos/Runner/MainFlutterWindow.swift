@@ -3,9 +3,6 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
-    // Before Flutter reads any saved state.
-    Self.migrateFromOldIdentifier()
-
     let flutterViewController = FlutterViewController.init()
     self.contentViewController = flutterViewController
 
@@ -133,22 +130,5 @@ class MainFlutterWindow: NSWindow {
         result(FlutterMethodNotImplemented)
       }
     }
-  }
-
-  /// The app used to be `com.example.simpleCmd`. macOS keeps saved state per
-  /// bundle identifier, so on the first launch under the new one, copy the
-  /// old preferences (sessions, settings, progress) across. Nothing is
-  /// overwritten and the old data is left in place.
-  private static func migrateFromOldIdentifier() {
-    let oldIdentifier = "com.example.simpleCmd"
-    let doneKey = "deckcode.migratedFromSimpleCmd"
-    let defaults = UserDefaults.standard
-    guard !defaults.bool(forKey: doneKey) else { return }
-    if let old = defaults.persistentDomain(forName: oldIdentifier) {
-      for (key, value) in old where defaults.object(forKey: key) == nil {
-        defaults.set(value, forKey: key)
-      }
-    }
-    defaults.set(true, forKey: doneKey)
   }
 }
