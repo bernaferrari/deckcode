@@ -8,7 +8,6 @@ void main() {
   const card = PromptCard(
     id: 'read',
     suit: CardSuit.clubs,
-    rank: CardRank.ace,
     title: 'Read changes',
     prompt: 'Inspect the current diff.',
     emoji: '',
@@ -28,7 +27,6 @@ void main() {
                 context,
                 catalog: fullDeck,
                 inHand: {},
-                discarded: {},
                 onPull: (c) => pulls.add(c.id),
                 onForge: (_) => fail('Unexpected forge'),
               ),
@@ -71,7 +69,6 @@ void main() {
                 context,
                 catalog: [card],
                 inHand: {},
-                discarded: {},
                 onPull: (_) {},
                 onForge: (_) {},
               ),

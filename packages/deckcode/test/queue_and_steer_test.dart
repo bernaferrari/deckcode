@@ -1,7 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:deckcode/card_mode/card_mode_screen.dart';
-import 'package:deckcode/card_mode/table_progress.dart';
-import 'package:deckcode/card_mode/score_panel.dart';
 import 'package:deckcode/card_mode/repo_radar.dart';
 import 'package:deckcode/card_mode/hand_suggestion.dart';
 import 'dart:async';
@@ -178,20 +176,15 @@ void main() {
     expect(state().selectedCardIds[1], cards[4].id);
   });
 
-  test('refills follow deck order and respect exclusions', () {
-    final cards = CardDeck().drawForDeck(
-      starterDecks.first,
-      count: fullDeck.length,
-    );
-    final hand = state().hand;
-    final expected = cards.firstWhere((c) => !hand.contains(c));
-    table.discardCard(hand.last.id);
-    expect(state().hand, contains(expected));
-    expect(state().hand, isNot(contains(hand.last)));
-    expect(
-      CardDeck().drawForDeck(starterDecks.first, count: fullDeck.length),
-      cards,
-    );
+  test('the same project always lays out the same cards', () {
+    final before = state().hand;
+    expect(before, deckOrder(starterDecks.first).take(Dealer.handSize));
+    expect(table.putAway(before[1].id), isTrue);
+    expect(state().hand, isNot(contains(before[1])));
+    expect(state().hand, hasLength(Dealer.handSize));
+    expect(state().hand.first, before.first);
+    table.resetCards();
+    expect(state().hand, before);
   });
 
   test('new conflicts leave the staged prompt alone', () async {
@@ -223,12 +216,6 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     table.dismissPractice();
-    expect(find.byType(ScoreButton), findsOneWidget);
-    container
-        .read(tableProgressProvider.notifier)
-        .replace(state().progress.copyWith(showRewards: false));
-    await tester.pump();
-    expect(find.byType(ScoreButton), findsNothing);
     table.debugSetRepo(
       const RepoSnapshot(
         isGitRepo: true,
@@ -515,30 +502,14 @@ void main() {
     expect(state().hand.length, Dealer.handSize);
   });
 
-  test('draws are free; the deck runs down and the discards reshuffle', () {
-    final startLeft = state().deckLeft;
-    final card = state().hand.last;
-    expect(table.discardCard(card.id), isTrue);
-    expect(state().hand.any((c) => c.id == card.id), isFalse);
-    expect(state().discardPile, contains(card.id));
-    expect(state().deckLeft, startLeft - 1);
-
-    for (var i = 0; i < 12; i++) {
-      expect(table.redrawHand(), isTrue);
-    }
-    expect(state().reshuffles, greaterThan(0));
-    expect(state().hand.length, Dealer.handSize);
-    expect(state().hand.map((c) => c.id).toSet(), hasLength(Dealer.handSize));
-  });
-
-  test('a card in a play slot is taken off the table when discarded', () {
+  test('a card in a play slot is taken off the table when put away', () {
     final card = state().hand.first;
     table.placeCard(card.id, 2);
     expect(state().slotIds[2], card.id);
-    expect(table.discardCard(card.id), isTrue);
+    expect(table.putAway(card.id), isTrue);
     expect(state().slotIds, isNot(contains(card.id)));
     expect(state().selectedCardIds, isNot(contains(card.id)));
-    expect(state().discardPile, contains(card.id));
+    expect(state().hand, isNot(contains(card)));
   });
 
   test('any card can be pulled from the deck into the hand', () {
@@ -680,15 +651,31 @@ void main() {
     expect(state().goalRun, isNull);
   });
 
-  test('played cards leave the hand and the dealer refills it', () async {
-    final picked = state().hand.take(2).map((c) => c.id).toList();
-    for (final id in picked) {
+  test('cards return to their places after they are sent', () async {
+    final before = state().hand;
+    for (final card in before.take(2)) {
+      table.toggleCardSelection(card.id);
+    }
+    unawaited(table.playSelectedHand());
+    await settle();
+    expect(state().selectedCardIds, isEmpty);
+    expect(state().hand, before);
+  });
+
+  test('a paused fix still knows which review it came from', () async {
+    for (final id in ['diamonds_bugs', 'spades_fix']) {
+      table.pullCard(fullDeck.firstWhere((c) => c.id == id));
       table.toggleCardSelection(id);
     }
     unawaited(table.playSelectedHand());
     await settle();
-    expect(state().hand.map((c) => c.id), isNot(contains(picked.first)));
-    expect(state().hand.length, Dealer.handSize);
+    terminal.finishTurn(answer: 'Which version should I check?');
+    await settle();
+    await settle();
+    expect(state().queue.single.finished.single.id, 'diamonds_bugs');
+    table.resumeQueue();
+    await settle();
+    expect(terminal.prompts.last, contains('reported in "Find Bugs" above'));
   });
 
   test('cards can be picked while the agent works', () async {

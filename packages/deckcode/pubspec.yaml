@@ -1,9 +1,9 @@
 name: deckcode
-description: Play your coding agent like a hand of cards.
+description: Repeatable, verified workflows for any coding agent.
 
 publish_to: 'none'
 
-version: 1.2.1+4
+version: 2.0.0+5
 resolution: workspace
 
 environment:

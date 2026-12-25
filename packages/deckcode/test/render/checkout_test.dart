@@ -53,11 +53,11 @@ void main() {
       expect(find.text('2 requests'), findsOneWidget);
       expect(find.text('1   Patch Bug'), findsOneWidget);
       expect(find.text('2   Add Tests'), findsOneWidget);
-      expect(find.text('Save hand'), findsNothing);
+      expect(find.text('Save workflow'), findsNothing);
       await tester.tap(find.text('Done'));
       await advance(10);
     }
-    await tester.tap(find.text('Play checkout demo'));
+    await tester.tap(find.text('Run the demo'));
     await advance(275);
     await shoot(tester, 'results');
     expect(find.textContaining('Checks passed'), findsWidgets);
@@ -73,11 +73,11 @@ void main() {
     await shoot(tester, 'receipt');
     await tester.tap(find.text('Done').last);
     await advance(15);
-    await tester.tap(find.byTooltip('My collection'));
+    await tester.tap(find.byTooltip('Workflows'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('My collection'), findsOneWidget);
-    await shoot(tester, 'collection');
+    expect(find.text('Workflows'), findsOneWidget);
+    await shoot(tester, 'workflows');
     await tester.tap(find.text('Done').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

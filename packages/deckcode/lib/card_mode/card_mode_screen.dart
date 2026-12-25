@@ -6,7 +6,6 @@ import 'play_slots.dart';
 import 'card_receipt.dart';
 import 'collection.dart';
 import 'feedback.dart';
-import 'playing_card.dart';
 import 'practice_hand.dart';
 import 'forge_card_dialog.dart';
 import 'dart:async';
@@ -38,8 +37,6 @@ import 'joker_card.dart';
 import 'model_picker.dart';
 import 'permission_slip.dart';
 import 'repo_chip.dart';
-import 'score_panel.dart';
-import 'score_tally.dart';
 import 'shell_panel.dart';
 import 'shell_provider.dart';
 import 'composer.dart';
@@ -79,13 +76,12 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   /// Bumped on every play so the Jokers in play hop.
   int _playCount = 0;
 
-  /// The hand card under the pointer, for swapping with D.
+  /// The card under the pointer, for putting away with D.
   PromptCard? get _hoveredCard => _hoveredCardNotifier.value;
   final _hoveredCardNotifier = ValueNotifier<PromptCard?>(null);
   final _handRaised = ValueNotifier<bool>(false);
 
-  /// The prompt of the turn last seen running; its score counts up when it
-  /// finishes, and no other does.
+  /// The prompt of the turn last seen running; only its receipt animates in.
   String? _liveTurnId;
   final _timeline = TurnTimeline();
 
@@ -109,7 +105,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   }
 
   Timer? _repoTimer;
-  final _scoreKey = GlobalKey();
 
   static const _digitKeys = [
     LogicalKeyboardKey.digit1,
@@ -325,11 +320,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
           notifier.clearSelection();
         }
       case LogicalKeyboardKey.keyR:
-        notifier.redrawHand();
+        notifier.resetCards();
       case LogicalKeyboardKey.keyD:
-        if (_hoveredCard case final card?) _discard(card.id);
-      case LogicalKeyboardKey.keyS:
-        notifier.sortHandBySuit();
+        if (_hoveredCard case final card?) _putAway(card.id);
       case LogicalKeyboardKey.keyB:
         _openDeckBrowser();
       case LogicalKeyboardKey.keyF:
@@ -354,17 +347,19 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
   }
 
-  /// Throws a card away, taking it off the table first when it is in a slot,
-  /// so it arcs from wherever it is into the discard pile.
-  void _discard(String cardId) {
-    if (ref.read(cardTableControllerProvider).discardCard(cardId)) {
-      CardAnchors.markDiscarding(cardId);
+  /// Takes a card out of reach, and off the table when it is in a slot.
+  void _putAway(String cardId) {
+    if (ref.read(cardTableControllerProvider).putAway(cardId)) {
+      CardAnchors.markPutAway(cardId);
+      if (ref.read(cardTableProvider).progress.sound) playCue('felt');
     } else if (ref.read(cardTableProvider).progress.pins.contains(cardId)) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('Unpin this card before discarding it.'),
+            content: Text(
+              'This card is kept in reach. Change that in Preview first.',
+            ),
             duration: Duration(seconds: 2),
           ),
         );
@@ -470,6 +465,14 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     }
   }
 
+  /// Adds a test step after the last change.
+  void _addCheck() {
+    final card = fullDeck.firstWhere((c) => c.id == 'diamonds_tests');
+    final notifier = ref.read(cardTableControllerProvider);
+    notifier.pullCard(card);
+    notifier.toggleCardSelection(card.id);
+  }
+
   void _preview() => showDialog<void>(
     context: context,
     builder: (_) => HandPreview(
@@ -504,7 +507,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       context,
       catalog: notifier.catalog,
       inHand: {for (final c in table.hand) c.id},
-      discarded: table.discardPile.toSet(),
       onPull: (card) {
         if (!_hasRoom(card.id)) {
           CardAnchors.takeLaunch(card.id);
@@ -525,7 +527,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
       },
       onForge: (title) => _openForgeCardDialog(initialTitle: title),
       // Dragged out, the card joins the hand at once so the table's slots
-      // and discard can take it like any other.
+      // and Put away can take it like any other.
       onDragOut: (card) {
         if (!ref.read(cardTableProvider).hand.any((c) => c.id == card.id)) {
           notifier.pullCard(card);
@@ -559,30 +561,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     );
   }
 
-  void _copyDeckYaml(CardTableState table) {
-    final yaml = CardDeck.exportDeckYaml(
-      deckName: table.activeDeck.name,
-      hand: table.hand,
-      jokers: table.jokers,
-    );
-    Clipboard.setData(ClipboardData(text: yaml));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Copied ${table.activeDeck.name} as .deck.yaml',
-          style: AppType.sans(size: 12.5, color: CardVisuals.inkBlack),
-        ),
-        backgroundColor: CardVisuals.stock,
-        behavior: SnackBarBehavior.floating,
-        width: 320,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(CardVisuals.controlRadius),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
   void _autoScrollFeed(int signature) {
     if (signature == _lastHistorySignature) return;
     _lastHistorySignature = signature;
@@ -605,32 +583,11 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   Widget build(BuildContext context) {
     final table = ref.watch(cardTableProvider);
     ref.watch(projectsProvider.select((folders) => folders.isEmpty));
-    final still = MediaQuery.disableAnimationsOf(context);
     ref.listen(cardTableProvider, (old, next) {
       if (old == null) return;
       if (next.progress.sound) {
         if (next.selectedCards.length > old.selectedCards.length) {
           playCue('paper');
-        }
-        if (next.discardPile.length > old.discardPile.length) playCue('felt');
-      }
-      if (next.progress.showRewards &&
-          old.isExecuting &&
-          !next.isExecuting &&
-          next.playedSteps.isNotEmpty &&
-          next.playedSteps.every(
-            (s) => s.status == CardExecutionStatus.completed,
-          )) {
-        final history = ref
-            .read(terminalProvider.notifier)
-            .activeSession
-            .history;
-        final score = HandScore.of(history);
-        if (score.total > 0) {
-          if (next.progress.sound) playCue('chip');
-          if (!still) {
-            flyChips(context, _scoreKey, score.mult >= 3);
-          }
         }
       }
     });
@@ -692,7 +649,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     icon: const DeckIcon(DeckGlyph.sparkle),
                     onPressed: () =>
                         _openForgeCardDialog(initialPrompt: repeat),
-                    label: const Text('Forge repeated request'),
+                    label: const Text('Save repeated request as a card'),
                   ),
                 for (final name in table.progress.favorites)
                   TextButton.icon(
@@ -841,7 +798,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   ),
                   // While a card is lifted mid-session, one layer over the
                   // whole table: everything blurs back, and the only places
-                  // to drop are the four numbered slots and Discard.
+                  // to drop are the four numbered slots and Put away.
                   if (hasRun)
                     Positioned.fill(
                       child: ValueListenableBuilder<bool>(
@@ -861,9 +818,9 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                                     .read(cardTableControllerProvider)
                                     .placeCard(id, index);
                               },
-                              onDiscard: (id) {
+                              onPutAway: (id) {
                                 HapticFeedback.mediumImpact();
-                                _discard(id);
+                                _putAway(id);
                               },
                             ),
                           ),
@@ -880,7 +837,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Header: title, deck, score, repo, agent; then the Joker rail.
+  // Header: project, session, repo, workflows, house rules, terminal.
 
   Widget _buildHeader(CardTableState table, {required bool practice}) {
     final repo = table.repoSnapshot;
@@ -949,19 +906,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                         ),
                       ),
                     ),
-                    if (table.progress.showRewards) ...[
-                      const SizedBox(width: 14),
-                      ScoreButton(
-                        key: _scoreKey,
-                        hands: _timeline.scores
-                            .where(
-                              (e) =>
-                                  e.$1.simulated ==
-                                  (table.selectedAgentId == 'demo'),
-                            )
-                            .toList(),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -1017,7 +961,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               ],
               const SizedBox(width: 12),
               Tooltip(
-                message: 'My collection',
+                message: 'Workflows',
                 child: _HeaderIcon(
                   icon: DeckGlyph.cards,
                   active: false,
@@ -1071,14 +1015,12 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     final activeDeck = table.activeDeck;
 
     return _PaperMenu<String>(
-      tooltip: 'Saved hands and starter decks',
+      tooltip: 'Saved workflows and starter decks',
       onSelected: (value) {
         if (value.startsWith('saved:')) {
           ref.read(cardTableControllerProvider).restoreHand(value.substring(6));
         } else if (value == '__demo__') {
           ref.read(cardTableControllerProvider).playCheckout();
-        } else if (value == '__export_yaml__') {
-          _copyDeckYaml(table);
         } else {
           ref.read(cardTableControllerProvider).selectDeck(value);
         }
@@ -1088,7 +1030,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
           _paperItem(
             value: 'saved:${e.key}',
             title: i < 9 ? '${e.key}   ·   ⌘${i + 1}' : e.key,
-            subtitle: 'Saved hand · ${e.value.map((c) => c.title).join(" → ")}',
+            subtitle: 'Workflow · ${e.value.map((c) => c.title).join(" → ")}',
           ),
         if (table.progress.savedHands.isNotEmpty)
           const PopupMenuDivider(height: 9),
@@ -1099,34 +1041,17 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             subtitle: deck.subtitle,
             checked: deck.id == activeDeck.id,
           ),
-        const PopupMenuDivider(height: 9),
-        if (table.progress.combos.isNotEmpty)
-          PopupMenuItem<String>(
-            enabled: false,
-            height: 30,
-            child: Text(
-              'Combos found  ${table.progress.combos.length} of '
-              '${ComboDetector.allNames.length}',
-              style: AppType.sans(
-                size: 11.5,
-                color: CardVisuals.inkMutedOnStock,
-              ),
-            ),
-          ),
         if (table.selectedAgentId == 'demo' &&
             table.goalRun == null &&
             !table.isExecuting &&
-            table.queue.isEmpty)
+            table.queue.isEmpty) ...[
+          const PopupMenuDivider(height: 9),
           _paperItem(
             value: '__demo__',
-            title: 'Play checkout demo',
+            title: 'Run the demo',
             subtitle: 'Simulate a fix and three checks',
           ),
-        _paperItem(
-          value: '__export_yaml__',
-          title: 'Copy hand as .deck.yaml',
-          subtitle: 'Cards and house rules, ready to commit',
-        ),
+        ],
       ],
       label: activeDeck.name,
     );
@@ -1337,7 +1262,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
 
   Widget _buildTableLayout(CardTableState table, bool dragging) {
     final selected = table.selectedCards;
-    final combo = table.currentCombo;
+    final plan = table.plan;
     if (selected.isEmpty && !dragging) {
       final option = ref.read(cardTableControllerProvider).suggestion;
       return Center(
@@ -1391,7 +1316,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          option == null ? 'Deal a sample hand' : 'Select hand',
+                          option == null ? 'Try an example' : 'Use these cards',
                         ),
                         const SizedBox(width: 12),
                         KeyCaps(
@@ -1424,8 +1349,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               PlaySlots(
                 slots: table.slotCards,
                 inHand: {for (final c in table.hand) c.id},
-                combo: combo,
-                upgrade: table.currentUpgrade,
+                plan: plan,
                 enabled: true,
                 armed: _dragOverTable,
                 onPlace: (id, index) =>
@@ -1442,10 +1366,13 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   minHeight: 70,
                 ),
                 child: Center(
-                  child: ComboLine(
-                    combo: combo,
+                  child: PlanLine(
+                    plan: plan,
                     cards: selected,
-                    upgrade: table.currentUpgrade,
+                    onAddCheck:
+                        selected.length < CardTableNotifier.maxSelectable
+                        ? _addCheck
+                        : null,
                   ),
                 ),
               ),
@@ -1527,15 +1454,12 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
           ref.read(cardTableControllerProvider).toggleCardSelection(card.id);
         }
       },
-      onRedraw: () => ref.read(cardTableControllerProvider).redrawHand(),
-      onSort: () => ref.read(cardTableControllerProvider).sortHandBySuit(),
+      onReset: () => ref.read(cardTableControllerProvider).resetCards(),
       onForgeCard: _openForgeCardDialog,
       freshCardIds: table.freshCardIds,
-      deckLeft: table.deckLeft,
-      reshuffles: table.reshuffles,
       onOpenDeck: _openDeckBrowser,
       deckPicker: _buildDeckPicker(table),
-      onDiscard: (card) => _discard(card.id),
+      onPutAway: (card) => _putAway(card.id),
       onSeen: (card) => ref.read(cardTableControllerProvider).markSeen(card.id),
       onHoverChanged: (card) => _hoveredCardNotifier.value = card,
       onRaisedChanged: (raised) => _handRaised.value = raised,
@@ -1643,7 +1567,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
             ),
             child: switch (table.jokerOffer) {
               final offer?
-                  when table.progress.showRewards &&
+                  when table.progress.suggestRules &&
                       _tuckedOffer != offer.joker.id =>
                 JokerOfferCard(
                   key: ValueKey('offer_${offer.joker.id}'),
@@ -1695,7 +1619,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
     if (history.isEmpty) {
       return Center(
         child: Text(
-          table.isExecuting ? 'Dealing the hand…' : 'Nothing played yet.',
+          table.isExecuting ? 'Starting the workflow…' : 'Nothing has run yet.',
           style: AppType.serif(
             size: 15,
             italic: true,
@@ -1727,7 +1651,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
               final Widget child;
               if (index == entries.length) {
                 // Only a live turn has a status line; a finished one ends
-                // with its score instead.
+                // with its result instead.
                 child =
                     turn.phase == TurnPhase.done ||
                         _showsItsOwnProgress(entries.lastOrNull, isWorking)
@@ -1745,7 +1669,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                   final WorkFold fold => WorkFoldView(
                     key: ValueKey('fold_${fold.id}'),
                     fold: fold,
-                    showRewards: table.progress.showRewards,
                     open: _openFolds.contains(fold.id),
                     onToggle: () => setState(() {
                       _openFolds.contains(fold.id)
@@ -1757,35 +1680,6 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                       workingDirectory,
                       isLast: false,
                       isWorking: false,
-                    ),
-                  ),
-                  TurnEnd() when !table.progress.showRewards =>
-                    const SizedBox.shrink(),
-                  final TurnEnd end => Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 4),
-                    child: Row(
-                      children: [
-                        if (end.score.mult > 1)
-                          HandTally(
-                            key: ValueKey('tally_${end.id}'),
-                            chips: end.score.chips,
-                            mult: end.score.mult,
-                            chipItems: end.score.chipItems,
-                            multItems: end.score.multItems,
-                            animate:
-                                end.id == _liveTurnId &&
-                                !MediaQuery.disableAnimationsOf(context),
-                          )
-                        else
-                          Tooltip(
-                            message: end.score.explanation,
-                            child: ChipBadge(
-                              value: end.score.total,
-                              size: 11.5,
-                              gain: true,
-                            ),
-                          ),
-                      ],
                     ),
                   ),
                   final TurnAnswer answer => _buildTranscriptItem(
@@ -2069,7 +1963,7 @@ class _CardModeScreenState extends ConsumerState<CardModeScreen> {
                     controller: _wildcardController,
                     focusNode: _wildcardFocus,
                     cards: cards,
-                    combo: cards.isEmpty ? null : table.currentCombo,
+                    plan: cards.isEmpty ? null : table.plan,
                     queue: table.queue,
                     queuePaused: table.queuePaused,
                     busy: table.isExecuting,

@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # The app needs a newer Flutter than the stable channel has.
+      - name: Install Flutter
+        run: |
+          git clone --filter=blob:none --branch main https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test the app
+        working-directory: packages/deckcode
+        run: flutter test
+      - name: Test the agent client
+        working-directory: packages/acp_client
+        run: flutter test
+      - name: Build
+        working-directory: packages/deckcode
+        run: flutter build macos --release

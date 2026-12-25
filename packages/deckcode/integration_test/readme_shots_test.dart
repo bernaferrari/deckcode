@@ -36,8 +36,8 @@ void main() {
 
   testWidgets('README screenshots', (tester) async {
     if (_repo.isNotEmpty) Directory.current = _repo;
-    // A table that's been played a little: five house rules earned, three
-    // of them on, one goal cleared.
+    // A table that's been used a little: five house rules, three
+    // of them on, one goal done.
     SharedPreferences.setMockInitialValues({
       'card_mode': true,
       'sidebar_compact': false,
@@ -50,7 +50,6 @@ void main() {
           '"offJokers":["joker_zero_deps","joker_tdd"],'
           '"habits":{"joker_tdd":4,"joker_staff_rigor":8,"joker_verify":4,'
           '"joker_zero_deps":2},"declinedAt":{"joker_tdd":4},'
-          '"combos":["Look First","Safe Ship","Double Check","Solo"],'
           '"goalsCleared":1}',
     });
 
@@ -93,7 +92,7 @@ void main() {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(1300, 300));
 
-    // The table: three cards that make a Safe Ship.
+    // The table: a fix and a review, sharing the diff.
     for (final title in ['Git Diff', 'Patch Bug', 'Review my change']) {
       final card = container
           .read(cardTableProvider)
@@ -106,7 +105,7 @@ void main() {
     await shot('table');
 
     // The deck, reading a card.
-    await tester.tap(find.textContaining(' left').first);
+    await tester.tap(find.text('All cards').first);
     await wait(1200);
     await mouse.moveTo(tester.getCenter(find.text('Patch Bug').last));
     await shot('deck');

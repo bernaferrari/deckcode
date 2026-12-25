@@ -7,7 +7,7 @@ import 'card_deck.dart';
 import 'card_visuals.dart';
 import 'table_provider.dart';
 
-/// A snapshot of the selected hand. Reusing it never submits a request.
+/// The exact requests the picked cards will send. Reusing it never submits a request.
 class HandPreview extends ConsumerStatefulWidget {
   final CardTableState table;
   final String note;
@@ -24,7 +24,7 @@ class HandPreview extends ConsumerStatefulWidget {
 }
 
 class _HandPreviewState extends ConsumerState<HandPreview> {
-  late final combo = widget.table.currentCombo;
+  late final plan = widget.table.plan;
   late final cards = widget.table.selectedCards;
   late final savedName = widget.table.progress.savedHands.entries
       .where(
@@ -44,8 +44,8 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
     final session = terminal.activeSession;
     final local = widget.table.selectedAgentId == 'local';
     final prompts = <String>[];
-    for (final step in combo.steps) {
-      final input = combo.request(
+    for (final step in plan.steps) {
+      final input = plan.request(
         step,
         widget.table.activeJokers,
         note: widget.note,
@@ -87,7 +87,7 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
     final body = AppType.sans(size: 13, color: ink);
     final caption = AppType.sans(size: 12, color: muted);
     final title = AppType.serif(size: 23, color: ink, weight: FontWeight.w600);
-    final count = combo.stepCount;
+    final count = plan.stepCount;
     return Dialog(
       backgroundColor: CardVisuals.stock,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -101,7 +101,7 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text(combo.name, style: title)),
+                  Expanded(child: Text(savedName ?? 'Preview', style: title)),
                   Text(
                     count == 1 ? '1 request' : '$count requests',
                     style: caption,
@@ -118,7 +118,7 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                     ? 'Demo simulates replies without attaching files or Git context.'
                     : count == 1
                     ? 'Files and Git context refresh when you send.'
-                    : 'Requests run in order. Questions and failed checks pause the hand. Files and Git context refresh before each request.',
+                    : 'Requests run in order. Questions and failed checks pause the workflow. Files and Git context refresh before each request.',
                 style: caption,
               ),
               const SizedBox(height: 16),
@@ -147,10 +147,10 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                                     : null,
                                 child: Text(
                                   progress.pins.contains(card.id)
-                                      ? 'Unpin'
+                                      ? 'Stop keeping'
                                       : progress.pins.length >= 2
-                                      ? '2 pinned'
-                                      : 'Pin to hand',
+                                      ? '2 kept'
+                                      : 'Keep in reach',
                                   style: progress.pins.contains(card.id)
                                       ? body
                                       : caption,
@@ -188,7 +188,7 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '${i + 1}   ${combo.actionCards.isEmpty ? "Inspect context" : combo.steps[i].title}',
+                                        '${i + 1}   ${plan.actionCards.isEmpty ? "Inspect context" : plan.steps[i].title}',
                                         style: AppType.sans(
                                           size: 13,
                                           weight: FontWeight.w600,
@@ -229,7 +229,7 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                         cursorColor: ink,
                         decoration: InputDecoration(
                           isDense: true,
-                          hintText: 'Hand name',
+                          hintText: 'Workflow name',
                           hintStyle: caption,
                           enabledBorder: UnderlineInputBorder(
                             borderSide: BorderSide(
@@ -249,7 +249,7 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                           controller.forgetHand(key);
                           Navigator.pop(context);
                         },
-                        child: Text('Forget', style: caption),
+                        child: Text('Delete', style: caption),
                       ),
                     ValueListenableBuilder(
                       valueListenable: name,
@@ -268,8 +268,8 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                                 },
                           child: Text(
                             progress.savedHands.containsKey(key)
-                                ? 'Update hand'
-                                : 'Save hand',
+                                ? 'Update workflow'
+                                : 'Save workflow',
                           ),
                         );
                       },
@@ -278,7 +278,7 @@ class _HandPreviewState extends ConsumerState<HandPreview> {
                 ),
               ] else
                 Text(
-                  'Live cards and skills depend on this workspace. Use deck or forged cards to save a hand.',
+                  'Suggestions and skills belong to this project. A saved workflow can use built-in cards and your own.',
                   style: caption,
                 ),
             ],

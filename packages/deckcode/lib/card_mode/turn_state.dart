@@ -1,4 +1,3 @@
-import 'turn_report.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/models/plan_step.dart';
 
@@ -16,16 +15,12 @@ class TurnState {
   /// The turn ended because the user stopped it.
   final bool stopped;
 
-  /// What the finished turn scored.
-  final HandScore score;
-
   const TurnState(
     this.phase, {
     this.detail = '',
     this.startedAt,
     this.took,
     this.stopped = false,
-    this.score = HandScore.none,
   });
 
   static TurnState from({
@@ -80,11 +75,6 @@ class TurnState {
       detail: tools == 0 ? '' : (tools == 1 ? '1 tool' : '$tools tools'),
       took: end.difference(started),
       stopped: stopped,
-      score: HandScore.ofTurn(
-        turn,
-        activeRules: (history[userIndex] as UserMessage).activeRules,
-        hand: (history[userIndex] as UserMessage).hand,
-      ),
     );
   }
 
@@ -94,64 +84,5 @@ class TurnState {
       if (state == PlanStepState.active) return text;
     }
     return null;
-  }
-}
-
-/// What a finished turn earned, scored from what the agent actually did:
-/// chips for real work, a multiplier for playing well.
-class HandScore {
-  /// Each source of chips, and of multiplier, with its label.
-  final List<(String, int)> chipItems;
-  final List<(String, double)> multItems;
-
-  const HandScore(this.chipItems, this.multItems);
-
-  int get chips =>
-      chipItems.fold(0, (sum, item) => sum + item.$2).clamp(0, 1 << 20);
-  double get mult => multItems.fold(1.0, (m, item) => m + item.$2);
-  int get total => (chips * mult).round();
-
-  static const none = HandScore([], []);
-
-  /// Scores the turn after the last prompt in [history].
-  static HandScore of(List<ChatMessage> history) {
-    final start = history.lastIndexWhere((m) => m is UserMessage);
-    if (start == -1) return none;
-    return ofTurn(
-      history.sublist(start + 1),
-      activeRules: (history[start] as UserMessage).activeRules,
-      hand: (history[start] as UserMessage).hand,
-    );
-  }
-
-  /// Repeated edits and extra rules do not increase the payout.
-  static HandScore ofTurn(
-    List<ChatMessage> turn, {
-    int activeRules = 0,
-    PlayedHand? hand,
-  }) {
-    if (turn.whereType<SystemMessage>().any(
-      (message) => message.endsTurnEarly,
-    )) {
-      return none;
-    }
-    return fromReport(TurnReport.fromHistory(turn), hand: hand);
-  }
-
-  String get explanation => [
-    for (final (name, value) in chipItems) '$name  +$value',
-    for (final (name, value) in multItems) '$name  ×${value + 1}',
-  ].join('\n');
-
-  static HandScore fromReport(TurnReport report, {PlayedHand? hand}) {
-    if (!report.earnedResult) return none;
-    final chipItems = <(String, int)>[
-      if (report.hasReview) ('Review reported', 20),
-      if (report.verified) ('Checks passed', 20),
-    ];
-    final multItems = <(String, double)>[
-      if (hand != null && hand.mult > 1) (hand.name, hand.mult - 1),
-    ];
-    return HandScore(chipItems, multItems);
   }
 }

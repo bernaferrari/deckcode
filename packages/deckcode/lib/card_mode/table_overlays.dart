@@ -16,8 +16,8 @@ import 'table_provider.dart';
 
 part 'goal_bar.dart';
 
-/// A slip that drops onto the felt for a goal cleared, a combo found, or a
-/// Joker earned, then lifts away on its own.
+/// A slip that drops onto the felt when a goal is done or a house rule
+/// turns on, then lifts away on its own.
 class MomentBanner extends StatefulWidget {
   final TableMoment moment;
   final VoidCallback onDone;
@@ -34,17 +34,12 @@ class _MomentBannerState extends State<MomentBanner>
     vsync: this,
     duration: const Duration(milliseconds: 520),
   )..forward();
-  late final _burst = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  );
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     HapticFeedback.mediumImpact();
-    if (widget.moment.kind != MomentKind.combo) _burst.forward();
     _timer = Timer(const Duration(milliseconds: 3800), _leave);
   }
 
@@ -58,7 +53,6 @@ class _MomentBannerState extends State<MomentBanner>
   void dispose() {
     _timer?.cancel();
     _enter.dispose();
-    _burst.dispose();
     super.dispose();
   }
 
@@ -67,16 +61,11 @@ class _MomentBannerState extends State<MomentBanner>
     final m = widget.moment;
     final (DeckGlyph glyph, String label, Color accent) = switch (m.kind) {
       MomentKind.goalCleared => (
-        DeckGlyph.trophy,
-        'GOAL CLEARED',
+        DeckGlyph.check,
+        'GOAL DONE',
         CardVisuals.gold,
       ),
-      MomentKind.combo => (DeckGlyph.cards, 'NEW HAND', CardVisuals.gold),
-      MomentKind.jokerEarned => (
-        DeckGlyph.sparkle,
-        'HOUSE RULE',
-        CardVisuals.gold,
-      ),
+      MomentKind.ruleOn => (DeckGlyph.sparkle, 'HOUSE RULE', CardVisuals.gold),
     };
     return GestureDetector(
       onTap: _leave,
@@ -96,14 +85,6 @@ class _MomentBannerState extends State<MomentBanner>
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            if (m.kind == MomentKind.goalCleared)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _ChipBurst(_burst, color: accent),
-                  ),
-                ),
-              ),
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: BackdropFilter(
@@ -192,57 +173,6 @@ class _MomentBannerState extends State<MomentBanner>
       ),
     );
   }
-}
-
-/// Poker chips thrown up from behind the banner and falling away.
-class _ChipBurst extends CustomPainter {
-  final Animation<double> t;
-  final Color color;
-  static final _seeds = List.generate(18, (i) {
-    final r = math.Random(i * 7919);
-    return (
-      angle: -math.pi / 2 + (r.nextDouble() - 0.5) * math.pi * 1.3,
-      speed: 90 + r.nextDouble() * 110,
-      size: 5 + r.nextDouble() * 4,
-      spin: r.nextDouble() * 6,
-      tint: r.nextInt(3),
-    );
-  });
-
-  _ChipBurst(this.t, {required this.color}) : super(repaint: t);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final v = t.value;
-    if (v == 0 || v == 1) return;
-    final center = size.center(Offset.zero);
-    final colors = [color, CardVisuals.inkRed, CardVisuals.stock];
-    for (final s in _seeds) {
-      final dist = s.speed * Curves.easeOut.transform(v);
-      final fall = 160 * v * v;
-      final p =
-          center +
-          Offset(math.cos(s.angle) * dist, math.sin(s.angle) * dist + fall);
-      final paint = Paint()
-        ..color = colors[s.tint].withValues(alpha: (1 - v).clamp(0.0, 1.0));
-      canvas.save();
-      canvas.translate(p.dx, p.dy);
-      canvas.scale(1, (math.cos(v * 10 + s.spin)).abs().clamp(0.25, 1.0));
-      canvas.drawCircle(Offset.zero, s.size, paint);
-      canvas.drawCircle(
-        Offset.zero,
-        s.size * 0.55,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = Colors.white.withValues(alpha: (1 - v) * 0.8),
-      );
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ChipBurst old) => false;
 }
 
 /// The table offering a Joker: what it does, why now, keep or pass.
@@ -371,7 +301,7 @@ class _JokerOfferCardState extends State<JokerOfferCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'HOUSE RULE EARNED',
+                        'SUGGESTED RULE',
                         style: AppType.sans(
                           size: 9.5,
                           weight: FontWeight.w700,

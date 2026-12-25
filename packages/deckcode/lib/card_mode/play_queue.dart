@@ -1,7 +1,7 @@
 part of 'table_provider.dart';
 
 /// Owns the live connection, pending plays and turn cancellation for one
-/// session. The table handles deck changes and rewards at turn boundaries.
+/// session. The table updates suggestions and goals at turn boundaries.
 mixin _PlayQueue on Notifier<CardTableState> {
   SessionWorkspace get workspace;
   bool get _open;
@@ -10,7 +10,6 @@ mixin _PlayQueue on Notifier<CardTableState> {
   void pauseGoal({String? because});
   void dismissPractice();
   void _noticeHabits(QueuedPlay play);
-  void _discoverCombo(String name);
   void _afterTurn(
     QueuedPlay play, {
     required int since,
@@ -265,10 +264,9 @@ mixin _PlayQueue on Notifier<CardTableState> {
     required bool steered,
     required bool Function() current,
   }) async {
-    final handStart = _historyLength;
     final activeJokers = play.jokers;
-    final combo = ComboDetector.evaluate(play.cards);
-    final stepsToRun = combo.steps;
+    final plan = WorkflowPlan.of(play.cards, finished: play.finished);
+    final stepsToRun = plan.steps;
 
     state = state.copyWith(
       isExecuting: true,
@@ -276,9 +274,6 @@ mixin _PlayQueue on Notifier<CardTableState> {
         for (final c in stepsToRun)
           PlayedCardStep(card: c, status: CardExecutionStatus.pending),
       ],
-      playedContextCards: combo.contextCards,
-      lastComboName: combo.name,
-      lastComboMultiplier: combo.baseMultiplier,
     );
 
     final connected = await _ensureAgentConnected(
@@ -312,7 +307,8 @@ mixin _PlayQueue on Notifier<CardTableState> {
               : QueuedPlay(
                   id: play.id,
                   branch: play.branch,
-                  cards: [...combo.contextCards, ...stepsToRun.skip(i)],
+                  cards: [...plan.contextCards, ...stepsToRun.skip(i)],
+                  finished: plan.before(stepsToRun[i]),
                   jokers: play.jokers,
                   note: play.note,
                   agent: play.agent,
@@ -334,7 +330,7 @@ mixin _PlayQueue on Notifier<CardTableState> {
         ),
       );
 
-      final compiledPrompt = combo.request(
+      final compiledPrompt = plan.request(
         stepCard,
         activeJokers,
         note: play.note,
@@ -344,8 +340,8 @@ mixin _PlayQueue on Notifier<CardTableState> {
       final displayParts = <String>[
         if (steered && i == 0) 'Steer',
         stepCard.title,
-        if (combo.contextCards.isNotEmpty && stepCard.role != CardRole.context)
-          'with ${combo.contextCards.map((c) => c.title).join(', ')}',
+        if (plan.contextCards.isNotEmpty && stepCard.role != CardRole.context)
+          'with ${plan.contextCards.map((c) => c.title).join(', ')}',
       ];
       final display = play.note == null
           ? displayParts.join('  ·  ')
@@ -359,12 +355,10 @@ mixin _PlayQueue on Notifier<CardTableState> {
         sessionId: workspace.id,
         activeRules: activeJokers.length,
         displayText: display,
-        // Only the final request can earn the planned combination.
         hand: PlayedHand(
-          name: combo.name,
+          name: stepCard.title,
           card: stepCard.title,
           demo: play.agentId == 'demo',
-          mult: i == stepsToRun.length - 1 ? combo.baseMultiplier : 1,
         ),
       );
       stopwatch.stop();
@@ -389,7 +383,8 @@ mixin _PlayQueue on Notifier<CardTableState> {
             id: play.id,
             branch: play.branch,
             savedAgentName: play.savedAgentName,
-            cards: [...combo.contextCards, ...stepsToRun.skip(i + 1)],
+            cards: [...plan.contextCards, ...stepsToRun.skip(i + 1)],
+            finished: plan.before(stepsToRun[i + 1]),
             jokers: play.jokers,
             note: play.note,
             agent: play.agent,
@@ -405,13 +400,6 @@ mixin _PlayQueue on Notifier<CardTableState> {
       }
     }
 
-    state = state.copyWith(handsPlayed: state.handsPlayed + 1);
-    final result = _reportSince(handStart);
-    if (play.agentId != 'demo' &&
-        !result.checkFailed &&
-        !result.askedQuestion) {
-      _discoverCombo(combo.name);
-    }
     return true;
   }
 
@@ -424,7 +412,6 @@ mixin _PlayQueue on Notifier<CardTableState> {
     final wildcard = PromptCard(
       id: 'wildcard_${DateTime.now().millisecondsSinceEpoch}',
       suit: CardSuit.special,
-      rank: CardRank.ace,
       title: switch (play.displayText ?? trimmed) {
         final t when t.length > 18 => '${t.substring(0, 18)}…',
         final t => t,
@@ -434,7 +421,6 @@ mixin _PlayQueue on Notifier<CardTableState> {
       emoji: '🃏',
       iconId: 'wand',
       role: CardRole.action,
-      isFoil: true,
     );
 
     final activeJokers = play.jokers;
@@ -447,9 +433,6 @@ mixin _PlayQueue on Notifier<CardTableState> {
           resultBadge: 'RUNNING',
         ),
       ],
-      playedContextCards: const [],
-      lastComboName: 'Wildcard Play',
-      lastComboMultiplier: 1.0,
     );
 
     final stopwatch = Stopwatch()..start();
@@ -470,7 +453,7 @@ mixin _PlayQueue on Notifier<CardTableState> {
       final slashCommand = RegExp(r'^/[\w-]+(?:\s|$)').hasMatch(trimmed);
       final compiled = shell || slashCommand
           ? trimmed
-          : ComboDetector.compileStepPrompt(
+          : compileStepPrompt(
               stepCard: wildcard,
               contextCards: const [],
               activeJokers: activeJokers,
@@ -501,7 +484,6 @@ mixin _PlayQueue on Notifier<CardTableState> {
       ),
     );
     if (!ok) return false;
-    state = state.copyWith(handsPlayed: state.handsPlayed + 1);
     return true;
   }
 

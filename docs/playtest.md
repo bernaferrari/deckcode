@@ -1,29 +1,38 @@
-# A first session with Deckcode
+# Does anyone need this?
 
-Run this with five developers who already use coding agents. Give each the landing page, an isolated sample project and their usual agent. Ask permission before taking notes or recording. Keep source code, credentials and transcripts out of the notes.
+No one outside the project has tested Deckcode yet. Run this with five developers who already use a coding agent, before adding features.
 
-## First visit
+The question is whether a saved workflow is worth reopening the app for. Whether people like the cards comes second.
 
-Start timing when they open the page. Ask them to try Deckcode and explain what they think will happen before they press Play. Let them explore without a walkthrough. Record where they hesitate, including any macOS installation warning.
+## First session, 30 minutes
 
-1. Find out why a $50 checkout still charges for delivery. Show what changed and what the checks covered.
-2. Open a sample project with a small uncommitted change and ask for a review. Before sending, show what context the agent will receive.
-3. Save a useful hand and make it easy to find tomorrow. Try it in another session.
-4. Point to a moment that felt satisfying and one that felt slow or confusing.
-5. Open a second sample project with a small failing test. Start timing when the folder opens. Stop when the developer can show a passing rerun after the fix. Record whether they used cards, typed a request or combined both. If they prefer fewer game elements, let them try **My collection → Show rewards** switched off and note which parts of the workflow became easier or harder.
+Use a sample project and the participant's usual agent. Ask before recording. Keep code, credentials and transcripts out of the notes. Don't explain the app. If they get stuck, write down their words before giving the smallest hint you can.
 
-After each task, mark whether they completed it alone, needed help or stopped. Note whether they understood which work was simulated and which used their agent. If they ask for help, record their words before giving the smallest hint possible.
+1. Show the first screen for ten seconds, then hide it. Ask what the app does and who it is for.
+2. Run the demo. Ask what was real and what was simulated.
+3. Open a project with a small bug. Find it, fix it and check it. Time this from opening the folder to a passing check.
+4. Ask how they know the fix was checked, and what *Review not confirmed* would mean.
+5. Save the workflow and use it on a second change.
+6. Ask when they would use this instead of typing into their agent. Accept "never".
 
-## Next day
+## Two days later
 
-Ask whether they chose to reopen Deckcode before the follow-up. If they did, ask what brought them back. If they used their usual tool instead, ask about the first task they chose it for.
+Don't send a reminder. Ask whether they opened Deckcode again, what for, and what they used instead if they didn't.
 
-| Participant | Time to demo result | Time to first real result | Time to verified fix | Saved and reused a hand | Returned unprompted | Biggest hesitation |
-| --- | --- | --- | --- | --- | --- | --- |
-| A | | | | | | |
-| B | | | | | | |
-| C | | | | | | |
-| D | | | | | | |
-| E | | | | | | |
+| Participant | Explained it correctly | Minutes to a checked fix | Reused the workflow | Came back unprompted | Biggest hesitation |
+| --- | --- | --- | --- | --- | --- |
+| A | | | | | |
+| B | | | | | |
+| C | | | | | |
+| D | | | | | |
+| E | | | | | |
 
-Fix any confusion between simulated and real actions first. Then prioritize the most common blocker to completing a real task. Five sessions can expose usability problems. They cannot establish a population retention rate.
+## Decide
+
+Agree to this before the first session.
+
+- **Two or more came back:** ask what they came back for, and work only on that.
+- **One came back:** fix the most common hesitation and run it once more with five new people.
+- **Nobody came back:** stop building. Keep it as a portfolio piece.
+
+Five people can show what is confusing and whether there is any pull. They can't measure retention.

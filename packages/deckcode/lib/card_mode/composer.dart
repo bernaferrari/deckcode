@@ -21,8 +21,8 @@ class Composer extends StatelessWidget {
   final FocusNode focusNode;
   final List<PromptCard> cards;
 
-  /// The planned combination, before evidence from the run is available.
-  final HandCombo? combo;
+  /// What the picked cards will send.
+  final WorkflowPlan? plan;
   final List<QueuedPlay> queue;
   final bool queuePaused;
   final bool busy;
@@ -67,7 +67,7 @@ class Composer extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.cards,
-    this.combo,
+    this.plan,
     required this.queue,
     required this.queuePaused,
     required this.busy,
@@ -101,7 +101,7 @@ class Composer extends StatelessWidget {
           : 'Answer $agentLabel here.';
     }
     if (queuePaused) return 'Send a message now. The queue will stay paused.';
-    if (cards.isNotEmpty) return 'Add a note to this hand (optional)';
+    if (cards.isNotEmpty) return 'Add a note for every step (optional)';
     if (agentLabel == 'Demo agent') {
       return 'Type a request to try the demo agent.';
     }
@@ -220,17 +220,9 @@ class Composer extends StatelessWidget {
                                               _InkLink(
                                                 label: 'Preview',
                                                 tooltip:
-                                                    'Inspect requests, pin cards or save this hand  ⌘⇧P',
+                                                    'Inspect requests, pin cards or save this workflow  ⌘⇧P',
                                                 onTap: preview,
                                               ),
-                                            // Before a run the table names
-                                            // the hand already; say it once.
-                                            if (combo case final c?
-                                                when cards.isNotEmpty &&
-                                                    cardsFromHand) ...[
-                                              const SizedBox(width: 10),
-                                              _HandPreview(combo: c),
-                                            ],
                                           ],
                                         ),
                                       ),
@@ -327,13 +319,11 @@ class Composer extends StatelessWidget {
                               ),
                               onPressed: () => onSubmit(steer: false),
                               icon: const DeckIcon(DeckGlyph.play, size: 14),
-                              label: Text(
-                                combo == null
-                                    ? 'Play hand'
-                                    : combo!.stepCount == 1
-                                    ? 'Send 1 request'
-                                    : 'Send ${combo!.stepCount} requests',
-                              ),
+                              label: Text(switch (plan?.stepCount) {
+                                null => 'Send',
+                                1 => 'Send 1 request',
+                                final n => 'Send $n requests',
+                              }),
                             )
                           else
                             PokerChipButton(
@@ -386,7 +376,7 @@ class _CardChip extends StatelessWidget {
     final chip = MouseRegion(
       cursor: SystemMouseCursors.click,
       child: DeckButton(
-        label: 'Remove ${card.title} from hand',
+        label: 'Remove ${card.title}',
         onTap: onRemove,
         child: CardChipFace(card: card, onRemove: onRemove),
       ),
@@ -429,15 +419,6 @@ class CardChipFace extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            card.rank.symbol,
-            style: AppType.serif(
-              size: 12.5,
-              weight: FontWeight.w600,
-              color: ink,
-            ),
-          ),
-          const SizedBox(width: 3),
           SuitPip(suit: card.suit, size: 9, color: ink),
           const SizedBox(width: 7),
           Flexible(
@@ -1016,62 +997,6 @@ class _DashedRRect extends CustomPainter {
       old.color != color || old.width != width;
 }
 
-/// What the picked cards make: the hand's name and its multiplier. Cards
-/// that don't combine aren't a hand, so it says nothing for them.
-class _HandPreview extends StatelessWidget {
-  final HandCombo combo;
-  const _HandPreview({required this.combo});
-
-  @override
-  Widget build(BuildContext context) {
-    final strong = combo.baseMultiplier > 1;
-    const gold = Color(0xFF8A6A1E);
-    final ink = strong ? gold : CardVisuals.inkMutedOnStock;
-    if (!strong) return const SizedBox.shrink();
-    return Tooltip(
-      message:
-          '${combo.name}: ${combo.description}.\n'
-          'Verified work can earn ${combo.multLabel}.',
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
-        child: Row(
-          key: ValueKey('${combo.name}_${combo.baseMultiplier}'),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              combo.name,
-              style: AppType.serif(
-                size: 13,
-                weight: FontWeight.w600,
-                color: CardVisuals.inkBlack,
-              ),
-            ),
-            const SizedBox(width: 7),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: ink.withValues(alpha: strong ? 0.12 : 0.07),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: ink.withValues(alpha: strong ? 0.45 : 0.22),
-                ),
-              ),
-              child: Text(
-                combo.multLabel,
-                style: AppType.mono(
-                  size: 11.5,
-                  weight: FontWeight.w700,
-                  color: ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// The composer as a drop target: a dashed gold frame over it that says
 /// what letting go does.
 class _DropZone extends StatelessWidget {
@@ -1110,7 +1035,7 @@ class _DropZone extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                over ? 'Let go to play it' : 'Drop here to play it',
+                over ? 'Let go to add it' : 'Drop here to add it',
                 style: AppType.sans(
                   size: 14,
                   weight: FontWeight.w600,
@@ -1152,7 +1077,7 @@ class _DropSlot extends StatelessWidget {
           const DeckIcon(DeckGlyph.plus, size: 13, weight: 2.2, color: ink),
           const SizedBox(width: 6),
           Text(
-            over ? 'Let go to play it' : 'Drop here to play it',
+            over ? 'Let go to add it' : 'Drop here to add it',
             style: AppType.sans(
               size: 12.5,
               weight: FontWeight.w600,
@@ -1235,7 +1160,7 @@ class _ChipRowState extends State<_ChipRow> {
     }
     for (final card in oldWidget.cards) {
       if (now.contains(card.id) || !widget.inHand.contains(card.id)) continue;
-      if (CardAnchors.isDiscarding(card.id)) continue;
+      if (CardAnchors.isPuttingAway(card.id)) continue;
       final from =
           CardAnchors.catchFlight(card.id) ?? CardAnchors.chipRectOf(card.id);
       if (from == null) continue;

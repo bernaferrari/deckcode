@@ -431,8 +431,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       children: [
         const _SectionHeader(
           title: 'Card backs',
-          subtitle:
-              'Printed on the deck, the cards being dealt and the jokers.',
+          subtitle: 'Printed on the deck, dealt cards and house rules.',
         ),
         const SizedBox(height: 16),
         Row(

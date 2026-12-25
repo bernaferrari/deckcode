@@ -1,6 +1,5 @@
 import '../terminal/models/chat_message.dart';
 import 'turn_report.dart';
-import 'turn_state.dart';
 
 /// Consecutive tool calls, shown as one line.
 class ToolRun {
@@ -31,7 +30,6 @@ class WorkFold {
   final List<Object> items;
   final Duration took;
   final int tools;
-  final HandScore score;
   final TurnReport evidence;
   const WorkFold({
     required this.id,
@@ -39,24 +37,16 @@ class WorkFold {
     required this.took,
     required this.tools,
     required this.evidence,
-    this.score = HandScore.none,
   });
 }
 
-/// A finished turn's answer message; its copy button sits on the turn's
-/// score line.
+/// A finished turn's answer message, with the turn's copy button.
 class TurnAnswer {
   final AgentMessage message;
 
   /// The whole answer's text, on its last message, for the hover copy.
   final String? replyText;
   const TurnAnswer(this.message, {this.replyText});
-}
-
-class TurnEnd {
-  final String id;
-  final HandScore score;
-  const TurnEnd(this.id, this.score);
 }
 
 class CardResult {
@@ -66,21 +56,19 @@ class CardResult {
   const CardResult(this.user, this.events, this.report);
 }
 
-/// Build the feed and the chip balance together. A streaming update only
+/// Builds the feed. A streaming update only
 /// needs to fold the last request. Never cache an unanswered permission.
 class TurnTimeline {
   List<ChatMessage>? _history;
   bool _working = false;
   bool awaitingAnswer = false;
   List<Object> entries = const [];
-  List<(UserMessage, HandScore)> scores = const [];
   Map<String, _CompletedTurn> _finished = {};
 
   void update(List<ChatMessage> history, {required bool working}) {
     if (identical(history, _history) && working == _working) return;
     awaitingAnswer = false;
     final rows = <Object>[];
-    final earned = <(UserMessage, HandScore)>[];
     final finished = <String, _CompletedTurn>{};
     var start = history.indexWhere((m) => m is UserMessage);
     if (start < 0) start = history.length;
@@ -107,7 +95,6 @@ class TurnTimeline {
       if (finished[user.id] case final turn?) {
         if (end == history.length) awaitingAnswer = turn.awaitingAnswer;
         rows.addAll(turn.rows);
-        if (turn.score.total > 0) earned.add((user, turn.score));
       }
       start = end;
     }
@@ -115,7 +102,6 @@ class TurnTimeline {
     _history = history;
     _finished = finished;
     entries = rows;
-    scores = earned;
   }
 }
 
@@ -123,7 +109,6 @@ class _CompletedTurn {
   final UserMessage user;
   final List<ChatMessage> events;
   final rows = <Object>[];
-  late final HandScore score;
   late final bool awaitingAnswer;
 
   bool matches(List<ChatMessage> history, int start, int end) {
@@ -143,9 +128,6 @@ class _CompletedTurn {
         .lastOrNull;
     final evidence = TurnReport.fromHistory(events);
     awaitingAnswer = interrupted == null && evidence.askedQuestion;
-    score = interrupted == null
-        ? HandScore.fromReport(evidence, hand: user.hand)
-        : HandScore.none;
     final body = foldToolRuns(events);
     var cut = body.length;
     if (interrupted == null) {
@@ -163,7 +145,6 @@ class _CompletedTurn {
           took: (interrupted ?? events.last).timestamp.difference(
             user.timestamp,
           ),
-          score: score,
           evidence: evidence,
         ),
       );
@@ -183,8 +164,5 @@ class _CompletedTurn {
       }
     }
     if (user.hand?.card != null) rows.add(CardResult(user, events, evidence));
-    if (score.total > 0 && (score.mult > 1 || work.isEmpty)) {
-      rows.add(TurnEnd(user.id, score));
-    }
   }
 }

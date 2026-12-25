@@ -6,7 +6,7 @@ import 'acp_agent_client.dart';
 import 'acp_config.dart';
 
 /// Built-in simulated ACP agent so anyone can immediately experience
-/// playing card combos, Jokers, live tool calls, and streaming output
+/// workflows, house rules, live tool calls, and streaming output
 /// with zero CLI or API key setup.
 class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
   final _messageController = StreamController<Map<String, dynamic>>.broadcast();
@@ -23,12 +23,12 @@ class DemoAgentAdapter implements AcpAgentClient, AcpConfigurable {
       values: [
         AcpConfigValue(
           value: 'dealer-fast',
-          name: 'Dealer Fast',
-          description: 'Quick hands, light reasoning',
+          name: 'Demo Fast',
+          description: 'Quick, light reasoning',
         ),
         AcpConfigValue(
           value: 'dealer-deep',
-          name: 'Dealer Deep',
+          name: 'Demo Deep',
           description: 'Slower, thinks every move through',
         ),
       ],
@@ -275,7 +275,7 @@ The new boundary test catches the original bug.''',
             '**Both sample checks passed.** The message updated after each chunk and the analyzer found no issues.',
       );
     }
-    var kind = ask.startsWith('after reviewing the diff,')
+    var kind = ask.startsWith('review by reading the changed files')
         ? 'review'
         : kindOf(ask);
     // Looking for bugs is not fixing them: a hunt reports what it found and
@@ -327,22 +327,18 @@ Nothing is patched yet. Both live in `session.dart`; a fix is a one-line change 
             output: 'Read 184 lines · identified 3 state transitions',
           ),
           _DemoTool(
-            title: 'run_command · flutter test test/card_combo_test.dart',
+            title: 'run_command · flutter test test/workflow_plan_test.dart',
             output: '00:01 +7: All tests passed!\nExit code: 0',
           ),
         ],
         responseMarkdown: '''### Regression Tests Added
 
-Wrote **7 focused test cases** covering combo detection, house rule stacking, and sequential hand execution:
+Wrote **7 focused test cases** covering step order, shared context and house rules:
 
 ```dart
-test('Context + Code + Verify makes a Safe Ship ×3', () {
-  final combo = ComboDetector.evaluate(
-    [gitDiffCard, patchBugCard, addTestsCard],
-    const [],
-  );
-  expect(combo.name, 'Safe Ship');
-  expect(combo.baseMultiplier, 3.0);
+test('shared context is not a step of its own', () {
+  final plan = WorkflowPlan.of([gitDiffCard, patchBugCard, addTestsCard]);
+  expect(plan.steps, [patchBugCard, addTestsCard]);
 });
 ```
 
@@ -415,9 +411,9 @@ The sample patch is ready. Replay a streamed response to check that each chunk a
         ],
         tools: [
           _DemoTool(
-            title: 'run_command · git status --short',
+            title: 'run_command · git diff --stat',
             output:
-                'M packages/deckcode/lib/card_mode/playing_card.dart\nM packages/deckcode/lib/card_mode/card_mode_screen.dart',
+                ' lib/card_mode/playing_card.dart     |  9 +++--\n lib/card_mode/card_mode_screen.dart | 21 +++++++---',
           ),
           _DemoTool(
             title: 'dart analyze',
@@ -426,7 +422,7 @@ The sample patch is ready. Replay a streamed response to check that each chunk a
         ],
         responseMarkdown: '''### Sample review
 
-Review completed: the new selection order looks correct. One boundary case needs a test.
+Review completed: playing_card.dart, card_mode_screen.dart. The new selection order looks correct. One boundary case needs a test.
 
 In `card_mode_screen.dart`, try selecting a fifth card while all four slots are full. Check that the original selection stays intact.''',
       );
@@ -479,7 +475,7 @@ In `card_mode_screen.dart`, try selecting a fifth card while all four slots are 
 Completed your card against the current workspace context.
 
 - **Context inspected:** workspace structure, active session state, and recent changes.
-- **Result:** Clean pass with zero warnings. Ready for your next card or follow-up combo!''',
+- **Result:** Clean pass with zero warnings. Ready for your next step.''',
     );
   }
 

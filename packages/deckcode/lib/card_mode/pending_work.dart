@@ -12,6 +12,9 @@ class QueuedPlay {
 
   /// Typed alongside cards; sent with every step of the hand.
   final String? note;
+
+  /// Steps of this workflow that already ran before it paused.
+  final List<PromptCard> finished;
   final AgentConfig? agent;
   final String agentId;
   final String? branch;
@@ -28,6 +31,7 @@ class QueuedPlay {
     this.jokers = const [],
     this.text,
     this.note,
+    this.finished = const [],
     this.agent,
     this.agentId = 'demo',
     this.branch,
@@ -44,6 +48,7 @@ class QueuedPlay {
     'branch': branch,
     'displayText': displayText,
     'cards': cards.map(_encode).toList(),
+    if (finished.isNotEmpty) 'finished': finished.map(_encode).toList(),
     'rules': [
       for (final j in jokers)
         {'id': j.id, 'name': j.name, 'prompt': j.rulePrompt},
@@ -59,6 +64,7 @@ class QueuedPlay {
     branch: data['branch'],
     displayText: data['displayText'],
     cards: [for (final card in data['cards']) _decode(card)],
+    finished: [for (final card in data['finished'] ?? const []) _decode(card)],
     jokers: [
       for (final j in data['rules'])
         JokerCard(
@@ -147,13 +153,11 @@ Map<String, dynamic> _encode(PromptCard c) => {
   'subtitle': c.subtitle,
   'prompt': c.prompt,
   'suit': EnumName(c.suit).name,
-  'rank': c.rank.name,
   'emoji': c.emoji,
   'icon': c.iconId,
   'role': c.role.name,
   'source': c.source.name,
   'type': c.type.name,
-  'foil': c.isFoil,
   'reason': c.reason,
   'repeat': c.repeatCount,
   'variation': c.variation?.name,
@@ -165,13 +169,11 @@ PromptCard _decode(Map<String, dynamic> d) => PromptCard(
   subtitle: d['subtitle'],
   prompt: d['prompt'],
   suit: CardSuit.values.byName(d['suit']),
-  rank: CardRank.values.byName(d['rank']),
   emoji: d['emoji'],
   iconId: d['icon'],
   role: CardRole.values.byName(d['role']),
   source: CardSource.values.byName(d['source']),
   type: CardType.values.byName(d['type']),
-  isFoil: d['foil'],
   reason: d['reason'],
   repeatCount: d['repeat'],
   variation: d['variation'] == null

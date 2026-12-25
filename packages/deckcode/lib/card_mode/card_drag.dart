@@ -30,19 +30,19 @@ abstract final class CardAnchors {
   static String? justDropped;
 
   static final _slotContexts = <String, BuildContext>{};
-  static final _discarding = <String>{};
-  static final _discardFrom = <String, ({PromptCard card, Rect rect})>{};
+  static final _puttingAway = <String>{};
+  static final _putAwayFrom = <String, ({PromptCard card, Rect rect})>{};
 
-  /// Called just before a card is thrown away, so the hand sends it to the
-  /// pile (not up, as if played) and from its slot when it sits in one.
-  static void markDiscarding(String id) {
-    _discarding.add(id);
+  /// Called just before a card is put away, so it drops off the table (not
+  /// up, as if played), from its slot when it sits in one.
+  static void markPutAway(String id) {
+    _puttingAway.add(id);
     final context = _slotContexts[id];
     if (context == null || !context.mounted) return;
     final rect = rectOfContext(context);
     final card = (context.widget as CardAnchor).card;
     if (rect != null && card != null) {
-      _discardFrom[id] = (card: card, rect: rect);
+      _putAwayFrom[id] = (card: card, rect: rect);
     }
   }
 
@@ -129,7 +129,7 @@ abstract final class CardAnchors {
   /// Where a card picked off the table started, once.
   static Rect? takeLaunch(String id) => _launches.remove(id);
 
-  static bool isDiscarding(String id) => _discarding.contains(id);
+  static bool isPuttingAway(String id) => _puttingAway.contains(id);
 
   /// How far each dropped card was tilted when let go, in radians.
   static final dropLean = <String, double>{};

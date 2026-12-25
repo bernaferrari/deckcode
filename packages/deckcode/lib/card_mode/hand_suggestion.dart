@@ -30,7 +30,6 @@ class HandSuggestion {
       final card = PromptCard(
         id: 'goal_check',
         suit: CardSuit.diamonds,
-        rank: CardRank.ace,
         role: CardRole.verify,
         source: CardSource.repo,
         title: 'Recheck failure',
@@ -84,7 +83,7 @@ class HandSuggestion {
     if (recentName != null && recentCards != null && recentCards.isNotEmpty) {
       return HandSuggestion(
         recentName,
-        'Last saved hand played in this folder',
+        'The workflow you last ran in this folder',
         recentCards,
       );
     }

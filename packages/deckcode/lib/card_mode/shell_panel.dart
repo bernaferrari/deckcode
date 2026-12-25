@@ -315,7 +315,7 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Commands run on your Mac, even in Demo. Add output to your hand '
+            'Commands run on your Mac, even in Demo. Add output to your cards '
             'or choose Prepare fix after a failed command.',
             style: AppType.sans(
               size: 12,
@@ -405,7 +405,7 @@ class _ShellPanelState extends ConsumerState<ShellPanel> {
                 ),
                 const Spacer(),
                 TableLink(
-                  label: 'Add to hand',
+                  label: 'Add to cards',
                   size: 11.5,
                   onTap: () => widget.onPin(entry),
                 ),

@@ -43,7 +43,7 @@ void main() {
         },
         favorites: {'Review'},
         sound: true,
-        showRewards: false,
+        suggestRules: false,
         projectDecks: {'/private': 'bug'},
         forged: {fox.id: fox},
       );
@@ -51,8 +51,12 @@ void main() {
       expect(copy.forged.values.single.emoji, '🦊');
       expect(copy.favorites, {'Review'});
       expect(copy.sound, isTrue);
-      expect(copy.showRewards, isFalse);
-      expect(TableProgress.fromJson({}).showRewards, isTrue);
+      expect(copy.suggestRules, isFalse);
+      expect(TableProgress.fromJson({}).suggestRules, isTrue);
+      expect(
+        TableProgress.fromJson({'showRewards': false}).suggestRules,
+        isFalse,
+      );
       final text = utf8.decode(DeckFile.encode(original.savedHands));
       expect(text, isNot(contains('/private')));
       final added = DeckFile.merge(original, DeckFile.read(text));
@@ -95,10 +99,7 @@ void main() {
     expect(repeatSuggestion([ask(), ask()], []), fox.prompt);
     expect(repeatSuggestion([ask(), ask()], [fox]), isNull);
     expect(
-      repeatSuggestion([
-        ask(),
-        ask(hand: const PlayedHand(name: 'A', mult: 1)),
-      ], []),
+      repeatSuggestion([ask(), ask(hand: const PlayedHand(name: 'A'))], []),
       isNull,
     );
   });
@@ -208,11 +209,11 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.ensureVisible(find.text('Show rewards'));
+      await tester.ensureVisible(find.text('Suggest house rules'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Show rewards'));
+      await tester.tap(find.text('Suggest house rules'));
       await tester.pumpAndSettle();
-      expect(container.read(cardTableProvider).progress.showRewards, isFalse);
+      expect(container.read(cardTableProvider).progress.suggestRules, isFalse);
       table.saveHand('First hand', [fullDeck.first]);
       await tester.pump();
       await tester.ensureVisible(find.byTooltip('Favorite'));

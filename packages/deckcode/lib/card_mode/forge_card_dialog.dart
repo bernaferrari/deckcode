@@ -173,7 +173,6 @@ class _ForgeCardDialogState extends State<ForgeCardDialog> {
     final preview = PromptCard(
       id: 'forge_preview',
       suit: _suit,
-      rank: CardRank.queen,
       title: title.isEmpty ? 'Untitled' : title,
       subtitle: forgedSubtitle(firstLine),
       prompt: _promptController.text,
@@ -205,7 +204,7 @@ class _ForgeCardDialogState extends State<ForgeCardDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Forge a card',
+                      'New card',
                       style: AppType.serif(
                         size: 22,
                         weight: FontWeight.w500,
@@ -214,7 +213,7 @@ class _ForgeCardDialogState extends State<ForgeCardDialog> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'It goes straight into your hand, already selected.',
+                      'It is saved to your cards and selected right away.',
                       style: AppType.sans(
                         size: 12.5,
                         color: CardVisuals.inkMutedOnStock,
@@ -323,7 +322,7 @@ class _ForgeCardDialogState extends State<ForgeCardDialog> {
                             ),
                           ),
                           child: Text(
-                            'Forge',
+                            'Create card',
                             style: AppType.sans(
                               size: 13,
                               weight: FontWeight.w600,

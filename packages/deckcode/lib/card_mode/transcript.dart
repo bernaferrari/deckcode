@@ -13,7 +13,6 @@ import 'package:deckcode/terminal/widgets/thought_block.dart';
 import 'package:deckcode/theme/app_type.dart';
 
 import 'card_visuals.dart';
-import 'score_tally.dart';
 import 'turn_state.dart';
 
 /// "Read 2 files, ran a command" for a run of tool calls.
@@ -338,27 +337,15 @@ class _TurnStatusLineState extends State<TurnStatusLine> {
         'Waiting for your answer above  ·  Y allow, N decline',
         style: AppType.sans(size: 12.5, color: CardVisuals.alarm),
       ),
-      // A finished turn shows what it scored, then, quietly, how long it
-      // took when that is worth saying.
-      TurnPhase.done => Row(
-        children: [
-          if (!turn.stopped)
-            HandTally(
-              chips: turn.score.chips,
-              mult: turn.score.mult,
-              chipItems: turn.score.chipItems,
-              multItems: turn.score.multItems,
-            ),
-          if (turn.stopped || (turn.took ?? Duration.zero).inSeconds >= 3) ...[
-            if (!turn.stopped) const SizedBox(width: 14),
-            Text(
-              '${turn.stopped ? 'Stopped after' : 'Worked for'} '
-              '${formatSeconds(turn.took ?? Duration.zero)}',
-              style: faint,
-            ),
-          ],
-        ],
-      ),
+      // Quietly say how long it took, when that is worth saying.
+      TurnPhase.done =>
+        turn.stopped || (turn.took ?? Duration.zero).inSeconds >= 3
+            ? Text(
+                '${turn.stopped ? 'Stopped after' : 'Worked for'} '
+                '${formatSeconds(turn.took ?? Duration.zero)}',
+                style: faint,
+              )
+            : const SizedBox.shrink(),
     };
 
     return Padding(
@@ -370,7 +357,6 @@ class _TurnStatusLineState extends State<TurnStatusLine> {
 
 class WorkFoldView extends StatefulWidget {
   final WorkFold fold;
-  final bool showRewards;
   final bool open;
   final VoidCallback onToggle;
   final Widget Function(Object item) build;
@@ -378,7 +364,6 @@ class WorkFoldView extends StatefulWidget {
   const WorkFoldView({
     super.key,
     required this.fold,
-    this.showRewards = true,
     required this.open,
     required this.onToggle,
     required this.build,
@@ -394,8 +379,6 @@ class _WorkFoldViewState extends State<WorkFoldView> {
   @override
   Widget build(BuildContext context) {
     final fold = widget.fold;
-    final showScore =
-        widget.showRewards && fold.score.total > 0 && fold.score.mult == 1;
     final evidence = fold.evidence;
     final checks = evidence.checks;
     final secs = fold.took.inSeconds;
@@ -443,26 +426,6 @@ class _WorkFoldViewState extends State<WorkFoldView> {
                         '  ·  ${fold.tools == 1 ? '1 tool' : '${fold.tools} tools'}',
                         style: AppType.sans(size: 13, color: color),
                       ),
-                    if (showScore) ...[
-                      Text(
-                        '  ·  ',
-                        style: AppType.sans(
-                          size: 13,
-                          color: CardVisuals.chalk.withValues(alpha: 0.32),
-                        ),
-                      ),
-                      Tooltip(
-                        message: fold.score.explanation,
-                        child: Opacity(
-                          opacity: 0.8,
-                          child: ChipBadge(
-                            value: fold.score.total,
-                            size: 11,
-                            gain: true,
-                          ),
-                        ),
-                      ),
-                    ],
                     const SizedBox(width: 4),
                     AnimatedRotation(
                       turns: widget.open ? 0.25 : 0,
@@ -489,21 +452,6 @@ class _WorkFoldViewState extends State<WorkFoldView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final item in fold.items) widget.build(item),
-                        // Opened, a small hand shows how its chips were
-                        // won; a big one already shows that below.
-                        if (showScore)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: HandTally(
-                                chips: fold.score.chips,
-                                mult: fold.score.mult,
-                                chipItems: fold.score.chipItems,
-                                multItems: fold.score.multItems,
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   )

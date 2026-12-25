@@ -323,8 +323,8 @@ class _GoalDetail extends StatelessWidget {
         children: [
           Tooltip(
             message: cleared == 0
-                ? 'Clearing a goal wins a house rule'
-                : '$cleared ${cleared == 1 ? 'goal' : 'goals'} cleared',
+                ? 'Done when every check below passes'
+                : '$cleared ${cleared == 1 ? 'goal' : 'goals'} done so far',
             child: _GoalChip(cleared: cleared, done: goal.cleared),
           ),
           const SizedBox(width: 12),

@@ -25,7 +25,7 @@ class GoalCheck {
   const GoalCheck(this.kind, this.label, {this.done = false});
 }
 
-/// The blind for this stretch of work: a short, real objective with checks
+/// A short, real objective with checks
 /// that tick from what actually happens in the repo and the transcript.
 class TableGoal {
   final String id;
@@ -254,6 +254,7 @@ abstract final class GoalEngine {
     TableGoal goal,
     TurnReport report, {
     required bool ok,
+    List<String> changedFiles = const [],
   }) {
     var g = goal;
     if (report.edits > 0) {
@@ -284,7 +285,14 @@ abstract final class GoalEngine {
     }
     if (!ok) return g;
     if (report.edits > 0) g = g.mark(GoalCheckKind.play);
-    if (report.hasReview) g = g.mark(GoalCheckKind.review);
+    // Reading some other file is not a review of this change.
+    if (report.hasReview &&
+        (changedFiles.isEmpty ||
+            changedFiles.any(
+              (path) => report.reviewedFiles.contains(path.split('/').last),
+            ))) {
+      g = g.mark(GoalCheckKind.review);
+    }
     return g;
   }
 

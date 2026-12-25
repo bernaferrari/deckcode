@@ -67,12 +67,12 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                   children: [
                     _buildSection(context, 'At the table', [
                       (
-                        'Select suggested hand',
+                        'Select the suggested cards',
                         'Stage a suggestion without sending it',
                         const SingleActivator(LogicalKeyboardKey.space),
                       ),
                       (
-                        'Play hand or send',
+                        'Send',
                         'Send the selected cards or typed prompt',
                         const SingleActivator(LogicalKeyboardKey.enter),
                       ),
@@ -92,7 +92,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                     ]),
                     _buildSection(context, 'Cards and terminal', [
                       (
-                        'Load a saved hand',
+                        'Load a saved workflow',
                         'Use ⌘1 through ⌘9 in deck menu order',
                         const SingleActivator(
                           LogicalKeyboardKey.digit1,
@@ -117,7 +117,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                       ),
                       (
                         'Preview requests',
-                        'Inspect this hand before sending',
+                        'Inspect this workflow before sending',
                         const SingleActivator(
                           LogicalKeyboardKey.keyP,
                           meta: true,
@@ -125,13 +125,13 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                         ),
                       ),
                       (
-                        'Open deck',
-                        'Find a card to add to your hand',
+                        'All cards',
+                        'Find a card to add',
                         const SingleActivator(LogicalKeyboardKey.keyB),
                       ),
                       (
-                        'Redraw hand',
-                        'Draw a new set of cards',
+                        'Reset cards',
+                        'Bring back the cards you put away',
                         const SingleActivator(LogicalKeyboardKey.keyR),
                       ),
                       (

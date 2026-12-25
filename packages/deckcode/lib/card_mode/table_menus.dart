@@ -315,7 +315,7 @@ class _HeaderIconState extends State<_HeaderIcon> {
       onExit: (_) => setState(() => _hovered = false),
       child: DeckButton(
         label: widget.icon == DeckGlyph.cards
-            ? 'My collection'
+            ? 'Workflows'
             : widget.active
             ? 'Close terminal'
             : 'Open terminal',

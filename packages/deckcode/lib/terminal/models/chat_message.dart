@@ -82,24 +82,16 @@ class PlanMessage extends ChatMessage {
   }
 }
 
-/// The hand a prompt was played as, kept on the prompt so its turn can be
-/// scored from it.
+/// The workflow step a prompt was sent for, kept so its result can name it.
 class PlayedHand {
   final String name;
-  final double mult;
 
   final String? card;
   final bool demo;
-  const PlayedHand({
-    required this.name,
-    required this.mult,
-    this.card,
-    this.demo = false,
-  });
+  const PlayedHand({required this.name, this.card, this.demo = false});
 
   Map<String, dynamic> toJson() => {
     'name': name,
-    'mult': mult,
     if (card != null) 'card': card,
     if (demo) 'demo': true,
   };
@@ -108,7 +100,6 @@ class PlayedHand {
     if (json is! Map) return null;
     return PlayedHand(
       name: json['name']?.toString() ?? '',
-      mult: (json['mult'] as num?)?.toDouble() ?? 1,
       card: json['card'] as String?,
       demo: json['demo'] == true,
     );

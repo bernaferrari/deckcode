@@ -7,8 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'card_deck.dart';
 import 'dealer.dart';
 
-/// What the player has earned across sessions: Jokers, habits the table has
-/// noticed, combos found, and goals cleared.
+/// What is kept across sessions: saved workflows, custom cards, house rules
+/// and preferences.
 class TableProgress {
   final Set<String> ownedJokers;
 
@@ -16,7 +16,6 @@ class TableProgress {
   final Set<String> offJokers;
   final Map<String, int> habits;
   final Map<String, int> declinedAt;
-  final Set<String> combos;
   final int goalsCleared;
   final Set<String> pins;
   final Map<String, String> projectDecks;
@@ -24,7 +23,9 @@ class TableProgress {
   final Map<String, PromptCard> forged;
   final Set<String> favorites;
   final bool sound;
-  final bool showRewards;
+
+  /// Offer a house rule when a habit shows up in several requests.
+  final bool suggestRules;
   final bool practiced;
   final int verifiedHands;
   final Map<String, List<PromptCard>> savedHands;
@@ -34,7 +35,6 @@ class TableProgress {
     this.offJokers = const {},
     this.habits = const {},
     this.declinedAt = const {},
-    this.combos = const {},
     this.goalsCleared = 0,
     this.pins = const {},
     this.projectDecks = const {},
@@ -42,7 +42,7 @@ class TableProgress {
     this.forged = const {},
     this.favorites = const {},
     this.sound = false,
-    this.showRewards = true,
+    this.suggestRules = true,
     this.practiced = false,
     this.verifiedHands = 0,
     this.savedHands = const {},
@@ -53,7 +53,6 @@ class TableProgress {
     Set<String>? offJokers,
     Map<String, int>? habits,
     Map<String, int>? declinedAt,
-    Set<String>? combos,
     int? goalsCleared,
     Set<String>? pins,
     Map<String, String>? projectDecks,
@@ -61,7 +60,7 @@ class TableProgress {
     Map<String, PromptCard>? forged,
     Set<String>? favorites,
     bool? sound,
-    bool? showRewards,
+    bool? suggestRules,
     bool? practiced,
     int? verifiedHands,
     Map<String, List<PromptCard>>? savedHands,
@@ -70,7 +69,6 @@ class TableProgress {
     offJokers: offJokers ?? this.offJokers,
     habits: habits ?? this.habits,
     declinedAt: declinedAt ?? this.declinedAt,
-    combos: combos ?? this.combos,
     goalsCleared: goalsCleared ?? this.goalsCleared,
     pins: pins ?? this.pins,
     projectDecks: projectDecks ?? this.projectDecks,
@@ -78,7 +76,7 @@ class TableProgress {
     forged: forged ?? this.forged,
     favorites: favorites ?? this.favorites,
     sound: sound ?? this.sound,
-    showRewards: showRewards ?? this.showRewards,
+    suggestRules: suggestRules ?? this.suggestRules,
     practiced: practiced ?? this.practiced,
     verifiedHands: verifiedHands ?? this.verifiedHands,
     savedHands: savedHands ?? this.savedHands,
@@ -89,11 +87,10 @@ class TableProgress {
     'offJokers': offJokers.toList(),
     'habits': habits,
     'declinedAt': declinedAt,
-    'combos': combos.toList(),
     'goalsCleared': goalsCleared,
     'pins': pins.toList(),
     'sound': sound,
-    'showRewards': showRewards,
+    'suggestRules': suggestRules,
     'practiced': practiced,
     'verifiedHands': verifiedHands,
     'favorites': favorites.toList(),
@@ -180,7 +177,8 @@ class TableProgress {
     }
     return TableProgress(
       sound: json['sound'] == true,
-      showRewards: json['showRewards'] != false,
+      // Saved as showRewards before 2.0, when it also hid scores.
+      suggestRules: (json['suggestRules'] ?? json['showRewards']) != false,
       practiced: json['practiced'] == true,
       verifiedHands: json['verifiedHands'] as int? ?? 0,
       recentHands: {
@@ -205,10 +203,6 @@ class TableProgress {
       offJokers: names(json['offJokers']),
       habits: counts(json['habits']),
       declinedAt: counts(json['declinedAt']),
-      combos: {
-        for (final n in names(json['combos']))
-          ComboDetector.legacyNames[n] ?? n,
-      },
       goalsCleared: (json['goalsCleared'] as num?)?.toInt() ?? 0,
     );
   }
@@ -236,7 +230,7 @@ class TableProgress {
   }
 }
 
-/// All open tables share the same earned rules and preferences.
+/// All open tables share the same rules and preferences.
 final tableProgressProvider = NotifierProvider<ProgressStore, TableProgress>(
   ProgressStore.new,
 );

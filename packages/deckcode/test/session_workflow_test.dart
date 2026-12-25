@@ -8,7 +8,6 @@ import 'package:deckcode/card_mode/dealer.dart';
 import 'package:deckcode/card_mode/repo_radar.dart';
 import 'package:deckcode/card_mode/shell_provider.dart';
 import 'package:deckcode/card_mode/table_provider.dart';
-import 'package:deckcode/card_mode/turn_state.dart';
 import 'package:deckcode/terminal/models/chat_message.dart';
 import 'package:deckcode/terminal/terminal_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -286,7 +285,6 @@ void main() {
       expect(reply, contains('You are a software architect.'));
       expect(reply, contains('inspect this'));
       expect(reply, isNot(contains('demo example')));
-      expect(HandScore.of(terminal.activeSession.history).total, 0);
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );
@@ -359,25 +357,6 @@ void main() {
     expect(c.read(cardTableProvider).activeJokers, isEmpty);
   });
 
-  test('a non-check command earns no verification bonus', () {
-    final time = DateTime.now();
-    final score = HandScore.ofTurn([
-      for (final name in ['Edit source.dart', 'Run pwd'])
-        ToolCallMessage(
-          id: name,
-          timestamp: time,
-          toolName: name,
-          callId: name,
-          status: ToolCallStatus.completed,
-        ),
-    ]);
-    expect(score.multItems, isEmpty);
-    expect(
-      score.chipItems.map((item) => item.$1),
-      isNot(contains('Ran a check')),
-    );
-  });
-
   test(
     'an automatic review goal clears from review findings, checks and a commit',
     () {
@@ -389,10 +368,7 @@ void main() {
       final goal = GoalEngine.goalOptions(repo).first;
       final reviewed = GoalEngine.checkTurn(
         goal,
-        const TurnReport(
-          verified: true,
-          lastAgentText: 'Review completed: Found no issues in the diff.',
-        ),
+        const TurnReport(verified: true, reviewedFiles: {'a.dart'}),
         ok: true,
       );
       expect(
@@ -409,7 +385,7 @@ void main() {
       expect(
         GoalEngine.checkTurn(
           goal,
-          const TurnReport(lastAgentText: 'I will review this later.'),
+          const TurnReport(claimedReview: true),
           ok: true,
         ).needs(GoalCheckKind.review),
         isTrue,

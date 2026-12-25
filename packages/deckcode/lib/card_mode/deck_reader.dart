@@ -5,7 +5,6 @@ part of 'deck_browser.dart';
 class _Reader extends StatelessWidget {
   final PromptCard? card;
   final bool inHand;
-  final bool discarded;
   final String query;
   final bool hasResults;
   const _Reader({
@@ -13,7 +12,6 @@ class _Reader extends StatelessWidget {
     required this.hasResults,
     required this.card,
     required this.inHand,
-    required this.discarded,
   });
 
   static const width = 292.0;
@@ -53,11 +51,7 @@ class _Reader extends StatelessWidget {
   Widget _content(PromptCard card) {
     final skill = card.source == CardSource.skill;
     final red = card.suit == CardSuit.diamonds || card.suit == CardSuit.hearts;
-    final status = inHand
-        ? 'In your hand'
-        : discarded
-        ? 'Discarded'
-        : 'In the deck';
+    final status = inHand ? 'On the table' : 'In the full deck';
     return Column(
       key: ValueKey(card.id),
       crossAxisAlignment: CrossAxisAlignment.start,

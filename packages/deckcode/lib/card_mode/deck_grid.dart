@@ -4,7 +4,6 @@ class _Grid extends StatelessWidget {
   final List<PromptCard> cards;
   final bool grouped;
   final Set<String> inHand;
-  final Set<String> discarded;
   final ValueChanged<PromptCard> onPull;
   final ValueChanged<PromptCard>? onDragOut;
   final ValueChanged<PromptCard?> onHover;
@@ -15,7 +14,6 @@ class _Grid extends StatelessWidget {
     required this.cards,
     required this.grouped,
     required this.inHand,
-    required this.discarded,
     required this.onPull,
     this.onDragOut,
     required this.onHover,
@@ -39,7 +37,6 @@ class _Grid extends StatelessWidget {
           card: c,
           index: startIndex + i,
           inHand: inHand.contains(c.id),
-          discarded: discarded.contains(c.id),
           onTap: () => onPull(c),
           onDragOut: onDragOut == null ? null : () => onDragOut!(c),
           onHover: (h) => onHover(h ? c : null),
@@ -129,7 +126,6 @@ class _DeckCard extends StatefulWidget {
   final PromptCard card;
   final int index;
   final bool inHand;
-  final bool discarded;
   final VoidCallback onTap;
   final VoidCallback? onDragOut;
   final ValueChanged<bool> onHover;
@@ -142,7 +138,6 @@ class _DeckCard extends StatefulWidget {
     required this.card,
     required this.index,
     required this.inHand,
-    required this.discarded,
     required this.onTap,
     this.onDragOut,
     required this.onHover,
@@ -160,11 +155,7 @@ class _DeckCardState extends State<_DeckCard> {
   @override
   Widget build(BuildContext context) {
     // Where the card is now, said under it rather than stamped on its face.
-    final status = widget.inHand
-        ? 'In your hand'
-        : widget.discarded
-        ? 'Out till reshuffle'
-        : null;
+    final status = widget.inHand ? 'On the table' : null;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: 260 + math.min(widget.index, 18) * 22),
@@ -214,9 +205,7 @@ class _DeckCardState extends State<_DeckCard> {
                 offset: Offset(0, _hovered ? -0.04 : 0),
                 duration: const Duration(milliseconds: 160),
                 curve: Curves.easeOutCubic,
-                child: AnimatedOpacity(
-                  opacity: widget.discarded && !_hovered ? 0.4 : 1,
-                  duration: const Duration(milliseconds: 160),
+                child: SizedBox(
                   child: Container(
                     key: _cardKey,
                     foregroundDecoration: widget.inHand

@@ -83,7 +83,6 @@ class Dealer {
         PromptCard(
           id: 'repo_fail',
           suit: CardSuit.spades,
-          rank: CardRank.ace,
           title: 'Make it pass',
           subtitle: '${_clip(failure.command, 22)} exits ${failure.exitCode}',
           prompt:
@@ -105,7 +104,6 @@ class Dealer {
         PromptCard(
           id: 'repo_conflicts',
           suit: CardSuit.spades,
-          rank: CardRank.ace,
           title: 'Untangle the merge',
           subtitle: n == 1 ? _base(repo.conflicted.first) : '$n files conflict',
           prompt:
@@ -132,7 +130,6 @@ class Dealer {
         PromptCard(
           id: 'repo_auth',
           suit: CardSuit.diamonds,
-          rank: CardRank.ace,
           title: 'Review access',
           subtitle: _clip(_base(sensitive.first), 22),
           prompt:
@@ -148,7 +145,6 @@ class Dealer {
         const PromptCard(
           id: 'repo_api',
           suit: CardSuit.diamonds,
-          rank: CardRank.king,
           title: 'Find callers',
           subtitle: 'Declaration changed',
           prompt:
@@ -165,7 +161,6 @@ class Dealer {
         PromptCard(
           id: 'repo_commits',
           suit: CardSuit.hearts,
-          rank: CardRank.jack,
           title: 'Plan commits',
           subtitle: '${repo.changedFileCount} files · ${repo.diffStat}',
           prompt:
@@ -184,7 +179,6 @@ class Dealer {
         PromptCard(
           id: 'repo_todo',
           suit: CardSuit.spades,
-          rank: CardRank.queen,
           title: repo.todos.length == 1
               ? 'Finish the TODO'
               : 'Finish ${repo.todos.length} TODOs',
@@ -208,7 +202,6 @@ class Dealer {
           PromptCard(
             id: 'repo_cover',
             suit: CardSuit.diamonds,
-            rank: CardRank.queen,
             title: 'Cover the change',
             subtitle: sources.length == 1
                 ? 'No test changes · ${_base(sources.first)}'
@@ -228,7 +221,6 @@ class Dealer {
         PromptCard(
           id: 'repo_review',
           suit: CardSuit.diamonds,
-          rank: CardRank.king,
           title: 'Review my change',
           subtitle: repo.shortSummary.replaceFirst(' · ', '\n'),
           prompt:
@@ -249,7 +241,6 @@ class Dealer {
         PromptCard(
           id: 'repo_split',
           suit: CardSuit.hearts,
-          rank: CardRank.jack,
           title: 'Split a big file',
           // The file on one line, its size on the next: a long name never
           // breaks mid-word.
@@ -273,7 +264,6 @@ class Dealer {
         PromptCard(
           id: 'repo_ship',
           suit: CardSuit.hearts,
-          rank: CardRank.king,
           title: 'Open a pull request',
           subtitle: n == 1 ? '1 commit not pushed' : '$n commits not pushed',
           prompt:
@@ -308,7 +298,6 @@ class Dealer {
     }) => PromptCard(
       id: 'loot_${kind}_$turn',
       suit: suit,
-      rank: CardRank.king,
       title: title,
       subtitle: subtitle,
       prompt: prompt,
@@ -316,7 +305,6 @@ class Dealer {
       iconId: iconId,
       role: role,
       type: CardType.suggested,
-      isFoil: true,
       source: CardSource.loot,
     );
 
@@ -464,7 +452,6 @@ class Dealer {
   static PromptCard skillCard(SkillInfo skill) => PromptCard(
     id: 'skill_${skill.name}',
     suit: CardSuit.special,
-    rank: CardRank.ace,
     title: _titleCase(skill.name),
     subtitle: _clip(skill.description, 70),
     prompt:
@@ -473,7 +460,6 @@ class Dealer {
     emoji: '🪄',
     iconId: 'sparkle',
     role: CardRole.action,
-    isFoil: true,
     source: CardSource.skill,
   );
 

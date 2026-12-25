@@ -14,9 +14,7 @@ void main() {
     }),
   );
 
-  testWidgets('hovering a card offers to discard it from the hand actions', (
-    tester,
-  ) async {
+  testWidgets('hovering a card offers to put it away', (tester) async {
     tester.view.physicalSize = const Size(1400, 860);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -50,9 +48,9 @@ void main() {
     await g.moveTo(at);
     await tester.pump(const Duration(milliseconds: 400));
 
-    // Hovering a card wakes the Discard link in the row of hand actions;
+    // Hovering a card wakes the Put away link in the row of hand actions;
     // it keeps that card while the pointer travels to it.
-    final link = find.textContaining('Discard', findRichText: true);
+    final link = find.textContaining('Put away', findRichText: true);
     expect(link, findsWidgets);
     final target = tester.getCenter(link.last);
     await g.moveTo(target);

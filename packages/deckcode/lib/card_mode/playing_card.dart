@@ -284,24 +284,11 @@ class CardFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = CardVisuals.ink(card.suit);
-    final indexSize = minimal ? 13.0 : (compact ? 16.0 : 18.0);
     final pipSize = minimal ? 9.0 : (compact ? 10.0 : 11.0);
 
     final index = Column(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          card.rank.symbol,
-          style: AppType.serif(
-            size: indexSize,
-            weight: FontWeight.w700,
-            color: ink,
-            height: 1.0,
-          ),
-        ),
-        const SizedBox(height: 2),
-        SuitPip(suit: card.suit, size: pipSize, color: ink),
-      ],
+      children: [SuitPip(suit: card.suit, size: pipSize, color: ink)],
     );
 
     return Stack(
@@ -309,39 +296,27 @@ class CardFace extends StatelessWidget {
         // One index, top left. A second, upside-down one at the foot
         // doubled every rank and pip without telling you anything new.
         Positioned(top: 7, left: 7, child: index),
-        // The corner names the suit's role, and under it, in its own ink,
-        // where a suggested card came from.
-        if (!minimal && (showRole || sourceTag(card.source) != null))
+        // The corner says where a suggested card came from, or what kind of
+        // step a deck card is.
+        if (sourceTag(card.source) ??
+                (showRole
+                    ? (
+                        CardVisuals.suitRole(card.suit).toUpperCase(),
+                        CardVisuals.inkMutedOnStock,
+                      )
+                    : null)
+            case (final label, final color) when !minimal)
           Positioned(
             top: 9,
             right: 9,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (showRole)
-                  Text(
-                    CardVisuals.suitRole(card.suit).toUpperCase(),
-                    style: AppType.sans(
-                      size: 9,
-                      weight: FontWeight.w600,
-                      letterSpacing: 1.1,
-                      color: CardVisuals.inkMutedOnStock,
-                    ),
-                  ),
-                if (sourceTag(card.source) case (final label, final color))
-                  Padding(
-                    padding: EdgeInsets.only(top: showRole ? 3 : 0),
-                    child: Text(
-                      label,
-                      style: AppType.sans(
-                        size: 8.5,
-                        weight: FontWeight.w700,
-                        letterSpacing: 1.1,
-                        color: color,
-                      ),
-                    ),
-                  ),
-              ],
+            child: Text(
+              label,
+              style: AppType.sans(
+                size: 9,
+                weight: FontWeight.w600,
+                letterSpacing: 1.1,
+                color: color,
+              ),
             ),
           ),
         Positioned.fill(
@@ -414,10 +389,10 @@ class CardFace extends StatelessWidget {
 
 /// The printed tag for a card that did not come from the starter deck.
 (String, Color)? sourceTag(CardSource source) => switch (source) {
-  CardSource.repo => ('YOUR REPO', const Color(0xFF2E6B4F)),
+  CardSource.repo => ('THIS REPO', const Color(0xFF2E6B4F)),
   CardSource.loot => ('FOLLOW-UP', const Color(0xFFA16207)),
   CardSource.skill => ('SKILL', const Color(0xFF6D28D9)),
-  CardSource.forged => ('FORGED', CardVisuals.inkMutedOnStock),
+  CardSource.forged => ('YOURS', CardVisuals.inkMutedOnStock),
   CardSource.deck => null,
 };
 
@@ -698,19 +673,7 @@ class PlayedStepTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(3),
             ),
             child: Column(
-              children: [
-                Text(
-                  card.rank.symbol,
-                  style: AppType.serif(
-                    size: 11,
-                    weight: FontWeight.w700,
-                    color: ink,
-                    height: 1.0,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                SuitPip(suit: card.suit, size: 8, color: ink),
-              ],
+              children: [SuitPip(suit: card.suit, size: 8, color: ink)],
             ),
           ),
           const SizedBox(width: 9),

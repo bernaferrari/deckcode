@@ -114,7 +114,12 @@ void main() {
 
     test('verified changes deal "Commit it"', () {
       final loot = Dealer.lootCards(
-        const TurnReport(edits: 1, commands: 1, verified: true, reviewed: true),
+        const TurnReport(
+          edits: 1,
+          commands: 1,
+          verified: true,
+          reviewedFiles: {'a.dart'},
+        ),
         const RepoSnapshot(isGitRepo: true, changedFileCount: 1),
         lastPrompt: 'x',
         turn: 1,
@@ -160,7 +165,7 @@ void main() {
 
       goal = GoalEngine.checkTurn(
         goal,
-        const TurnReport(lastAgentText: 'Review completed: No issues found.'),
+        const TurnReport(reviewedFiles: {'a.dart'}),
         ok: true,
       );
       expect(goal.doneCount, 1);
@@ -246,21 +251,21 @@ void main() {
       const p = TableProgress(
         ownedJokers: {'joker_tdd'},
         habits: {'joker_tdd': 4},
-        combos: {'Solo'},
         goalsCleared: 2,
       );
       final back = TableProgress.fromJson(p.toJson());
       expect(back.ownedJokers, {'joker_tdd'});
       expect(back.habits['joker_tdd'], 4);
-      expect(back.combos, {'Solo'});
       expect(back.goalsCleared, 2);
     });
 
-    test('hands found under their old names keep counting', () {
+    test('progress saved by an older version still loads', () {
       final back = TableProgress.fromJson({
-        'combos': ['High Card', 'Ship-Safe Straight'],
+        'combos': ['High Card'],
+        'goalsCleared': 3,
       });
-      expect(back.combos, {'Solo', 'Safe Ship'});
+      expect(back.goalsCleared, 3);
+      expect(back.toJson().containsKey('combos'), isFalse);
     });
   });
 

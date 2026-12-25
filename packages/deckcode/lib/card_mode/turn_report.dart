@@ -78,13 +78,23 @@ ToolKind activityOf(ToolCallMessage call) => switch (call.kind) {
 };
 
 const reviewInstruction =
-    'After reviewing the diff, report your findings on a line starting with "Review completed:" followed by the result.';
+    'Review by reading the changed files or running git diff, not from memory. '
+    'End with one line starting "Review completed:" that names each file you '
+    'reviewed, followed by the findings or "no issues".';
 
-final reviewReceipt = RegExp(
-  r'^Review completed:[ \t]+\S',
+final _reviewReceipt = RegExp(
+  r'^[ \t>*_#-]*Review completed:[ \t*_]*(\S.*)$',
   multiLine: true,
   caseSensitive: false,
 );
+final _fileName = RegExp(r'[\w@+.-]*\w\.[A-Za-z]\w{0,9}\b');
+final _readsDiff = RegExp(r'\bgit\b[^;&|]*\s(?:diff|show)\b');
+
+/// File names cited on a review line, without their folders.
+Set<String> _citedFiles(String text) => {
+  for (final receipt in _reviewReceipt.allMatches(text))
+    for (final file in _fileName.allMatches(receipt[1]!)) file[0]!,
+};
 
 /// What the agent did in one play, read from the transcript.
 class TurnReport {
@@ -92,8 +102,14 @@ class TurnReport {
   final List<String> failedCommands;
   final List<ToolCallMessage> checks;
   final bool editedSinceCheck;
-  final bool? reviewed;
-  bool get hasReview => reviewed ?? reviewReceipt.hasMatch(lastAgentText);
+
+  /// Files the review names that the agent also opened, or saw in a diff it
+  /// ran, since the last edit. A bare claim leaves this empty.
+  final Set<String> reviewedFiles;
+
+  /// The agent said it finished a review, with or without evidence.
+  final bool claimedReview;
+  bool get hasReview => reviewedFiles.isNotEmpty;
   final bool answered;
   final int commands;
   final List<String> failedTitles;
@@ -109,7 +125,8 @@ class TurnReport {
     this.failedCommands = const [],
     this.checks = const [],
     this.editedSinceCheck = false,
-    this.reviewed,
+    this.reviewedFiles = const {},
+    this.claimedReview = false,
     this.answered = false,
     this.commands = 0,
     this.failedTitles = const [],
@@ -121,9 +138,6 @@ class TurnReport {
 
   bool get didWork => edits > 0 || commands > 0;
   bool get checkFailed => failedCommands.any(looksLikeVerification);
-  bool get earnedResult =>
-      !askedQuestion && !checkFailed && (verified || hasReview);
-
   factory TurnReport.fromHistory(
     Iterable<ChatMessage> history, {
     int since = 0,
@@ -136,7 +150,11 @@ class TurnReport {
     final commandsByName = <String, bool>{};
     final results = <String, ToolCallMessage>{};
     var editedSinceCheck = false;
-    var reviewed = false;
+    // Reading that happened since the last edit: a review of older code
+    // says nothing about the code as it is now.
+    final inspected = <String>[];
+    final reviewed = <String>{};
+    var claimed = false;
     var lastText = '';
     for (final m in history.skip(since)) {
       switch (m) {
@@ -160,7 +178,15 @@ class TurnReport {
             );
             commandsByName.removeWhere((_, passed) => passed);
             editedSinceCheck = true;
-            reviewed = false;
+            inspected.clear();
+            reviewed.clear();
+            claimed = false;
+          }
+          if (success && kind != ToolKind.edit) {
+            final diff = _readsDiff.hasMatch(command);
+            inspected.add(
+              [m.toolName, command, if (diff) m.output ?? ''].join('\n'),
+            );
           }
           if (kind == ToolKind.run) {
             commands++;
@@ -173,7 +199,14 @@ class TurnReport {
           }
         case AgentMessage(:final text) when text.trim().isNotEmpty:
           lastText = text;
-          if (reviewReceipt.hasMatch(text)) reviewed = true;
+          if (_reviewReceipt.hasMatch(text)) claimed = true;
+          reviewed.addAll(
+            _citedFiles(text).where(
+              (file) => inspected.any(
+                RegExp('(?<![\\w.-])${RegExp.escape(file)}(?!\\w)').hasMatch,
+              ),
+            ),
+          );
         default:
           break;
       }
@@ -195,7 +228,8 @@ class TurnReport {
       ],
       checks: results.values.toList(),
       editedSinceCheck: editedSinceCheck,
-      reviewed: reviewed,
+      reviewedFiles: reviewed,
+      claimedReview: claimed,
       answered: lastText.isNotEmpty,
       verified:
           results.isNotEmpty &&

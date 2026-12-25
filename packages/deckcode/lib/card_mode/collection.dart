@@ -34,7 +34,7 @@ String? repeatSuggestion(
       : null;
 }
 
-/// Only include hands explicitly selected for export. No workspace paths,
+/// Only include workflows explicitly selected for export. No workspace paths,
 /// session history, agent commands or house rules are part of the format.
 class DeckFile {
   static const limit = 512 * 1024;
@@ -46,7 +46,7 @@ class DeckFile {
       }),
     );
     if (data.length > limit || hands.length > 100 || hands.isEmpty) {
-      throw const FormatException('Choose fewer hands.');
+      throw const FormatException('Choose fewer workflows.');
     }
     return data;
   }
@@ -102,19 +102,6 @@ class DeckFile {
   }
 }
 
-const _recipes = {
-  'Full House':
-      'Combine context, a code change, craft and a check after the change.',
-  'Safe Ship': 'Add context, a change and a check after it.',
-  'Build & Check': 'Change code, then verify the result.',
-  'Hunt & Fix': 'Find Bugs followed by Patch Bug.',
-  'Look First': 'Attach context to an action.',
-  'Chain': 'Run two or more actions in sequence.',
-  'Double Check': 'Play two verification cards together.',
-  'Look Around': 'Play only context cards.',
-  'Solo': 'Play one action without context.',
-};
-
 class CollectionBook extends ConsumerStatefulWidget {
   const CollectionBook({super.key});
   @override
@@ -136,7 +123,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
           if (selected.contains(e.key)) e.key: e.value,
       });
       final location = await getSaveLocation(
-        suggestedName: 'hands.deck.json',
+        suggestedName: 'workflows.deck.json',
         acceptedTypeGroups: [type],
       );
       if (location == null) return;
@@ -149,7 +136,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
       if (mounted) {
         setState(
           () => error =
-              'Could not save the deck. Try fewer hands or another folder.',
+              'Could not save the file. Try fewer workflows or another folder.',
         );
       }
     }
@@ -173,7 +160,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
               shrinkWrap: true,
               children: [
                 const Text(
-                  'Only add prompts you trust. Importing saves a copy and never runs a hand.',
+                  'Only add prompts you trust. Importing saves a copy and never runs it.',
                 ),
                 for (final entry in incoming.entries) ...[
                   const Divider(),
@@ -195,7 +182,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Add to collection'),
+              child: const Text('Add workflows'),
             ),
           ],
         ),
@@ -207,7 +194,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
       if (mounted) {
         setState(
           () => error =
-              'Could not import this deck. Choose a valid .deck.json file up to 512 KB.',
+              'Could not import this file. Choose a valid .deck.json file up to 512 KB.',
         );
       }
     }
@@ -219,44 +206,16 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
     final table = ref.read(cardTableControllerProvider);
     final theme = Theme.of(context).textTheme;
     return TableDialog(
-      title: const Text('My collection'),
+      title: const Text('Workflows'),
       content: SizedBox(
         width: 610,
         child: ListView(
           shrinkWrap: true,
           children: [
             Text(
-              '${progress.verifiedHands} verified ${progress.verifiedHands == 1 ? "hand" : "hands"}   ·   ${progress.goalsCleared} ${progress.goalsCleared == 1 ? "goal" : "goals"} cleared   ·   ${progress.combos.length} ${progress.combos.length == 1 ? "combination" : "combinations"} found',
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final name in ComboDetector.allNames)
-                  Tooltip(
-                    message: _recipes[name]!,
-                    child: Chip(
-                      avatar: DeckIcon(
-                        progress.combos.contains(name)
-                            ? DeckGlyph.trophy
-                            : DeckGlyph.cards,
-                      ),
-                      label: Text(name),
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor: progress.combos.contains(name)
-                          ? const Color(0xff715726)
-                          : null,
-                    ),
-                  ),
-              ],
-            ),
-            const Divider(height: 28),
-            Text('Saved hands', style: theme.titleMedium),
-            Text(
               progress.savedHands.isEmpty
-                  ? 'Pick cards, then use Preview to save a hand.'
-                  : 'Star a hand for the table. Check hands to export, including their custom prompts.',
+                  ? 'Pick up to four cards, open Preview and save them as a workflow.'
+                  : 'Select one to load it. Star it to keep it above the cards. Check the ones you want to export as a .deck.json file.',
             ),
             for (final e in progress.savedHands.entries)
               ListTile(
@@ -296,7 +255,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
                       },
                     ),
                     IconButton(
-                      tooltip: 'Forget hand',
+                      tooltip: 'Delete workflow',
                       icon: const DeckIcon(DeckGlyph.trash),
                       onPressed: () async {
                         if (await confirm(e.key) && mounted) {
@@ -310,7 +269,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
               ),
             if (progress.forged.isNotEmpty) ...[
               const Divider(),
-              Text('Forged cards', style: theme.titleMedium),
+              Text('Your cards', style: theme.titleMedium),
               for (final card in progress.forged.values)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -326,7 +285,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
                     Navigator.pop(context);
                   },
                   trailing: IconButton(
-                    tooltip: 'Remove from deck',
+                    tooltip: 'Delete card',
                     icon: const DeckIcon(DeckGlyph.trash),
                     onPressed: () async {
                       if (await confirm(card.title) && mounted) {
@@ -344,21 +303,21 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
             const Divider(),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show rewards'),
+              title: const Text('Suggest house rules'),
               subtitle: const Text(
-                'Show scores, chip animations and new card offers',
+                'Offer a rule when the same request keeps coming up',
               ),
-              value: progress.showRewards,
-              onChanged: (v) => save(progress.copyWith(showRewards: v)),
+              value: progress.suggestRules,
+              onChanged: (v) => save(progress.copyWith(suggestRules: v)),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Table sounds'),
-              subtitle: const Text('Paper, felt and chips'),
+              subtitle: const Text('Paper and felt'),
               value: progress.sound,
               onChanged: (v) {
                 save(progress.copyWith(sound: v));
-                if (v) playCue('chip');
+                if (v) playCue('paper');
               },
             ),
             if (error != null)
@@ -370,7 +329,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
         ),
       ),
       actions: [
-        TextButton(onPressed: load, child: const Text('Import deck')),
+        TextButton(onPressed: load, child: const Text('Import')),
         TextButton(
           onPressed: selected.isEmpty ? null : () => share(progress),
           child: Text('Export selected (${selected.length})'),
@@ -388,9 +347,7 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
         context: context,
         builder: (ctx) => TableDialog(
           title: Text('Remove “$title”?'),
-          content: const Text(
-            'Existing copies in other hands and sessions will stay.',
-          ),
+          content: const Text('Copies in other workflows and sessions stay.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),

@@ -43,23 +43,6 @@ enum RepeatVariation {
   critique, // Critique previous response
 }
 
-/// Card rank (2-10, J, Q, K, A)
-enum CardRank {
-  two,
-  three,
-  four,
-  five,
-  six,
-  seven,
-  eight,
-  nine,
-  ten,
-  jack,
-  queen,
-  king,
-  ace,
-}
-
 extension CardSuitX on CardSuit {
   String get symbol {
     switch (this) {
@@ -110,46 +93,10 @@ extension CardRoleX on CardRole {
   }
 }
 
-extension CardRankX on CardRank {
-  String get symbol {
-    switch (this) {
-      case CardRank.two:
-        return '2';
-      case CardRank.three:
-        return '3';
-      case CardRank.four:
-        return '4';
-      case CardRank.five:
-        return '5';
-      case CardRank.six:
-        return '6';
-      case CardRank.seven:
-        return '7';
-      case CardRank.eight:
-        return '8';
-      case CardRank.nine:
-        return '9';
-      case CardRank.ten:
-        return '10';
-      case CardRank.jack:
-        return 'J';
-      case CardRank.queen:
-        return 'Q';
-      case CardRank.king:
-        return 'K';
-      case CardRank.ace:
-        return 'A';
-    }
-  }
-
-  int get value => index + 2;
-}
-
 /// A prompt card in the deck
 class PromptCard {
   final String id;
   final CardSuit suit;
-  final CardRank rank;
   final String title;
   final String subtitle;
   final String prompt;
@@ -158,7 +105,6 @@ class PromptCard {
   final CardRole role;
   final CardType type;
   final int repeatCount;
-  final bool isFoil;
   final RepeatVariation? variation;
   final String? reason;
   final CardSource source;
@@ -166,7 +112,6 @@ class PromptCard {
   const PromptCard({
     required this.id,
     required this.suit,
-    required this.rank,
     required this.title,
     required this.prompt,
     required this.emoji,
@@ -175,7 +120,6 @@ class PromptCard {
     this.role = CardRole.action,
     this.type = CardType.static,
     this.repeatCount = 1,
-    this.isFoil = false,
     this.variation,
     this.reason,
     this.source = CardSource.deck,
@@ -221,7 +165,6 @@ class PromptCard {
     return PromptCard(
       id: 'repeat_${variation.name}_${DateTime.now().millisecondsSinceEpoch}',
       suit: CardSuit.special,
-      rank: CardRank.ace,
       title: repeatCount > 1 ? '$title ×$repeatCount' : title,
       subtitle: subtitle,
       prompt: '$lastPrompt$suffix',
@@ -230,7 +173,6 @@ class PromptCard {
       role: CardRole.reactive,
       type: CardType.repeat,
       repeatCount: repeatCount,
-      isFoil: true,
       variation: variation,
       source: CardSource.loot,
     );
@@ -258,7 +200,6 @@ class PromptCard {
     return PromptCard(
       id: 'custom_${DateTime.now().microsecondsSinceEpoch}',
       suit: suit,
-      rank: CardRank.queen,
       title: title,
       subtitle: subtitle,
       prompt: prompt,
@@ -266,7 +207,6 @@ class PromptCard {
       iconId: iconId,
       role: inferredRole,
       type: CardType.custom,
-      isFoil: true,
       source: CardSource.forged,
     );
   }
@@ -274,7 +214,6 @@ class PromptCard {
   PromptCard copyWith({
     String? id,
     CardSuit? suit,
-    CardRank? rank,
     String? title,
     String? subtitle,
     String? prompt,
@@ -283,7 +222,6 @@ class PromptCard {
     CardRole? role,
     CardType? type,
     int? repeatCount,
-    bool? isFoil,
     RepeatVariation? variation,
     String? reason,
     CardSource? source,
@@ -291,7 +229,6 @@ class PromptCard {
     return PromptCard(
       id: id ?? this.id,
       suit: suit ?? this.suit,
-      rank: rank ?? this.rank,
       title: title ?? this.title,
       subtitle: subtitle ?? this.subtitle,
       prompt: prompt ?? this.prompt,
@@ -300,7 +237,6 @@ class PromptCard {
       role: role ?? this.role,
       type: type ?? this.type,
       repeatCount: repeatCount ?? this.repeatCount,
-      isFoil: isFoil ?? this.isFoil,
       variation: variation ?? this.variation,
       reason: reason ?? this.reason,
       source: source ?? this.source,
@@ -315,7 +251,7 @@ class PromptCard {
   int get hashCode => id.hashCode;
 }
 
-/// Passive modifier card (Balatro Joker) that applies constraints to every played hand
+/// A house rule: a standing instruction added to every request while on.
 class JokerCard {
   final String id;
   final String name;
@@ -425,19 +361,16 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'clubs_diff',
     suit: CardSuit.clubs,
-    rank: CardRank.ace,
     title: 'Git Diff',
     subtitle: 'Attach unstaged diff',
     prompt: '@git',
     emoji: '🔀',
     iconId: 'git_diff',
     role: CardRole.context,
-    isFoil: true,
   ),
   const PromptCard(
     id: 'clubs_status',
     suit: CardSuit.clubs,
-    rank: CardRank.ten,
     title: 'Git Status',
     subtitle: 'Attach modified files',
     prompt: '@git:status',
@@ -448,7 +381,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'clubs_staged',
     suit: CardSuit.clubs,
-    rank: CardRank.king,
     title: 'Staged Diff',
     subtitle: 'Inspect staged patch',
     prompt: '@git:staged',
@@ -459,7 +391,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'clubs_log',
     suit: CardSuit.clubs,
-    rank: CardRank.seven,
     title: 'Recent Log',
     subtitle: 'Last 10 commits',
     prompt: '@git:log',
@@ -470,7 +401,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'clubs_lib',
     suit: CardSuit.clubs,
-    rank: CardRank.queen,
     title: 'Lib Tree',
     subtitle: 'Map the source tree',
     prompt: '@folder:lib',
@@ -483,7 +413,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'spades_fix',
     suit: CardSuit.spades,
-    rank: CardRank.ace,
     title: 'Patch Bug',
     subtitle: 'Root-cause & fix',
     prompt:
@@ -491,12 +420,10 @@ final List<PromptCard> fullDeck = [
     emoji: '🔧',
     iconId: 'wrench',
     role: CardRole.action,
-    isFoil: true,
   ),
   const PromptCard(
     id: 'spades_refactor',
     suit: CardSuit.spades,
-    rank: CardRank.jack,
     title: 'Clean Refactor',
     subtitle: 'Simplify cleanly',
     prompt:
@@ -508,7 +435,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'spades_perf',
     suit: CardSuit.spades,
-    rank: CardRank.king,
     title: 'Optimize Hotpath',
     subtitle: 'Cut rebuilds',
     prompt:
@@ -520,7 +446,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'spades_errors',
     suit: CardSuit.spades,
-    rank: CardRank.queen,
     title: 'Harden Errors',
     subtitle: 'Nulls & guards',
     prompt:
@@ -532,7 +457,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'spades_arch',
     suit: CardSuit.spades,
-    rank: CardRank.ten,
     title: 'Extract Module',
     subtitle: 'Split at a clean seam',
     prompt:
@@ -546,7 +470,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'diamonds_tests',
     suit: CardSuit.diamonds,
-    rank: CardRank.ace,
     title: 'Add Tests',
     subtitle: 'Unit & edge cases',
     prompt:
@@ -554,12 +477,10 @@ final List<PromptCard> fullDeck = [
     emoji: '🧪',
     iconId: 'flask',
     role: CardRole.verify,
-    isFoil: true,
   ),
   const PromptCard(
     id: 'diamonds_bugs',
     suit: CardSuit.diamonds,
-    rank: CardRank.king,
     title: 'Find Bugs',
     subtitle: 'Races & edge cases',
     prompt:
@@ -571,7 +492,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'diamonds_review',
     suit: CardSuit.diamonds,
-    rank: CardRank.queen,
     title: 'Staff Review',
     subtitle: 'Line-by-line audit',
     prompt:
@@ -583,7 +503,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'diamonds_security',
     suit: CardSuit.diamonds,
-    rank: CardRank.jack,
     title: 'Security Scan',
     subtitle: 'I/O & secrets',
     prompt:
@@ -595,7 +514,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'diamonds_memory',
     suit: CardSuit.diamonds,
-    rank: CardRank.nine,
     title: 'Leak Check',
     subtitle: 'Streams & timers',
     prompt:
@@ -609,7 +527,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'hearts_ui',
     suit: CardSuit.hearts,
-    rank: CardRank.ace,
     title: 'Polish UI',
     subtitle: 'Motion & feel',
     prompt:
@@ -617,12 +534,10 @@ final List<PromptCard> fullDeck = [
     emoji: '🎨',
     iconId: 'sparkle',
     role: CardRole.action,
-    isFoil: true,
   ),
   const PromptCard(
     id: 'hearts_pr',
     suit: CardSuit.hearts,
-    rank: CardRank.king,
     title: 'Draft PR Note',
     subtitle: 'Summary & checks',
     prompt:
@@ -634,7 +549,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'hearts_names',
     suit: CardSuit.hearts,
-    rank: CardRank.eight,
     title: 'Sharpen Names',
     subtitle: 'Clearer names',
     prompt:
@@ -646,7 +560,6 @@ final List<PromptCard> fullDeck = [
   const PromptCard(
     id: 'hearts_compact',
     suit: CardSuit.hearts,
-    rank: CardRank.ten,
     title: 'Compact Context',
     subtitle: 'Distill key decisions',
     prompt:
@@ -661,7 +574,7 @@ final List<PromptCard> fullDeck = [
 const List<StarterDeck> starterDecks = [
   StarterDeck(
     id: 'ship_safe',
-    name: 'Balanced Deck',
+    name: 'Everyday',
     subtitle: 'Balanced context, patching, tests & staff review',
     iconId: 'rocket',
     cardIds: [
@@ -676,7 +589,7 @@ const List<StarterDeck> starterDecks = [
   ),
   StarterDeck(
     id: 'bug_hunt',
-    name: 'Bug Hunt Deck',
+    name: 'Bug hunt',
     subtitle: 'Isolate regressions, memory leaks & harden errors',
     iconId: 'bug',
     cardIds: [
@@ -691,7 +604,7 @@ const List<StarterDeck> starterDecks = [
   ),
   StarterDeck(
     id: 'pr_rescue',
-    name: 'PR Rescue Deck',
+    name: 'Pull request',
     subtitle: 'Audit staged changes, security scan & draft PR',
     iconId: 'shield_check',
     cardIds: [
@@ -706,7 +619,7 @@ const List<StarterDeck> starterDecks = [
   ),
   StarterDeck(
     id: 'flutter_craft',
-    name: 'Flutter Craft Deck',
+    name: 'Flutter',
     subtitle: '120fps polish, rebuild audits, leaks & widget craft',
     iconId: 'sparkle',
     cardIds: [
@@ -721,30 +634,52 @@ const List<StarterDeck> starterDecks = [
   ),
 ];
 
-/// Result of evaluating a selected hand of cards + active Jokers
-class HandCombo {
-  final String name;
-  final String description;
-  final double baseMultiplier;
+/// What a set of cards sends: shared context, then one request per action.
+class WorkflowPlan {
   final List<PromptCard> contextCards;
   final List<PromptCard> actionCards;
 
-  const HandCombo({
-    required this.name,
-    required this.description,
-    required this.baseMultiplier,
-    required this.contextCards,
-    required this.actionCards,
+  /// Steps of the same workflow that already ran, when it resumes part way.
+  final List<PromptCard> finished;
+
+  const WorkflowPlan({
+    this.contextCards = const [],
+    this.actionCards = const [],
+    this.finished = const [],
   });
 
-  bool get hasExecutableSteps =>
-      actionCards.isNotEmpty || contextCards.isNotEmpty;
-  int get stepCount => actionCards.isNotEmpty
-      ? actionCards.length
-      : (contextCards.isEmpty ? 0 : 1);
+  factory WorkflowPlan.of(
+    List<PromptCard> cards, {
+    List<PromptCard> finished = const [],
+  }) => WorkflowPlan(
+    contextCards: [
+      for (final c in cards)
+        if (c.role == CardRole.context) c,
+    ],
+    actionCards: [
+      for (final c in cards)
+        if (c.role != CardRole.context) c,
+    ],
+    finished: finished,
+  );
 
+  /// Context on its own is still one request: read it and report.
   List<PromptCard> get steps =>
       actionCards.isNotEmpty ? actionCards : contextCards.take(1).toList();
+
+  int get stepCount => steps.length;
+
+  /// The last change has no check after it.
+  bool get needsCheck {
+    final change = actionCards.lastIndexWhere(changesCode);
+    return change >= 0 && !actionCards.skip(change + 1).any(runsChecks);
+  }
+
+  /// The steps that ran before [step], oldest first.
+  List<PromptCard> before(PromptCard step) => [
+    ...finished,
+    ...actionCards.takeWhile((c) => c.id != step.id),
+  ];
 
   String request(
     PromptCard step,
@@ -754,40 +689,58 @@ class HandCombo {
   }) {
     if (shell) return step.prompt.trim();
     return [
-      ComboDetector.compileStepPrompt(
+      compileStepPrompt(
         stepCard: step,
         contextCards: contextCards,
         activeJokers: rules,
+        previous: before(step),
       ),
       if (note != null && note.trim().isNotEmpty)
         'A note from me: ${note.trim()}',
     ].join('\n\n');
   }
-
-  /// The multiplier as people say it: ×2, ×2.5.
-  String get multLabel {
-    final m = baseMultiplier;
-    return '×${m == m.roundToDouble() ? m.toStringAsFixed(0) : m.toString()}';
-  }
 }
 
-/// A card of [suit] would turn the hand into [combo].
-class ComboUpgrade {
-  final CardSuit suit;
-  final HandCombo combo;
+/// The card expects the agent to edit files.
+bool changesCode(PromptCard card) =>
+    card.role != CardRole.context &&
+    card.id != 'spades_arch' &&
+    (card.suit == CardSuit.spades || card.id == 'hearts_ui');
 
-  final String title;
-  const ComboUpgrade({
-    required this.suit,
-    required this.combo,
-    required this.title,
-  });
+/// The card runs something that can pass or fail, rather than reading.
+bool runsChecks(PromptCard card) =>
+    card.role == CardRole.verify && stepPhase(card) == 3;
+
+/// The card looks for problems and reports them.
+bool findsProblems(PromptCard card) =>
+    card.role == CardRole.verify && !runsChecks(card);
+
+/// Ties a step to the ones before it, so a fix works on what the review
+/// found instead of starting a new search.
+String? stepHandoff(PromptCard step, List<PromptCard> previous) {
+  if (previous.isEmpty) return null;
+  final last = previous.last;
+  final report = previous.lastWhere(findsProblems, orElse: () => last);
+  final change = previous.lastWhere(changesCode, orElse: () => last);
+  if (changesCode(step) &&
+      findsProblems(report) &&
+      previous.indexOf(report) >= previous.indexOf(change)) {
+    return 'This continues the workflow. Work from the problems reported in '
+        '"${report.title}" above: confirm each one, then fix it. If it '
+        'reported none, say so and change nothing.';
+  }
+  if (step.role == CardRole.verify && changesCode(change)) {
+    return 'This continues the workflow. Check the changes made in '
+        '"${change.title}" above.';
+  }
+  return 'This continues the workflow. Build on the result of '
+      '"${last.title}" above.';
 }
 
 /// Where a card naturally falls in a run of work, lowest first: gather
 /// context, find what's wrong, change the code, test it, review it, write it
-/// up. Picking cards by tap lays them out in this order, so a hand never
-/// reads "Patch Bug, then Find Bugs".
+/// up. Picking cards by tap lays them out in this order, so a workflow
+/// never reads "Patch Bug, then Find Bugs".
 int stepPhase(PromptCard card) {
   const byId = {
     'hearts_compact': 0,
@@ -796,9 +749,13 @@ int stepPhase(PromptCard card) {
     'diamonds_memory': 1,
     'diamonds_tests': 3,
     'diamonds_review': 4,
+    'repo_auth': 1,
+    'repo_api': 1,
+    'repo_review': 4,
     'hearts_pr': 5,
   };
   if (byId[card.id] case final phase?) return phase;
+  if (card.id.startsWith('loot_review_')) return 4;
   return switch (card.role) {
     CardRole.context => 0,
     CardRole.action || CardRole.reactive => 2,
@@ -806,258 +763,60 @@ int stepPhase(PromptCard card) {
   };
 }
 
-class ComboDetector {
-  /// Every combo a hand can make, best first.
-  static const allNames = [
-    'Full House',
-    'Safe Ship',
-    'Build & Check',
-    'Hunt & Fix',
-    'Look First',
-    'Chain',
-    'Double Check',
-    'Look Around',
-    'Solo',
-  ];
+/// Compile the prompt for one step: shared context, house rules, the
+/// handoff from earlier steps, then the card itself.
+String compileStepPrompt({
+  required PromptCard stepCard,
+  required List<PromptCard> contextCards,
+  required List<JokerCard> activeJokers,
+  List<PromptCard> previous = const [],
+}) {
+  final parts = <String>[];
 
-  /// What the hands were called before, so hands already found still count.
-  static const legacyNames = {
-    'Royal Pipeline': 'Full House',
-    'Ship-Safe Straight': 'Safe Ship',
-    'Verified Strike': 'Build & Check',
-    'Grounded Play': 'Look First',
-    'Chained Sequence': 'Chain',
-    'Double Audit': 'Double Check',
-    'Context Snapshot': 'Look Around',
-    'High Card': 'Solo',
-  };
-
-  /// The one card that would most improve this hand, if any would: the
-  /// next thing to reach for.
-  static ComboUpgrade? upgrade(List<PromptCard> selectedCards) {
-    if (selectedCards.isEmpty || selectedCards.length >= 4) return null;
-    final now = evaluate(selectedCards);
-    ComboUpgrade? best;
-    for (final card in fullDeck) {
-      if (selectedCards.any((c) => c.id == card.id)) continue;
-      final cards = [...selectedCards];
-      final at = cards.indexWhere((c) => stepPhase(c) > stepPhase(card));
-      cards.insert(at < 0 ? cards.length : at, card);
-      final next = evaluate(cards);
-      if (next.name == now.name || next.baseMultiplier <= now.baseMultiplier) {
-        continue;
-      }
-      if (best == null || next.baseMultiplier > best.combo.baseMultiplier) {
-        best = ComboUpgrade(suit: card.suit, title: card.title, combo: next);
-      }
+  // Context tokens like @git / @folder:lib are parsed by TerminalProvider
+  if (contextCards.isNotEmpty) {
+    final contextTokens = contextCards
+        .map((c) => c.prompt.trim())
+        .where((p) => p.isNotEmpty)
+        .toSet()
+        .join(' ');
+    if (contextTokens.isNotEmpty) {
+      parts.add(contextTokens);
     }
-    return best;
   }
 
-  static HandCombo evaluate(List<PromptCard> selectedCards) {
-    final contextCards = selectedCards
-        .where((c) => c.role == CardRole.context)
-        .toList();
-    final actionCards = selectedCards
-        .where((c) => c.role != CardRole.context)
-        .toList();
-
-    final hasContext = contextCards.isNotEmpty;
-    final hasCode = actionCards.any(
-      (c) => c.suit == CardSuit.spades && c.id != 'spades_arch',
-    );
-    final lastChange = actionCards.lastIndexWhere(
-      (c) => c.suit == CardSuit.spades || c.id == 'hearts_ui',
-    );
-    final hasVerify =
-        lastChange >= 0 &&
-        actionCards.skip(lastChange + 1).any((c) => c.role == CardRole.verify);
-    final hasCraft = actionCards.any((c) => c.suit == CardSuit.hearts);
-    final hunt = actionCards.indexWhere((c) => c.id == 'diamonds_bugs');
-    final fixesBug =
-        hunt >= 0 &&
-        actionCards.skip(hunt + 1).any((c) => c.id == 'spades_fix');
-
-    if (selectedCards.isEmpty) {
-      return HandCombo(
-        name: 'Select Cards',
-        description: 'Pick 1–4 cards to build a combo hand',
-        baseMultiplier: 1.0,
-        contextCards: const [],
-        actionCards: const [],
-      );
-    }
-
-    if (hasContext && hasCode && hasVerify && hasCraft) {
-      return HandCombo(
-        name: 'Full House',
-        description: 'Context, code, craft and a check after the change',
-        baseMultiplier: 4.0,
-        contextCards: contextCards,
-        actionCards: actionCards,
-      );
-    }
-
-    if (hasContext && hasCode && hasVerify) {
-      return HandCombo(
-        name: 'Safe Ship',
-        description: 'Context, a change and a check in one hand',
-        baseMultiplier: 3.0,
-        contextCards: contextCards,
-        actionCards: actionCards,
-      );
-    }
-
-    if (hasCode && hasVerify) {
-      return HandCombo(
-        name: 'Build & Check',
-        description: 'Makes the change, then checks it',
-        baseMultiplier: 2.5,
-        contextCards: contextCards,
-        actionCards: actionCards,
-      );
-    }
-
-    if (fixesBug) {
-      return HandCombo(
-        name: 'Hunt & Fix',
-        description: 'Finds bugs and patches them. Add a check next',
-        baseMultiplier: 2.25,
-        contextCards: contextCards,
-        actionCards: actionCards,
-      );
-    }
-    if (hasContext && actionCards.isNotEmpty) {
-      return HandCombo(
-        name: 'Look First',
-        description: 'Reads the code before it acts',
-        baseMultiplier: 2.0,
-        contextCards: contextCards,
-        actionCards: actionCards,
-      );
-    }
-
-    if (actionCards.length >= 2) {
-      final allVerify = actionCards.every((c) => c.role == CardRole.verify);
-      return HandCombo(
-        name: allVerify ? 'Double Check' : 'Chain',
-        description: allVerify
-            ? 'Checks the work from multiple angles'
-            : '${actionCards.length} steps, one after another',
-        baseMultiplier: 1.5 + (actionCards.length - 1) * 0.5,
-        contextCards: contextCards,
-        actionCards: actionCards,
-      );
-    }
-
-    if (hasContext && actionCards.isEmpty) {
-      return HandCombo(
-        name: 'Look Around',
-        description: 'Reads and reports. Changes nothing',
-        baseMultiplier: 1.0,
-        contextCards: contextCards,
-        actionCards: actionCards,
-      );
-    }
-
-    return HandCombo(
-      name: 'Solo',
-      description: 'One clear move',
-      baseMultiplier: 1.0,
-      contextCards: contextCards,
-      actionCards: actionCards,
-    );
+  if (activeJokers.isNotEmpty) {
+    final names = activeJokers.map((j) => j.name).join(', ');
+    final rules = activeJokers
+        .map((j) => '- ${j.name}: ${j.rulePrompt}')
+        .join('\n');
+    parts.add('[HOUSE RULES: $names]\nFollow these throughout:\n$rules');
   }
 
-  /// Compile the actual prompt sent to the ACP agent for a single executable step,
-  /// fusing shared Context cards and active Joker constraints.
-  static String compileStepPrompt({
-    required PromptCard stepCard,
-    required List<PromptCard> contextCards,
-    required List<JokerCard> activeJokers,
-  }) {
-    final parts = <String>[];
-
-    // Context tokens like @git / @folder:lib are parsed by TerminalProvider
-    if (contextCards.isNotEmpty) {
-      final contextTokens = contextCards
-          .map((c) => c.prompt.trim())
-          .where((p) => p.isNotEmpty)
-          .toSet()
-          .join(' ');
-      if (contextTokens.isNotEmpty) {
-        parts.add(contextTokens);
-      }
-    }
-
-    if (activeJokers.isNotEmpty) {
-      final names = activeJokers.map((j) => j.name).join(', ');
-      final rules = activeJokers
-          .map((j) => '- ${j.name}: ${j.rulePrompt}')
-          .join('\n');
-      parts.add('[HOUSE RULES: $names]\nFollow these throughout:\n$rules');
-    }
-
-    if (stepCard.role == CardRole.context) {
-      if (!contextCards.any((c) => c.prompt.trim() == stepCard.prompt.trim())) {
-        parts.add(stepCard.prompt.trim());
-      }
-      parts.add(
-        'Inspect this context and summarize the most important observations and next steps.',
-      );
-    } else {
+  if (stepCard.role == CardRole.context) {
+    if (!contextCards.any((c) => c.prompt.trim() == stepCard.prompt.trim())) {
       parts.add(stepCard.prompt.trim());
-      if (stepCard.id == 'diamonds_review' ||
-          stepCard.id == 'repo_review' ||
-          stepCard.id.startsWith('loot_review_')) {
-        parts.add(reviewInstruction);
-      }
     }
-
-    return parts.join('\n\n');
+    parts.add(
+      'Inspect this context and summarize the most important observations and next steps.',
+    );
+  } else {
+    if (stepHandoff(stepCard, previous) case final handoff?) parts.add(handoff);
+    parts.add(stepCard.prompt.trim());
+    if (stepCard.id == 'diamonds_review' ||
+        stepCard.id == 'repo_review' ||
+        stepCard.id.startsWith('loot_review_')) {
+      parts.add(reviewInstruction);
+    }
   }
+
+  return parts.join('\n\n');
 }
 
-/// Fill in catalog order so the same deck always opens the same way.
-class CardDeck {
-  List<PromptCard> drawForDeck(StarterDeck deck, {int count = 7}) {
-    final byId = {for (final c in fullDeck) c.id: c};
-    final cards = deck.cardIds
-        .map((id) => byId[id])
-        .whereType<PromptCard>()
-        .toList();
-    if (cards.length >= count) {
-      return cards.take(count).toList();
-    }
-    final remaining = fullDeck.where((c) => !cards.contains(c));
-    return [...cards, ...remaining.take(count - cards.length)];
-  }
-
-  /// Export the current hand + active Jokers as a shareable `.deck.yaml` file.
-  static String exportDeckYaml({
-    required String deckName,
-    required List<PromptCard> hand,
-    required List<JokerCard> jokers,
-  }) {
-    String q(String s) =>
-        '"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')}"';
-    final buf = StringBuffer()
-      ..writeln('# Deckcode workflow deck (.deck.yaml)')
-      ..writeln('name: ${q(deckName)}')
-      ..writeln('jokers:');
-    for (final j in jokers.where((j) => j.isActive)) {
-      buf.writeln('  - id: ${j.id}');
-      buf.writeln('    name: ${q(j.name)}');
-      buf.writeln('    rule: ${q(j.rulePrompt)}');
-    }
-    buf.writeln('cards:');
-    for (final c in hand) {
-      buf.writeln('  - id: ${c.id}');
-      buf.writeln('    suit: ${c.suit.name}');
-      buf.writeln('    title: ${q(c.title)}');
-      buf.writeln('    role: ${c.role.name}');
-      buf.writeln('    prompt: ${q(c.prompt)}');
-    }
-    return buf.toString();
-  }
+/// Every built-in card, with [deck]'s own cards first. The order never
+/// changes, so the same deck always looks the same.
+List<PromptCard> deckOrder(StarterDeck deck) {
+  final byId = {for (final c in fullDeck) c.id: c};
+  final cards = [for (final id in deck.cardIds) ?byId[id]];
+  return [...cards, ...fullDeck.where((c) => !cards.contains(c))];
 }

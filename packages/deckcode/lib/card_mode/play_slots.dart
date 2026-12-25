@@ -10,19 +10,19 @@ import 'card_visuals.dart';
 import 'playing_card.dart';
 
 /// The four places a lifted card can be played, numbered in play order,
-/// and a place to discard it, over the whole table blurred back.
+/// and a place to put it away, over the whole table blurred back.
 class DragSlots extends StatelessWidget {
   final CardTableState table;
   final List<PromptCard?> slots;
   final void Function(String cardId, int index) onPlace;
-  final ValueChanged<String> onDiscard;
+  final ValueChanged<String> onPutAway;
 
   const DragSlots({
     super.key,
     required this.table,
     required this.slots,
     required this.onPlace,
-    required this.onDiscard,
+    required this.onPutAway,
   });
 
   @override
@@ -35,8 +35,8 @@ class DragSlots extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const _ProgressiveBlur(),
-          // The card in hand, read out at the bottom: what it is, what it
-          // tells the agent, and the hand it would make.
+          // The card in hand, read out at the bottom: what it is and what
+          // it tells the agent.
           Positioned(
             left: 0,
             right: 0,
@@ -50,11 +50,7 @@ class DragSlots extends StatelessWidget {
                     duration: const Duration(milliseconds: 160),
                     child: card == null
                         ? const SizedBox.shrink()
-                        : _LiftedCardInfo(
-                            key: ValueKey(card.id),
-                            card: card,
-                            table: table,
-                          ),
+                        : _LiftedCardInfo(key: ValueKey(card.id), card: card),
                   );
                 },
               ),
@@ -75,7 +71,7 @@ class DragSlots extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Cards play left to right. Let go anywhere else to put '
+                  'Steps run left to right. Let go anywhere else to put '
                   'it back.',
                   style: AppType.sans(
                     size: 12.5,
@@ -97,7 +93,7 @@ class DragSlots extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(width: 34),
-                    _DiscardSpot(onDiscard: onDiscard),
+                    _PutAwaySpot(onPutAway: onPutAway),
                   ],
                 ),
               ],
@@ -109,18 +105,15 @@ class DragSlots extends StatelessWidget {
   }
 }
 
-/// The lifted card, spelled out: its role and title, the prompt it gives
-/// the agent, and the hand it makes with the cards already picked.
+/// The lifted card, spelled out: its role and title, and the prompt it
+/// gives the agent.
 class _LiftedCardInfo extends StatelessWidget {
   final PromptCard card;
-  final CardTableState table;
 
-  const _LiftedCardInfo({super.key, required this.card, required this.table});
+  const _LiftedCardInfo({super.key, required this.card});
 
   @override
   Widget build(BuildContext context) {
-    final picked = table.selectedCards.where((c) => c.id != card.id).toList();
-    final combo = ComboDetector.evaluate([...picked, card]);
     final ink = CardVisuals.ink(card.suit);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 620),
@@ -143,15 +136,6 @@ class _LiftedCardInfo extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(
-                  card.rank.symbol,
-                  style: AppType.serif(
-                    size: 16,
-                    weight: FontWeight.w700,
-                    color: ink,
-                  ),
-                ),
-                const SizedBox(width: 4),
                 SuitPip(suit: card.suit, size: 11, color: ink),
                 const SizedBox(width: 10),
                 Text(
@@ -184,48 +168,11 @@ class _LiftedCardInfo extends StatelessWidget {
                 color: CardVisuals.inkBlack.withValues(alpha: 0.8),
               ).copyWith(height: 1.45),
             ),
-            // Only worth saying when it builds a hand with what's picked:
-            // which cards it joins and what the hand is worth.
-            if (picked.isNotEmpty && combo.baseMultiplier > 1) ...[
-              const SizedBox(height: 12),
-              Text.rich(
-                TextSpan(
-                  style: AppType.sans(
-                    size: 12.5,
-                    color: CardVisuals.inkMutedOnStock,
-                  ),
-                  children: [
-                    TextSpan(text: 'With ${_joinTitles(picked)}, it makes '),
-                    TextSpan(
-                      text: combo.name,
-                      style: AppType.serif(
-                        size: 13.5,
-                        weight: FontWeight.w600,
-                        color: CardVisuals.inkBlack,
-                      ),
-                    ),
-                    const TextSpan(text: '  '),
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: MultBadge(combo: combo),
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ],
         ),
       ),
     );
   }
-}
-
-/// "Git Diff", "Git Diff and Patch Bug", "Git Diff, Patch Bug and Add Tests".
-String _joinTitles(List<PromptCard> cards) {
-  final t = [for (final c in cards) c.title];
-  return t.length < 2
-      ? t.join()
-      : '${t.sublist(0, t.length - 1).join(', ')} and ${t.last}';
 }
 
 /// A blur that deepens toward the bottom, where the hand and dock are,
@@ -357,7 +304,7 @@ class _DragSlot extends StatelessWidget {
                       if (next) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'PLAYS NEXT',
+                          'NEXT STEP',
                           style: AppType.sans(
                             size: 9,
                             weight: FontWeight.w700,
@@ -412,19 +359,19 @@ class _DragSlot extends StatelessWidget {
   }
 }
 
-/// Where a lifted card can be thrown away instead of played. It is drawn
+/// Where a lifted card can be put away instead of played. It is drawn
 /// hollow and dashed, unlike the solid play slots, so it never reads as a
 /// fifth place to play.
-class _DiscardSpot extends StatelessWidget {
-  final ValueChanged<String> onDiscard;
-  const _DiscardSpot({required this.onDiscard});
+class _PutAwaySpot extends StatelessWidget {
+  final ValueChanged<String> onPutAway;
+  const _PutAwaySpot({required this.onPutAway});
 
   static const _ember = Color(0xFFE8857D);
 
   @override
   Widget build(BuildContext context) {
     return DragTarget<CardDrag>(
-      onAcceptWithDetails: (d) => onDiscard(d.data.cardId),
+      onAcceptWithDetails: (d) => onPutAway(d.data.cardId),
       builder: (context, candidates, _) {
         final over = candidates.isNotEmpty;
         final ink = over ? _ember : CardVisuals.chalk.withValues(alpha: 0.5);
@@ -460,7 +407,7 @@ class _DiscardSpot extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Discard',
+                      'Put away',
                       style: AppType.sans(
                         size: 12,
                         weight: FontWeight.w600,
@@ -522,11 +469,7 @@ class PlaySlots extends StatefulWidget {
 
   /// Cards still in the hand; only those fly back when taken off a slot.
   final Set<String> inHand;
-  final HandCombo combo;
-
-  /// The suit that would most improve the hand, hinted on the next open
-  /// slot.
-  final ComboUpgrade? upgrade;
+  final WorkflowPlan plan;
   final bool enabled;
   final void Function(String cardId, int index) onPlace;
   final ValueChanged<String> onReturn;
@@ -538,8 +481,7 @@ class PlaySlots extends StatefulWidget {
     super.key,
     required this.slots,
     required this.inHand,
-    required this.combo,
-    this.upgrade,
+    required this.plan,
     required this.onPlace,
     required this.onReturn,
     this.enabled = true,
@@ -571,7 +513,7 @@ class _PlaySlotsState extends State<PlaySlots> {
       if (card == null || now.contains(card.id)) continue;
       final dropped = CardAnchors.takeDrop(card.id);
       if (CardAnchors.takeLanded(card.id) ||
-          CardAnchors.isDiscarding(card.id)) {
+          CardAnchors.isPuttingAway(card.id)) {
         continue;
       }
       if (!widget.inHand.contains(card.id)) {
@@ -605,16 +547,16 @@ class _PlaySlotsState extends State<PlaySlots> {
   @override
   Widget build(BuildContext context) {
     final slots = widget.slots;
-    final combo = widget.combo;
+    final plan = widget.plan;
     final shareContext =
-        combo.contextCards.isNotEmpty && combo.actionCards.isNotEmpty;
+        plan.contextCards.isNotEmpty && plan.actionCards.isNotEmpty;
 
     // One card is just a card: no "step 1" under it.
     final placed = slots.whereType<PromptCard>().length;
     String captionFor(PromptCard card) {
       if (placed < 2) return '';
       if (shareContext && card.role == CardRole.context) return 'shared';
-      final stepIndex = combo.actionCards.indexOf(card);
+      final stepIndex = plan.actionCards.indexOf(card);
       return stepIndex >= 0 ? 'step ${stepIndex + 1}' : 'step';
     }
 
@@ -622,14 +564,12 @@ class _PlaySlotsState extends State<PlaySlots> {
     const h = PlaySlots.slotHeight;
     final count = slots.length;
 
-    // What the next open slot suggests: context to open a hand, since
-    // every step shares it; after that, the suit that would improve it.
+    // What the next open slot suggests: context to start with, since every
+    // step shares it, and a check once there is a change to check.
     CardSuit? hintFor(int i) {
       if (i != _firstOpen) return null;
       if (placed == 0) return CardSuit.clubs;
-      final next = widget.upgrade;
-      if (next == null) return null;
-      return next.suit;
+      return plan.needsCheck ? CardSuit.diamonds : null;
     }
 
     return SizedBox(
@@ -870,23 +810,33 @@ class _SlotOutlinePainter extends CustomPainter {
       oldDelegate.strength != strength;
 }
 
-/// What the hand will send, read in order; the hand it makes, said plainly;
-/// and the one card that would make it better.
-class ComboLine extends StatelessWidget {
-  final HandCombo combo;
+/// The steps in order, what they will send, and a way to add a check when
+/// the last change has none.
+class PlanLine extends StatelessWidget {
+  final WorkflowPlan plan;
   final List<PromptCard> cards;
-  final ComboUpgrade? upgrade;
+  final VoidCallback? onAddCheck;
 
-  const ComboLine({
+  const PlanLine({
     super.key,
-    required this.combo,
+    required this.plan,
     required this.cards,
-    this.upgrade,
+    this.onAddCheck,
   });
+
+  String get _summary {
+    if (cards.isEmpty) return '';
+    if (cards.length == 1) return cards.first.subtitle;
+    final shared = plan.contextCards.map((c) => c.title).join(' and ');
+    if (plan.actionCards.isEmpty) return 'One request that reads and reports';
+    final count = plan.stepCount == 1
+        ? 'One request'
+        : '${plan.stepCount} requests, one after another';
+    return shared.isEmpty ? count : '$count, with $shared attached';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final next = upgrade;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -901,144 +851,30 @@ class ComboLine extends StatelessWidget {
             color: CardVisuals.chalk,
           ),
         ),
-        const SizedBox(height: 6),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          switchInCurve: Curves.easeOutCubic,
-          transitionBuilder: (child, a) => FadeTransition(
-            opacity: a,
-            child: SlideTransition(
-              position: Tween(
-                begin: const Offset(0, 0.25),
-                end: Offset.zero,
-              ).animate(a),
-              child: child,
-            ),
-          ),
-          // One card, or cards that don't combine, aren't a hand: say
-          // nothing rather than name a "hand" worth ×1.
-          // A lone card says what it does instead, so the line isn't a gap.
-          child: combo.baseMultiplier <= 1
-              ? SizedBox(
-                  key: const ValueKey('none'),
-                  height: 20,
-                  child: cards.length == 1
-                      ? Text(
-                          cards.first.subtitle,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.sans(
-                            size: 12.5,
-                            color: CardVisuals.chalkMuted,
-                          ),
-                        )
-                      : null,
-                )
-              : Row(
-                  key: ValueKey(combo.name),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      combo.name,
-                      style: AppType.serif(
-                        size: 15,
-                        weight: FontWeight.w600,
-                        color: CardVisuals.chalk,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    MultBadge(combo: combo, onFelt: true),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        combo.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.sans(
-                          size: 12.5,
-                          color: CardVisuals.chalkMuted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+        const SizedBox(height: 4),
+        Text(
+          _summary,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.sans(size: 12.5, color: CardVisuals.chalkMuted),
         ),
-        const SizedBox(height: 6),
-        AnimatedOpacity(
-          opacity: next == null ? 0 : 1,
-          duration: const Duration(milliseconds: 180),
-          child: next == null
-              ? const SizedBox(height: 16)
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Add ',
-                      style: AppType.sans(
-                        size: 12,
-                        color: CardVisuals.chalkFaint,
-                      ),
-                    ),
-                    ...[
-                      SuitPip(
-                        suit: next.suit,
-                        size: 10,
-                        color: CardVisuals.chalkMuted,
-                      ),
-                      Text(
-                        ' ${next.title} for ',
-                        style: AppType.sans(
-                          size: 12,
-                          color: CardVisuals.chalkFaint,
-                        ),
-                      ),
-                    ],
-                    Text(
-                      '${next.combo.name} ${next.combo.multLabel}',
-                      style: AppType.sans(
-                        size: 12,
-                        weight: FontWeight.w600,
-                        color: CardVisuals.chalkMuted,
-                      ),
-                    ),
-                  ],
-                ),
+        const SizedBox(height: 2),
+        // The room is always there, so picking a card never moves the slots.
+        SizedBox(
+          height: 28,
+          child: plan.needsCheck && onAddCheck != null
+              ? TableLink(
+                  label: 'Nothing checks this change yet. Add a test step',
+                  size: 12.5,
+                  onTap: onAddCheck,
+                )
+              : null,
         ),
       ],
     );
   }
 }
-
-/// How much a hand multiplies what the agent gets done, as a small gold
-/// stamp: the one number worth reading before you play.
-class MultBadge extends StatelessWidget {
-  final HandCombo combo;
-  final bool onFelt;
-  const MultBadge({super.key, required this.combo, this.onFelt = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final strong = combo.baseMultiplier > 1;
-    final ink = onFelt
-        ? (strong ? CardVisuals.gold : CardVisuals.chalkMuted)
-        : (strong ? const Color(0xFF8A6A1E) : CardVisuals.inkMutedOnStock);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: ink.withValues(alpha: strong ? 0.14 : 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: ink.withValues(alpha: strong ? 0.5 : 0.25)),
-      ),
-      child: Text(
-        combo.multLabel,
-        style: AppType.mono(size: 11.5, weight: FontWeight.w700, color: ink),
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
 
 /// A card in a play slot: the same face as in the hand, at slot size.
 class _SlotFace extends StatelessWidget {

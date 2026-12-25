@@ -108,8 +108,8 @@ mixin _TableGoals on _PlayQueue {
       queue: state.queue.where((p) => !p.isGoal).toList(),
       moment: _moment(
         MomentKind.goalCleared,
-        'Goal cleared: ${goal.title}',
-        'Done$took. Goal ${progress.goalsCleared} of the run.',
+        goal.title,
+        'Every check passed$took.',
       ),
     );
     ref.read(tableProgressProvider.notifier).replace(progress);

@@ -8,7 +8,7 @@ import 'card_visuals.dart';
 import 'playing_card.dart';
 import 'table_provider.dart';
 
-/// One sample hand. Inspecting the sample never changes the real selection.
+/// One sample workflow. Inspecting the sample never changes the real selection.
 class PracticeHand extends ConsumerStatefulWidget {
   const PracticeHand({super.key});
   @override
@@ -36,7 +36,7 @@ class _PracticeHandState extends ConsumerState<PracticeHand> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'PRACTICE HAND',
+                'DEMO WORKFLOW',
                 style: AppType.mono(
                   size: 12,
                   letterSpacing: 2,
@@ -110,7 +110,7 @@ class _PracticeHandState extends ConsumerState<PracticeHand> {
                 icon: const DeckIcon(DeckGlyph.play, size: 16),
                 onPressed: table.playCheckout,
                 label: Text(
-                  'Play checkout demo',
+                  'Run the demo',
                   style: AppType.sans(size: 15, weight: FontWeight.w600),
                 ),
               ),

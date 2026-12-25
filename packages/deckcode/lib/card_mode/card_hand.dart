@@ -15,8 +15,8 @@ import 'playing_card.dart';
 part 'card_flights.dart';
 part 'card_drag.dart';
 
-/// The fanned hand at the bottom of the table, with the deck it draws from
-/// on the left.
+/// The fanned cards at the bottom of the table, with the full deck on the
+/// left.
 class CardHand extends StatefulWidget {
   final List<PromptCard> cards;
   final List<String> selectedCardIds;
@@ -31,23 +31,17 @@ class CardHand extends StatefulWidget {
   /// Used while the agent works, to give its output the room.
   final bool sunk;
   final ValueChanged<PromptCard> onCardTapped;
-  final VoidCallback onRedraw;
-  final VoidCallback onSort;
+  final VoidCallback onReset;
   final VoidCallback? onForgeCard;
 
   /// Cards the dealer just put down.
   final Set<String> freshCardIds;
 
-  /// Cards left in the draw pile, and how many times the discard pile has
-  /// gone back into it.
-  final int deckLeft;
-
-  final int reshuffles;
   final VoidCallback? onOpenDeck;
 
   /// Which deck this is, shown under the pile so you can switch it there.
   final Widget? deckPicker;
-  final ValueChanged<PromptCard>? onDiscard;
+  final ValueChanged<PromptCard>? onPutAway;
   final ValueChanged<PromptCard>? onSeen;
 
   /// Tells the owner which card is under the pointer, for keyboard swaps.
@@ -65,15 +59,12 @@ class CardHand extends StatefulWidget {
     this.peek = false,
     this.sunk = false,
     required this.onCardTapped,
-    required this.onRedraw,
-    required this.onSort,
+    required this.onReset,
     this.onForgeCard,
     this.freshCardIds = const {},
-    this.deckLeft = 20,
-    this.reshuffles = 0,
     this.onOpenDeck,
     this.deckPicker,
-    this.onDiscard,
+    this.onPutAway,
     this.onSeen,
     this.onHoverChanged,
     this.onRaisedChanged,
@@ -141,10 +132,6 @@ class _CardHandState extends State<CardHand>
   late final AnimationController _leaveController = AnimationController(
     vsync: this,
   )..addStatusListener(_onLeaveStatus);
-  late final AnimationController _shuffleController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
 
   /// Cards dealing in right now, in the order they leave the deck.
   Map<String, int> _arriving = {};
@@ -213,9 +200,6 @@ class _CardHandState extends State<CardHand>
   @override
   void didUpdateWidget(CardHand oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.reshuffles != oldWidget.reshuffles) {
-      _shuffleController.forward(from: 0);
-    }
     final oldIds = {for (final c in oldWidget.cards) c.id};
     final newIds = {for (final c in widget.cards) c.id};
     final removed = oldWidget.cards.where((c) => !newIds.contains(c.id));
@@ -225,13 +209,13 @@ class _CardHandState extends State<CardHand>
 
     final leaving = <_Leaving>[];
     for (final c in removed) {
-      final discarded = CardAnchors._discarding.remove(c.id);
-      final fromSlot = CardAnchors._discardFrom.remove(c.id);
+      final putAway = CardAnchors._puttingAway.remove(c.id);
+      final fromSlot = CardAnchors._putAwayFrom.remove(c.id);
       final at = _lastPlace[c.id];
       if (at == null) continue;
       if (widget.selectedCardIds.contains(c.id)) continue;
       final slotted = oldWidget.selectedCardIds.contains(c.id);
-      final from = discarded && fromSlot != null ? _stageLocal(fromSlot) : null;
+      final from = putAway && fromSlot != null ? _stageLocal(fromSlot) : null;
       leaving.add(
         from ??
             _Leaving(
@@ -239,7 +223,7 @@ class _CardHandState extends State<CardHand>
               left: at.left,
               bottom: at.bottom,
               angle: at.angle,
-              played: slotted && !discarded,
+              played: slotted && !putAway,
             ),
       );
     }
@@ -286,7 +270,6 @@ class _CardHandState extends State<CardHand>
     _dealController.dispose();
     _idle.dispose();
     _leaveController.dispose();
-    _shuffleController.dispose();
     super.dispose();
   }
 
@@ -400,8 +383,6 @@ class _CardHandState extends State<CardHand>
                 pileInset + (widget.peek ? 16 : 0) + pileW / 2,
                 pileBottom + (widget.peek ? 28 : 0) + pileH / 2,
               ),
-              // Where tossed cards went: off the bottom, past the hand.
-              discard: Offset(maxWidth / 2 + 120, -pileH),
             );
 
             // Only the height animates; the width follows the layout exactly,
@@ -428,7 +409,6 @@ class _CardHandState extends State<CardHand>
                           _DeckPile(
                             width: pileW,
                             height: pileH,
-                            left: widget.deckLeft,
                             dealing: _dealController,
                             onTap: widget.onOpenDeck,
                           ),
@@ -440,11 +420,6 @@ class _CardHandState extends State<CardHand>
                       ),
                     ),
                   ],
-                  if (piles)
-                    AnimatedBuilder(
-                      animation: _shuffleController,
-                      builder: (context, _) => _buildShuffle(geometry),
-                    ),
                   AnimatedBuilder(
                     animation: _leaveController,
                     builder: (context, _) => Stack(
@@ -504,7 +479,7 @@ class _CardHandState extends State<CardHand>
     return Center(child: _SoftBackdrop(child: _linkRow()));
   }
 
-  /// The card the Discard link acts on: the one under the pointer, kept
+  /// The card the Put away link acts on: the one under the pointer, kept
   /// while the pointer travels from it to the link, and let go once it
   /// leaves the hand.
   String? _linkCardId;
@@ -518,77 +493,38 @@ class _CardHandState extends State<CardHand>
   }
 
   Widget _linkRow() {
-    final card = widget.onDiscard == null ? null : _linkCard;
+    final card = widget.onPutAway == null ? null : _linkCard;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         // Always there, so the row never shifts: it wakes up while a card
         // is under the pointer and acts on that card.
-        if (widget.onDiscard != null) ...[
+        if (widget.onPutAway != null) ...[
           TableLink(
-            label: 'Discard',
+            label: 'Put away',
             shortcut: 'D',
             onTap: widget.isDisabled || card == null
                 ? null
                 : () {
                     _linkCardId = null;
-                    widget.onDiscard!(card);
+                    widget.onPutAway!(card);
                   },
           ),
           const _Dot(),
         ],
         TableLink(
-          label: 'Redraw',
+          label: 'Reset',
           shortcut: 'R',
-          onTap: widget.isDisabled ? null : widget.onRedraw,
-        ),
-        const _Dot(),
-        TableLink(
-          label: 'Sort',
-          shortcut: 'S',
-          onTap: widget.isDisabled ? null : widget.onSort,
+          onTap: widget.isDisabled ? null : widget.onReset,
         ),
         if (widget.onForgeCard != null) ...[
           const _Dot(),
           TableLink(
-            label: 'Forge a card',
+            label: 'New card',
             shortcut: 'F',
             onTap: widget.isDisabled ? null : widget.onForgeCard,
           ),
         ],
-      ],
-    );
-  }
-
-  /// Discarded cards going back into the deck: a few backs arcing over.
-  Widget _buildShuffle(_Geometry g) {
-    final v = _shuffleController.value;
-    if (v == 0 || v == 1) return const SizedBox.shrink();
-    final w = g.cardWidth * pileScale;
-    final h = g.cardHeight * pileScale;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        for (var i = 0; i < 5; i++)
-          () {
-            final start = i * 0.1;
-            final t = ((v - start) / 0.6).clamp(0.0, 1.0);
-            if (t == 0 || t == 1) return const SizedBox.shrink();
-            final e = Curves.easeInOutCubic.transform(t);
-            final x = lerpDouble(g.discard.dx, g.deck.dx, e)! - w / 2;
-            final y =
-                lerpDouble(g.discard.dy, g.deck.dy, e)! +
-                math.sin(e * math.pi) * (70 + i * 8) -
-                h / 2;
-            return Positioned(
-              left: x,
-              bottom: y,
-              child: Transform.rotate(
-                angle: (1 - e) * 0.3 + e * -0.04 + math.sin(e * math.pi) * 0.5,
-                child: _CardBack(width: w, height: h),
-              ),
-            );
-          }(),
       ],
     );
   }
@@ -840,9 +776,8 @@ class _Geometry {
   final int cardCount;
   final bool piles;
 
-  /// Pile centres, measured from the stage's left and bottom.
+  /// The deck's centre, measured from the stage's left and bottom.
   final Offset deck;
-  final Offset discard;
 
   const _Geometry({
     required this.resizing,
@@ -855,7 +790,6 @@ class _Geometry {
     required this.cardCount,
     required this.piles,
     required this.deck,
-    required this.discard,
   });
 }
 
@@ -964,19 +898,16 @@ class _CardBack extends StatelessWidget {
   }
 }
 
-/// The face-down deck. It thins as cards are drawn; tapping it opens the
-/// whole deck to search and pull from.
+/// The face-down deck. Tapping it opens every card to search and add.
 class _DeckPile extends StatefulWidget {
   final double width;
   final double height;
-  final int left;
   final Animation<double> dealing;
   final VoidCallback? onTap;
 
   const _DeckPile({
     required this.width,
     required this.height,
-    required this.left,
     required this.dealing,
     required this.onTap,
   });
@@ -992,11 +923,9 @@ class _DeckPileState extends State<_DeckPile> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final hot = _hovered && enabled;
-    final layers = widget.left == 0 ? 1 : (widget.left / 4).ceil().clamp(1, 5);
+    const layers = 4;
     return Tooltip(
-      message:
-          '${widget.left} ${widget.left == 1 ? 'card' : 'cards'} left. Open '
-          'the deck to find any card. (B)',
+      message: 'Search every card  B',
       waitDuration: const Duration(milliseconds: 500),
       child: MouseRegion(
         cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -1040,12 +969,9 @@ class _DeckPileState extends State<_DeckPile> {
                                 (i == layers - 1 && hot ? 6 : 0),
                             child: Transform.rotate(
                               angle: i == layers - 1 && hot ? -0.06 : 0,
-                              child: Opacity(
-                                opacity: widget.left == 0 ? 0.3 : 1,
-                                child: _CardBack(
-                                  width: widget.width,
-                                  height: widget.height,
-                                ),
+                              child: _CardBack(
+                                width: widget.width,
+                                height: widget.height,
                               ),
                             ),
                           ),
@@ -1055,11 +981,7 @@ class _DeckPileState extends State<_DeckPile> {
                 ),
               ),
               const SizedBox(height: 6),
-              _PileLabel(
-                label: widget.left == 0 ? 'Empty' : '${widget.left} left',
-                shortcut: 'B',
-                active: hot,
-              ),
+              _PileLabel(label: 'All cards', shortcut: 'B', active: hot),
             ],
           ),
         ),

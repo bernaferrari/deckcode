@@ -21,7 +21,6 @@ Future<void> showDeckBrowser(
   BuildContext context, {
   required List<PromptCard> catalog,
   required Set<String> inHand,
-  required Set<String> discarded,
   required ValueChanged<PromptCard> onPull,
   required ValueChanged<String> onForge,
   ValueChanged<PromptCard>? onDragOut,
@@ -46,7 +45,6 @@ Future<void> showDeckBrowser(
       child: _DeckBrowser(
         catalog: catalog,
         inHand: inHand,
-        discarded: discarded,
         onPull: onPull,
         onForge: onForge,
         onDragOut: onDragOut,
@@ -163,15 +161,11 @@ class _DeckLayerState extends State<_DeckLayer>
 
 enum _Filter { all, context, code, verify, craft, skills }
 
-/// "19 cards · 13 in the pile": the same count the pile shows on the table.
-String _countLine(List<PromptCard> catalog, Set<String> out) {
+/// "19 cards · 2 skills".
+String _countLine(List<PromptCard> catalog) {
   final skills = catalog.where((c) => c.source == CardSource.skill).length;
-  final cards = catalog.length - skills;
-  final left = catalog
-      .where((c) => c.source != CardSource.skill && !out.contains(c.id))
-      .length;
   return [
-    left == cards ? '$cards cards' : '$cards cards · $left in the pile',
+    '${catalog.length - skills} cards',
     if (skills > 0) '$skills ${skills == 1 ? 'skill' : 'skills'}',
   ].join(' · ');
 }
@@ -179,7 +173,6 @@ String _countLine(List<PromptCard> catalog, Set<String> out) {
 class _DeckBrowser extends StatefulWidget {
   final List<PromptCard> catalog;
   final Set<String> inHand;
-  final Set<String> discarded;
   final ValueChanged<PromptCard> onPull;
   final ValueChanged<String> onForge;
 
@@ -190,7 +183,6 @@ class _DeckBrowser extends StatefulWidget {
   const _DeckBrowser({
     required this.catalog,
     required this.inHand,
-    required this.discarded,
     required this.onPull,
     required this.onForge,
     this.onDragOut,
@@ -444,7 +436,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      'The deck',
+                      'All cards',
                       style: AppType.serif(
                         size: 24,
                         weight: FontWeight.w600,
@@ -455,10 +447,7 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
-                        _countLine(widget.catalog, {
-                          ...widget.inHand,
-                          ...widget.discarded,
-                        }),
+                        _countLine(widget.catalog),
                         style: AppType.sans(
                           size: 12,
                           color: CardVisuals.chalkFaint,
@@ -510,8 +499,6 @@ class _DeckBrowserState extends State<_DeckBrowser> {
                         query: query,
                         hasResults: results.isNotEmpty,
                         inHand: card != null && widget.inHand.contains(card.id),
-                        discarded:
-                            card != null && widget.discarded.contains(card.id),
                       ),
                   ],
                 ),
@@ -555,7 +542,6 @@ class _DeckBrowserState extends State<_DeckBrowser> {
           cards: results,
           grouped: query.isEmpty && _filter == _Filter.all,
           inHand: widget.inHand,
-          discarded: widget.discarded,
           onPull: _pull,
           onDragOut: widget.onDragOut == null ? null : _dragOut,
           // Sticky: the pane keeps the last card read rather
@@ -599,7 +585,7 @@ class _SearchField extends StatelessWidget {
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
-                hintText: 'Search the deck',
+                hintText: 'Search cards and prompts',
                 hintStyle: AppType.sans(
                   size: 14,
                   color: CardVisuals.inkMutedOnStock.withValues(alpha: 0.8),

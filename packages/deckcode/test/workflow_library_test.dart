@@ -11,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   test(
-    'pins survive draws and deck changes, saved hands restore manual order',
+    'kept cards survive resets and deck changes, saved workflows restore order',
     () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -28,13 +28,13 @@ void main() {
       table.togglePin('clubs_diff');
       table.togglePin('spades_fix');
       table.togglePin('hearts_ui');
-      table.redrawHand();
+      table.resetCards();
       table.selectDeck(starterDecks.last.id);
       expect(
         state().hand.map((c) => c.id),
         containsAll(['clubs_diff', 'spades_fix']),
       );
-      expect(table.discardCard('clubs_diff'), isFalse);
+      expect(table.putAway('clubs_diff'), isFalse);
       final custom = PromptCard.custom(
         title: 'Explain',
         prompt: 'Explain it',
@@ -80,11 +80,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('2 requests'), findsOneWidget);
-    expect(find.text('Pin to hand'), findsNWidgets(2));
-    await tester.tap(find.text('Pin to hand').first);
+    expect(find.text('Keep in reach'), findsNWidgets(2));
+    await tester.tap(find.text('Keep in reach').first);
     await tester.pump();
-    expect(find.text('Unpin'), findsOneWidget);
-    await tester.tap(find.text('Save hand'));
+    expect(find.text('Stop keeping'), findsOneWidget);
+    await tester.tap(find.text('Save workflow'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
     final state = container.read(cardTableProvider);

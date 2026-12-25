@@ -49,8 +49,8 @@ class PlayedCardStep {
   }
 }
 
-/// Something worth a moment of celebration on the table.
-enum MomentKind { goalCleared, combo, jokerEarned }
+/// A short notice shown over the table.
+enum MomentKind { goalCleared, ruleOn }
 
 class TableMoment {
   final int id;
@@ -74,7 +74,7 @@ class JokerOffer {
   const JokerOffer(this.joker, this.reason);
 }
 
-/// Complete state of the Balatro-style Card Table
+/// Everything the table shows for one session.
 class CardTableState {
   final String activeDeckId;
   final List<PromptCard> hand;
@@ -85,11 +85,7 @@ class CardTableState {
   final List<String?> slotIds;
   final List<JokerCard> jokers;
   final List<PlayedCardStep> playedSteps;
-  final List<PromptCard> playedContextCards;
-  final String? lastComboName;
-  final double? lastComboMultiplier;
   final bool isExecuting;
-  final int handsPlayed;
   final String selectedAgentId; // 'demo', 'local', or AgentConfig.id
   final RepoSnapshot repoSnapshot;
   final List<QueuedPlay> queue;
@@ -97,12 +93,6 @@ class CardTableState {
   /// Stopping a turn holds the queue until the user resumes it.
   final bool queuePaused;
 
-  /// Deck cards thrown away since the last reshuffle. They come back when
-  /// the draw pile runs out.
-  final List<String> discardPile;
-
-  /// Times the discard pile went back into the deck.
-  final int reshuffles;
   final GoalRun? goalRun;
 
   /// Cards dealt since the player last touched the hand.
@@ -120,17 +110,11 @@ class CardTableState {
     this.slotIds = const [null, null, null, null],
     this.jokers = const [],
     this.playedSteps = const [],
-    this.playedContextCards = const [],
-    this.lastComboName,
-    this.lastComboMultiplier,
     this.isExecuting = false,
-    this.handsPlayed = 0,
     this.selectedAgentId = 'demo',
     this.repoSnapshot = const RepoSnapshot(),
     this.queue = const [],
     this.queuePaused = false,
-    this.discardPile = const [],
-    this.reshuffles = 0,
     this.goalRun,
     this.freshCardIds = const {},
     this.goal,
@@ -159,17 +143,9 @@ class CardTableState {
         .toList();
   }
 
-  /// Cards left to draw before the discard pile is shuffled back in.
-  int get deckLeft {
-    final out = {...discardPile, for (final c in hand) c.id};
-    return fullDeck.where((c) => !out.contains(c.id)).length;
-  }
-
   List<JokerCard> get activeJokers => jokers.where((j) => j.isActive).toList();
 
-  HandCombo get currentCombo => ComboDetector.evaluate(selectedCards);
-
-  ComboUpgrade? get currentUpgrade => ComboDetector.upgrade(selectedCards);
+  WorkflowPlan get plan => WorkflowPlan.of(selectedCards);
 
   StarterDeck get activeDeck => starterDecks.firstWhere(
     (d) => d.id == activeDeckId,
@@ -183,17 +159,11 @@ class CardTableState {
     List<String?>? slotIds,
     List<JokerCard>? jokers,
     List<PlayedCardStep>? playedSteps,
-    List<PromptCard>? playedContextCards,
-    String? lastComboName,
-    double? lastComboMultiplier,
     bool? isExecuting,
-    int? handsPlayed,
     String? selectedAgentId,
     RepoSnapshot? repoSnapshot,
     List<QueuedPlay>? queue,
     bool? queuePaused,
-    List<String>? discardPile,
-    int? reshuffles,
     GoalRun? goalRun,
     bool clearGoalRun = false,
     Set<String>? freshCardIds,
@@ -214,9 +184,6 @@ class CardTableState {
             ? this.slotIds
             : _fitSlots(this.slotIds, selectedCardIds));
     final nextProgress = progress ?? this.progress;
-    final nextMoment = moment ?? this.moment;
-    final hideReward =
-        !nextProgress.showRewards && nextMoment?.kind != MomentKind.goalCleared;
     return CardTableState(
       activeDeckId: activeDeckId ?? this.activeDeckId,
       hand: hand ?? this.hand,
@@ -224,26 +191,16 @@ class CardTableState {
       slotIds: slots,
       jokers: jokers ?? this.jokers,
       playedSteps: clearPlayed ? const [] : (playedSteps ?? this.playedSteps),
-      playedContextCards: clearPlayed
-          ? const []
-          : (playedContextCards ?? this.playedContextCards),
-      lastComboName: clearPlayed ? null : (lastComboName ?? this.lastComboName),
-      lastComboMultiplier: clearPlayed
-          ? null
-          : (lastComboMultiplier ?? this.lastComboMultiplier),
       isExecuting: isExecuting ?? this.isExecuting,
-      handsPlayed: handsPlayed ?? this.handsPlayed,
       selectedAgentId: selectedAgentId ?? this.selectedAgentId,
       repoSnapshot: repoSnapshot ?? this.repoSnapshot,
       queue: queue ?? this.queue,
       queuePaused:
           (queue ?? this.queue).isNotEmpty && (queuePaused ?? this.queuePaused),
-      discardPile: discardPile ?? this.discardPile,
-      reshuffles: reshuffles ?? this.reshuffles,
       goalRun: clearGoalRun ? null : (goalRun ?? this.goalRun),
       freshCardIds: freshCardIds ?? this.freshCardIds,
       goal: clearGoal ? null : goal ?? this.goal,
-      moment: clearMoment || hideReward ? null : nextMoment,
+      moment: clearMoment ? null : (moment ?? this.moment),
       jokerOffer: clearOffer ? null : (jokerOffer ?? this.jokerOffer),
       progress: nextProgress,
       failure: clearFailure ? null : (failure ?? this.failure),
@@ -294,9 +251,15 @@ class CardTableNotifier extends Notifier<CardTableState>
   /// Follow-ups dealt from the last turn; they stay until the next one.
   List<PromptCard> _loot = const [];
 
-  /// Live cards the player threw away or played. One comes back if what it
-  /// says changes.
+  /// Suggestions put away or already sent. One comes back if what it says
+  /// changes.
   final _dismissed = <String>{};
+
+  /// Cards brought in from the full deck, a saved workflow or the terminal.
+  List<PromptCard> _added = const [];
+
+  /// Deck cards put away until the cards are reset.
+  final _away = <String>{};
 
   static String _dismissKey(PromptCard c) => '${c.id}|${c.subtitle}';
   List<SkillInfo> _skills = const [];
@@ -341,18 +304,17 @@ class CardTableNotifier extends Notifier<CardTableState>
             selectedAgentId: id,
             queuePaused: state.queue.isNotEmpty,
           );
-          _dealLive();
+          _layOut();
         }
       },
     );
     ref.listen(tableProgressProvider, (previous, progress) {
       state = state.copyWith(progress: progress, jokers: _jokersFor(progress));
       if (previous?.pins != progress.pins && progress.pins.isNotEmpty) {
-        _dealLive();
+        _layOut();
       }
     });
     Future.microtask(reload);
-    final deckCards = CardDeck().drawForDeck(initialDeck, count: 7);
     final session = ref
         .read(terminalProvider)
         .sessions
@@ -361,11 +323,12 @@ class CardTableNotifier extends Notifier<CardTableState>
     final pending = session?.pending ?? const PendingWork();
     final staged = pending.slots.whereType<PromptCard>().toList();
     final ids = staged.map((c) => c.id).toSet();
+    _added = staged;
     return CardTableState(
       activeDeckId: initialDeck.id,
       hand: [
         ...staged,
-        ...deckCards.where((c) => !ids.contains(c.id)),
+        ...deckOrder(initialDeck).where((c) => !ids.contains(c.id)),
       ].take(Dealer.handSize).toList(),
       jokers: _jokersFor(const TableProgress()),
       selectedAgentId: session?.selectedAgentId ?? 'demo',
@@ -380,7 +343,7 @@ class CardTableNotifier extends Notifier<CardTableState>
   String? get _workingDirectory => workspace.directory;
 
   /// Reads saved progress, the skills on disk, the project's rules file,
-  /// and the repo, then deals.
+  /// and the repo, then lays out the cards.
   Future<void> reload() => _reloadInFlight ??= _loadTable().whenComplete(
     () => _reloadInFlight = null,
   );
@@ -419,7 +382,6 @@ class CardTableNotifier extends Notifier<CardTableState>
           const PromptCard(
             id: 'loot_return',
             suit: CardSuit.clubs,
-            rank: CardRank.ace,
             title: 'Pick up here',
             subtitle: 'Resume this session',
             prompt:
@@ -479,7 +441,7 @@ class CardTableNotifier extends Notifier<CardTableState>
   }
 
   void _maybeOfferJoker() {
-    if (state.jokerOffer != null) return;
+    if (state.jokerOffer != null || !_progress.suggestRules) return;
     final p = _progress;
     final habit = Dealer.jokerToOffer(
       habitCounts: p.habits,
@@ -517,7 +479,7 @@ class CardTableNotifier extends Notifier<CardTableState>
     state = state.copyWith(
       clearOffer: true,
       moment: _moment(
-        MomentKind.jokerEarned,
+        MomentKind.ruleOn,
         '${offer.joker.name} is on',
         offer.joker.tagline,
       ),
@@ -657,202 +619,120 @@ class CardTableNotifier extends Notifier<CardTableState>
     } else {
       goal = GoalEngine.checkRepo(goal, snapshot);
     }
-    final enriched = [
-      for (final card in state.hand)
-        switch (card.id) {
-          'clubs_diff' => card.copyWith(
-            subtitle: switch (snapshot.unstagedStat) {
-              final stat? when stat.isNotEmpty => stat.split(',').first,
-              _ when snapshot.stagedFileCount > 0 =>
-                'Only staged · use Staged Diff',
-              _ => 'Attach unstaged diff',
-            },
-          ),
-          'clubs_status' => card.copyWith(
-            subtitle: snapshot.hasChanges
-                ? '${snapshot.changedFileCount} changed'
-                : 'Attach modified files',
-          ),
-          _ => card,
-        },
-    ];
-    state = state.copyWith(repoSnapshot: snapshot, hand: enriched);
-    _dealLive();
+    state = state.copyWith(repoSnapshot: snapshot);
+    _layOut();
     _setGoal(goal);
   }
 
-  /// Suggested cards are printed with a fixed rank, so three of them could
-  /// all be K♦. No two cards of a suit share a rank in a real hand: a live
-  /// card that collides takes the next free one down (and keeps it after).
-  List<PromptCard> _distinctRanks(
-    List<PromptCard> hand,
-    Map<String, PromptCard> before,
-  ) {
-    const order = [
-      CardRank.king,
-      CardRank.queen,
-      CardRank.jack,
-      CardRank.ten,
-      CardRank.nine,
-      CardRank.eight,
-      CardRank.seven,
-      CardRank.six,
-      CardRank.five,
-      CardRank.four,
-      CardRank.three,
-      CardRank.two,
-    ];
-    final taken = <(CardSuit, CardRank)>{
-      for (final c in hand)
-        if (!_isLive(c)) (c.suit, c.rank),
+  /// Says what Git Diff and Git Status would attach right now.
+  PromptCard _describe(PromptCard card) {
+    final repo = state.repoSnapshot;
+    return switch (card.id) {
+      'clubs_diff' => card.copyWith(
+        subtitle: switch (repo.unstagedStat) {
+          final stat? when stat.isNotEmpty => stat.split(',').first,
+          _ when repo.stagedFileCount > 0 => 'Only staged · use Staged Diff',
+          _ => 'Attach unstaged diff',
+        },
+      ),
+      'clubs_status' => card.copyWith(
+        subtitle: repo.hasChanges
+            ? '${repo.changedFileCount} changed'
+            : 'Attach modified files',
+      ),
+      _ => card,
     };
-    return [
-      for (final c in hand)
-        if (!_isLive(c))
-          c
-        else
-          () {
-            final kept = before[c.id]?.rank ?? c.rank;
-            var rank = kept;
-            if (taken.contains((c.suit, rank))) {
-              rank = order.firstWhere(
-                (r) => !taken.contains((c.suit, r)),
-                orElse: () => kept,
-              );
-            }
-            taken.add((c.suit, rank));
-            return rank == c.rank ? c : c.copyWith(rank: rank);
-          }(),
-    ];
   }
 
-  /// Puts the current loot and repo cards at the front of the hand.
-  void _dealLive() {
+  /// Up to three suggestions from the repository and the last turn.
+  List<PromptCard> _suggestions() {
     final repoCards = Dealer.repoCards(
       state.repoSnapshot,
       failure: state.failure,
     ).where((c) => !_dismissed.contains(_dismissKey(c)));
+    bool urgent(PromptCard c) =>
+        c.id == 'repo_fail' || c.id == 'repo_conflicts';
+    final hasReview = _loot.any((c) => c.id.startsWith('loot_review_'));
     final live = <PromptCard>[];
-    final urgent = repoCards.where(
-      (card) => card.id == 'repo_fail' || card.id == 'repo_conflicts',
-    );
-    final hasReview = _loot.any((card) => card.id.startsWith('loot_review_'));
     for (final c in [
-      ...urgent,
+      ...repoCards.where(urgent),
       ..._loot,
-      ...repoCards.where((c) => !hasReview || c.id != 'repo_review'),
+      ...repoCards.where(
+        (c) => !urgent(c) && (!hasReview || c.id != 'repo_review'),
+      ),
     ]) {
       if (live.length >= Dealer.maxLiveCards) break;
-      if (!state.selectedCardIds.contains(c.id) &&
-          {
-                ...state.selectedCardIds,
-                ...state.progress.pins,
-                ...live.map((c) => c.id),
-              }.length >=
-              Dealer.maxHandSize) {
-        continue;
-      }
       if (live.every((l) => l.id != c.id)) live.add(c);
     }
+    return live;
+  }
 
-    final selected = state.selectedCardIds.toSet();
+  /// Lays the cards out: suggestions first, then pinned and added cards,
+  /// then the starter deck in its own order. The same project state always
+  /// gives the same cards in the same places.
+  void _layOut() {
     final before = {for (final c in state.hand) c.id: c};
-    final liveIds = live.map((c) => c.id).toSet();
-    final keptLive = state.hand.where(
-      (c) => _isLive(c) && selected.contains(c.id) && !liveIds.contains(c.id),
-    );
+    final selected = state.selectedCardIds.toSet();
     final pins = state.progress.pins;
-    final rest = [
-      for (final id in pins)
-        before[id] ?? fullDeck.firstWhere((c) => c.id == id),
-      for (final card in state.hand)
-        if (!_isLive(card) && !pins.contains(card.id)) card,
-    ];
+    final builtIn = {for (final c in fullDeck) c.id: c};
+    final hand = <String, PromptCard>{};
+    // A refresh must never rewrite a prompt already on the table.
+    void add(PromptCard card) => hand.putIfAbsent(
+      card.id,
+      () => selected.contains(card.id)
+          ? before[card.id] ?? card
+          : _describe(card),
+    );
 
-    // A radar refresh must never rewrite a prompt already on the table.
-    var hand = [
-      for (final card in live)
-        if (selected.contains(card.id)) before[card.id] ?? card else card,
-      ...keptLive,
-      ...rest,
-    ];
-    // Over size: drop unselected deck cards from the end.
-    for (
-      var i = hand.length - 1;
-      hand.length > Dealer.handSize && i >= 0;
-      i--
-    ) {
-      final c = hand[i];
-      if (!_isLive(c) && !selected.contains(c.id) && !pins.contains(c.id)) {
-        _toDiscardPile([c]);
-        hand.removeAt(i);
+    // What must stay in reach whatever else there is room for.
+    final kept = {...selected, ...pins, ..._added.map((c) => c.id)};
+    for (final card in _suggestions()) {
+      if (selected.contains(card.id) ||
+          {...kept, ...hand.keys}.length < Dealer.maxHandSize) {
+        add(card);
       }
     }
-    if (hand.length < Dealer.handSize) {
-      hand = [...hand, ..._draw(Dealer.handSize - hand.length, hand)];
+    for (final card in state.hand) {
+      if (_isLive(card) && selected.contains(card.id)) add(card);
     }
-    hand = _distinctRanks(hand, before);
+    for (final id in pins) {
+      if (builtIn[id] case final card?) add(card);
+    }
+    _added.forEach(add);
+    // Leave room for selected deck cards, then fill up in deck order.
+    var room = Dealer.handSize - {...hand.keys, ...selected}.length;
+    for (final card in deckOrder(state.activeDeck)) {
+      if (hand.containsKey(card.id)) continue;
+      if (selected.contains(card.id)) {
+        add(card);
+      } else if (room > 0 && !_away.contains(card.id)) {
+        add(card);
+        room--;
+      }
+    }
 
-    final changed =
-        hand.length != state.hand.length ||
-        hand.indexed.any((e) {
-          final old = before[e.$2.id];
-          return state.hand[e.$1].id != e.$2.id ||
-              old == null ||
-              old.subtitle != e.$2.subtitle ||
-              old.prompt != e.$2.prompt;
+    final cards = hand.values.toList();
+    final same =
+        cards.length == state.hand.length &&
+        cards.indexed.every((e) {
+          final old = state.hand[e.$1];
+          return old.id == e.$2.id &&
+              old.subtitle == e.$2.subtitle &&
+              old.prompt == e.$2.prompt;
         });
-    if (!changed) return;
-    final fresh = {
-      ...state.freshCardIds,
-      for (final c in hand)
-        if (!before.containsKey(c.id) && _isLive(c)) c.id,
-    }..removeWhere((id) => hand.every((c) => c.id != id));
-    state = state.copyWith(hand: hand, freshCardIds: fresh);
+    if (same) return;
+    state = state.copyWith(
+      hand: cards,
+      freshCardIds: {
+        ...state.freshCardIds.where(hand.containsKey),
+        for (final c in cards)
+          if (!before.containsKey(c.id) && _isLive(c)) c.id,
+      },
+    );
   }
 
   bool _isLive(PromptCard c) =>
       c.source == CardSource.repo || c.source == CardSource.loot;
-
-  /// Deck cards (and now and then a skill) not already in [hand] or
-  /// [exclude].
-  List<PromptCard> _draw(
-    int count,
-    List<PromptCard> hand, {
-    Set<String> exclude = const {},
-  }) {
-    if (count <= 0) return const [];
-    _reshuffleIfShort(count);
-    final inHand = {
-      ...hand.map((c) => c.id),
-      ...exclude,
-      ...state.discardPile,
-      ..._burned,
-    };
-    final out = <PromptCard>[];
-
-    // Refill in the chosen deck's order, followed by the catalog.
-    // Skills remain searchable without displacing a familiar card.
-    final candidates = CardDeck()
-        .drawForDeck(state.activeDeck, count: fullDeck.length)
-        .where((c) => !inHand.contains(c.id))
-        .toList();
-    final hasContext = hand.any((c) => c.role == CardRole.context);
-    if (!hasContext) {
-      final ctx = candidates
-          .where((c) => c.role == CardRole.context)
-          .firstOrNull;
-      if (ctx != null && out.length < count) {
-        out.add(ctx);
-        candidates.remove(ctx);
-      }
-    }
-    for (final c in candidates) {
-      if (out.length >= count) break;
-      out.add(c);
-    }
-    return out;
-  }
 
   void togglePin(String id) {
     if (!fullDeck.any((c) => c.id == id)) return;
@@ -860,8 +740,7 @@ class CardTableNotifier extends Notifier<CardTableState>
     if (!pins.remove(id)) {
       if (pins.length >= 2) return;
       pins.add(id);
-      _burned.remove(id);
-      state = state.copyWith(discardPile: [...state.discardPile]..remove(id));
+      _away.remove(id);
     }
     ref
         .read(tableProgressProvider.notifier)
@@ -931,26 +810,43 @@ class CardTableNotifier extends Notifier<CardTableState>
     if (choice != null) _stage(choice.cards);
   }
 
+  /// Puts [cards] in the slots in order, and the ones they replace back.
   void _stage(List<PromptCard> cards) {
     final ids = cards.map((c) => c.id).toSet();
-    final others = state.hand.where((c) => !ids.contains(c.id));
-    final retained = [
-      ...others.where((c) => state.progress.pins.contains(c.id)),
-      ...others.where((c) => !state.progress.pins.contains(c.id)),
-    ];
-    final hand = [
-      ...cards,
-      ...retained.take(Dealer.maxHandSize - cards.length),
-    ];
-    _burned.removeAll(ids);
+    _away.removeAll(ids);
     state = state.copyWith(
-      hand: hand,
+      hand: [...cards, ...state.hand.where((c) => !ids.contains(c.id))],
       slotIds: [
         ...ids,
         ...List<String?>.filled(maxSelectable - ids.length, null),
       ],
-      discardPile: state.discardPile.where((id) => !ids.contains(id)).toList(),
     );
+    _keepAdded(cards.where((c) => !_isLive(c)));
+    _layOut();
+  }
+
+  /// Remembers cards from outside the starter deck, newest first, dropping
+  /// the oldest unselected ones once the hand is full.
+  void _keepAdded(Iterable<PromptCard> cards) {
+    final ids = cards.map((c) => c.id).toSet();
+    final selected = state.selectedCardIds.toSet();
+    final next = [...cards, ..._added.where((c) => !ids.contains(c.id))];
+    while ({
+          ...selected,
+          ...state.progress.pins,
+          ...next.map((c) => c.id),
+        }.length >
+        Dealer.maxHandSize) {
+      final out = next.lastIndexWhere(
+        (c) =>
+            !selected.contains(c.id) &&
+            !ids.contains(c.id) &&
+            !state.progress.pins.contains(c.id),
+      );
+      if (out < 0) break;
+      next.removeAt(out);
+    }
+    _added = next;
   }
 
   void selectDeck(String deckId, {bool remember = true}) {
@@ -968,70 +864,18 @@ class CardTableNotifier extends Notifier<CardTableState>
             ),
           );
     }
-    final live = state.hand
-        .where((c) => _isLive(c) || state.progress.pins.contains(c.id))
-        .toList();
-    final deckCards = CardDeck()
-        .drawForDeck(deck, count: fullDeck.length)
-        .where((c) => !live.contains(c))
-        .take((Dealer.handSize - live.length).clamp(0, Dealer.handSize));
-    state = state.copyWith(
-      activeDeckId: deck.id,
-      hand: [...live, ...deckCards],
-      selectedCardIds: const [],
-    );
+    _away.clear();
+    state = state.copyWith(activeDeckId: deck.id, selectedCardIds: const []);
+    _layOut();
   }
 
-  /// Throws every unpicked card that is not live onto the discard pile and
-  /// deals new ones.
-  bool redrawHand() {
+  /// Brings back every card that was put away and drops the added ones.
+  void resetCards() {
     final selected = state.selectedCardIds.toSet();
-    final keep = state.hand
-        .where(
-          (c) =>
-              _isLive(c) ||
-              selected.contains(c.id) ||
-              state.progress.pins.contains(c.id),
-        )
-        .toList();
-    final thrown = state.hand.where((c) => !keep.contains(c)).toList();
-    if (thrown.isEmpty) return false;
-    _toDiscardPile(thrown);
-    final drawn = _draw(Dealer.handSize - keep.length, keep);
-    state = state.copyWith(
-      hand: [...keep, ...drawn],
-      freshCardIds: {...state.freshCardIds, ...drawn.map((c) => c.id)},
-    );
-    return true;
-  }
-
-  /// Puts thrown-away deck cards on the discard pile.
-  /// Cards burned this session: never drawn again, never shuffled back.
-  final _burned = <String>{};
-
-  void _toDiscardPile(Iterable<PromptCard> cards) {
-    final deckIds = {for (final c in fullDeck) c.id};
-    final ids = cards
-        .map((c) => c.id)
-        .where(
-          (id) => deckIds.contains(id) && !state.progress.pins.contains(id),
-        );
-    if (ids.isEmpty) return;
-    state = state.copyWith(
-      discardPile: {...state.discardPile, ...ids}.toList(),
-    );
-  }
-
-  /// Shuffles the discard pile back into the deck when fewer than [needed]
-  /// cards are left to draw.
-  void _reshuffleIfShort(int needed) {
-    if (needed <= 0 || state.deckLeft >= needed) return;
-    // Burned cards stay out; only the rest goes back in.
-    if (state.discardPile.every(_burned.contains)) return;
-    state = state.copyWith(
-      discardPile: [..._burned],
-      reshuffles: state.reshuffles + 1,
-    );
+    _away.clear();
+    _dismissed.clear();
+    _added = _added.where((c) => selected.contains(c.id)).toList();
+    _layOut();
   }
 
   /// Every card that could be pulled into the hand: the deck, then skills.
@@ -1041,60 +885,38 @@ class CardTableNotifier extends Notifier<CardTableState>
     for (final s in _skills) Dealer.skillCard(s),
   ];
 
-  /// Takes any card into the hand, straight from the deck. A full hand
-  /// throws its last unpicked deck card away to make room.
+  /// Adds any card from the full deck to the ones in reach.
   void pullCard(PromptCard card) {
     if (state.hand.any((c) => c.id == card.id)) {
       markSeen(card.id);
       return;
     }
-    final selected = state.selectedCardIds.toSet();
-    var hand = [...state.hand, card];
-    if (hand.length > Dealer.maxHandSize) {
-      final out = hand.lastIndexWhere(
-        (c) =>
-            c.id != card.id &&
-            !_isLive(c) &&
-            !selected.contains(c.id) &&
-            !state.progress.pins.contains(c.id),
-      );
-      if (out != -1) {
-        _toDiscardPile([hand[out]]);
-        hand = [...hand]..removeAt(out);
-      }
+    _away.remove(card.id);
+    if (_isLive(card)) {
+      state = state.copyWith(hand: [card, ...state.hand]);
+    } else {
+      _keepAdded([card]);
+      _layOut();
     }
-    state = state.copyWith(
-      hand: hand,
-      discardPile: state.discardPile.where((id) => id != card.id).toList(),
-      freshCardIds: {...state.freshCardIds, card.id},
-    );
+    state = state.copyWith(freshCardIds: {...state.freshCardIds, card.id});
   }
 
-  /// Swaps one card for a new one.
-  bool discardCard(String cardId) {
+  /// Takes a card out of reach until the cards are reset. It stays in the
+  /// full deck.
+  bool putAway(String cardId) {
     if (state.progress.pins.contains(cardId)) return false;
-    final index = state.hand.indexWhere((c) => c.id == cardId);
-    if (index == -1) return false;
-    final card = state.hand[index];
+    final card = state.hand.where((c) => c.id == cardId).firstOrNull;
+    if (card == null) return false;
     if (_isLive(card)) {
       _dismissed.add(_dismissKey(card));
       _loot = _loot.where((c) => c.id != cardId).toList();
     }
-    // Burned: out for the session (it sits in the discard pile, which never
-    // gives burned cards back).
-    _burned.add(card.id);
-    _toDiscardPile([card]);
-    final hand = [...state.hand]..removeAt(index);
-    final drawn = _draw(1, hand);
-    if (drawn.isNotEmpty) hand.insert(index, drawn.first);
+    _away.add(cardId);
+    _added = _added.where((c) => c.id != cardId).toList();
     state = state.copyWith(
-      hand: hand,
       slotIds: [for (final id in state.slotIds) id == cardId ? null : id],
-      freshCardIds: {
-        ...state.freshCardIds.where((id) => id != cardId),
-        ...drawn.map((c) => c.id),
-      },
     );
+    _layOut();
     return true;
   }
 
@@ -1103,23 +925,6 @@ class CardTableNotifier extends Notifier<CardTableState>
     state = state.copyWith(
       freshCardIds: {...state.freshCardIds}..remove(cardId),
     );
-  }
-
-  void sortHandBySuit() {
-    const suitOrder = {
-      CardSuit.special: 0,
-      CardSuit.clubs: 1,
-      CardSuit.spades: 2,
-      CardSuit.diamonds: 3,
-      CardSuit.hearts: 4,
-    };
-    final sorted = [...state.hand]
-      ..sort((a, b) {
-        final sCmp = (suitOrder[a.suit] ?? 9).compareTo(suitOrder[b.suit] ?? 9);
-        if (sCmp != 0) return sCmp;
-        return b.rank.value.compareTo(a.rank.value);
-      });
-    state = state.copyWith(hand: sorted);
   }
 
   void toggleCardSelection(String cardId) {
@@ -1208,7 +1013,6 @@ class CardTableNotifier extends Notifier<CardTableState>
         suit: CardSuit.clubs,
         role: CardRole.context,
         source: CardSource.repo,
-        rank: CardRank.queen,
         emoji: '💻',
         subtitle: entry.failed
             ? 'Terminal · exit ${entry.exitCode}'
@@ -1222,7 +1026,6 @@ class CardTableNotifier extends Notifier<CardTableState>
               'Find the cause of the failed command in the terminal output, '
               'fix it, and rerun the command to confirm.',
           suit: CardSuit.spades,
-          rank: CardRank.queen,
           role: CardRole.action,
           source: CardSource.repo,
           emoji: '🔧',
@@ -1349,28 +1152,19 @@ class CardTableNotifier extends Notifier<CardTableState>
       agent: resolvedAgent,
       agentId: state.selectedAgentId,
     );
-    // Played cards leave the hand; the dealer fills the gaps.
-    final playedIds = selected.map((c) => c.id).toSet();
-    final remaining = state.hand
-        .where(
-          (c) =>
-              !playedIds.contains(c.id) || state.progress.pins.contains(c.id),
-        )
-        .toList();
-    _loot = _loot.where((c) => !playedIds.contains(c.id)).toList();
-    _toDiscardPile(selected);
+    // Cards go back where they were, ready to run again. Suggestions that
+    // were sent, and cards only a saved workflow brought in, are done.
+    final sent = selected.map((c) => c.id).toSet();
+    _loot = _loot.where((c) => !sent.contains(c.id)).toList();
+    _added = [
+      for (final c in _added)
+        if (!sent.contains(c.id) || c.source != CardSource.deck) c,
+    ];
     _dismissed.addAll(
       selected.where((c) => c.source == CardSource.repo).map(_dismissKey),
     );
-    final drawn = _draw(
-      Dealer.handSize - remaining.length,
-      remaining,
-      exclude: playedIds,
-    );
-    state = state.copyWith(
-      selectedCardIds: const [],
-      hand: [...remaining, ...drawn],
-    );
+    state = state.copyWith(selectedCardIds: const []);
+    _layOut();
     await _dispatch(play, steer: steer);
   }
 
@@ -1421,8 +1215,8 @@ class CardTableNotifier extends Notifier<CardTableState>
     ref.read(tableProgressProvider.notifier).replace(progress);
   }
 
-  /// Deals loot from what the agent did, ticks the goal, and maybe offers a
-  /// Joker.
+  /// Suggests follow-ups to what the agent did, ticks the goal, and may
+  /// offer a house rule.
   @override
   void _afterTurn(
     QueuedPlay play, {
@@ -1478,31 +1272,21 @@ class CardTableNotifier extends Notifier<CardTableState>
         );
       }
     }
-    _dealLive();
+    _layOut();
     if (demo) return;
     if (state.goal case final goal?) {
-      _setGoal(GoalEngine.checkTurn(goal, report, ok: ok));
+      _setGoal(
+        GoalEngine.checkTurn(
+          goal,
+          report,
+          ok: ok,
+          changedFiles: state.repoSnapshot.changedFiles,
+        ),
+      );
     }
     _maybeOfferJoker();
     _continueGoal(report, ok: ok);
     if (!ok || !state.repoSnapshot.isGitRepo) refreshRepoRadar();
-  }
-
-  @override
-  void _discoverCombo(String name) {
-    if (!ComboDetector.allNames.contains(name)) return;
-    if (_progress.combos.contains(name)) return;
-    final progress = _progress.copyWith(combos: {..._progress.combos, name});
-    state = state.copyWith(
-      progress: progress,
-      moment: _moment(
-        MomentKind.combo,
-        name,
-        '${progress.combos.length} of ${ComboDetector.allNames.length} '
-        'hands found',
-      ),
-    );
-    ref.read(tableProgressProvider.notifier).replace(progress);
   }
 }
 

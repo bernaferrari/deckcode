@@ -55,14 +55,16 @@ class CardReceipt extends StatelessWidget {
       if (reads > 0) '$reads ${reads == 1 ? 'read' : 'reads'}',
       if (report.edits > 0)
         '${report.edits} ${report.edits == 1 ? "edit" : "edits"}',
-      if (report.verified && !stopped)
-        'Checks passed'
-      else if (report.hasReview)
-        'Review reported',
+      if (report.verified && !stopped) 'Checks passed',
+      if (report.hasReview)
+        'Reviewed ${report.reviewedFiles.length} '
+            '${report.reviewedFiles.length == 1 ? "file" : "files"}'
+      else if (report.claimedReview)
+        'Review not confirmed',
       if (reads == 0 &&
           report.edits == 0 &&
           !report.verified &&
-          !report.hasReview &&
+          !report.claimedReview &&
           !failed)
         if (report.answered) 'Answer ready' else 'No result',
     ];
@@ -129,6 +131,14 @@ class CardReceipt extends StatelessWidget {
                                 'Demo agent · No project files changed',
                               ),
                             Text(user.text),
+                            if (report.hasReview)
+                              Text(
+                                'Read and reported on: ${report.reviewedFiles.join(', ')}',
+                              )
+                            else if (report.claimedReview)
+                              const Text(
+                                'The agent says it finished a review, but did not name a file it opened. This does not count toward a goal.',
+                              ),
                             const Divider(),
                             for (final tool in tools) ...[
                               Text(

@@ -38,9 +38,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    await tester.tap(find.textContaining(' left').first);
+    await tester.tap(find.text('All cards').first);
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('The deck'), findsOneWidget);
+    expect(find.text('All cards'), findsNWidgets(2));
 
     // A deck card that isn't in the hand yet.
     final inHand = {
@@ -61,7 +61,7 @@ void main() {
 
     // The deck gets out of the way; the card is now in the hand and held.
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('The deck'), findsNothing);
+    expect(find.text('All cards'), findsOneWidget);
     expect(CardAnchors.lifted.value, card.id);
     expect(
       container.read(cardTableProvider).hand.map((c) => c.id),

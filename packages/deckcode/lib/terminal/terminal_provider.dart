@@ -802,7 +802,7 @@ class Terminal extends _$Terminal {
       ]);
       text =
           '$label needs you to sign in. Finish in the Terminal window that '
-          'just opened, then play again.';
+          'just opened, then try again.';
     } else {
       final ways = error.methods
           .map(
@@ -1131,7 +1131,7 @@ class Terminal extends _$Terminal {
         final name = session.activeAgentName ?? 'The agent';
         final text = e.code == AcpError.authRequired
             ? '$name needs you to sign in. Run its login command in the '
-                  'terminal (press `), then play again.'
+                  'terminal (press `), then try again.'
             : '$name: ${e.message}';
         _applySessionUpdate(
           currentId,
