@@ -106,10 +106,17 @@ class PromptAttachments {
   Future<void> _folder(Directory root, String name) async {
     var count = 0;
     var remaining = 50 * 1024;
+    if (!await root.exists()) return;
     _context.writeln('<folder path="$name">');
     final dirs = [root];
     while (dirs.isNotEmpty && count < 20 && remaining > 0) {
-      final entries = await dirs.removeLast().list(followLinks: false).toList();
+      final List<FileSystemEntity> entries;
+      try {
+        entries = await dirs.removeLast().list(followLinks: false).toList();
+      } on FileSystemException {
+        _context.writeln('<!-- Skipped unavailable directory -->');
+        continue;
+      }
       entries.sort((a, b) => a.path.compareTo(b.path));
       for (final entry in entries) {
         if (_excluded(entry.path)) continue;

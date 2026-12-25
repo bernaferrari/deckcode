@@ -43,6 +43,7 @@ void main() {
         },
         favorites: {'Review'},
         sound: true,
+        showRewards: false,
         projectDecks: {'/private': 'bug'},
         forged: {fox.id: fox},
       );
@@ -50,6 +51,8 @@ void main() {
       expect(copy.forged.values.single.emoji, '🦊');
       expect(copy.favorites, {'Review'});
       expect(copy.sound, isTrue);
+      expect(copy.showRewards, isFalse);
+      expect(TableProgress.fromJson({}).showRewards, isTrue);
       final text = utf8.decode(DeckFile.encode(original.savedHands));
       expect(text, isNot(contains('/private')));
       final added = DeckFile.merge(original, DeckFile.read(text));
@@ -205,8 +208,15 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.ensureVisible(find.text('Show rewards'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show rewards'));
+      await tester.pumpAndSettle();
+      expect(container.read(cardTableProvider).progress.showRewards, isFalse);
       table.saveHand('First hand', [fullDeck.first]);
       await tester.pump();
+      await tester.ensureVisible(find.byTooltip('Favorite'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Favorite'));
       await tester.pump();
       expect(container.read(tableProgressProvider).favorites, {'First hand'});

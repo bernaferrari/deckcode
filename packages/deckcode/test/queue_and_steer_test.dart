@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:deckcode/card_mode/card_mode_screen.dart';
+import 'package:deckcode/card_mode/table_progress.dart';
+import 'package:deckcode/card_mode/score_panel.dart';
 import 'package:deckcode/card_mode/repo_radar.dart';
 import 'package:deckcode/card_mode/hand_suggestion.dart';
 import 'dart:async';
@@ -74,7 +76,7 @@ class _FakeTerminal extends Terminal {
     );
   }
 
-  void addSampleCheck({bool failed = false}) {
+  void addSampleCheck({bool failed = false, String command = 'flutter test'}) {
     state = state.copyWith(
       sessions: [
         activeSession.copyWith(
@@ -83,7 +85,7 @@ class _FakeTerminal extends Terminal {
             ToolCallMessage(
               id: 'sample',
               timestamp: DateTime.now(),
-              toolName: 'flutter test',
+              toolName: command,
               callId: 'pass',
               status: failed ? ToolCallStatus.failed : ToolCallStatus.completed,
             ),
@@ -221,6 +223,12 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     table.dismissPractice();
+    expect(find.byType(ScoreButton), findsOneWidget);
+    container
+        .read(tableProgressProvider.notifier)
+        .replace(state().progress.copyWith(showRewards: false));
+    await tester.pump();
+    expect(find.byType(ScoreButton), findsNothing);
     table.debugSetRepo(
       const RepoSnapshot(
         isGitRepo: true,
@@ -404,7 +412,11 @@ void main() {
       final hand = table.playSelectedHand(note: 'keep my note');
       await settle();
       await table.playCustomPrompt('commit later');
-      terminal.addSampleCheck(failed: true);
+      terminal.addSampleCheck(
+        failed: true,
+        command: 'cd packages/deckcode && flutter test',
+      );
+      terminal.addSampleCheck(command: 'dart analyze');
       terminal.finishTurn(answer: 'Tests failed.');
       await settle();
       expect(terminal.prompts, hasLength(1));

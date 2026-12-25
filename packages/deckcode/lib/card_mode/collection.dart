@@ -344,6 +344,15 @@ class _CollectionBookState extends ConsumerState<CollectionBook> {
             const Divider(),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              title: const Text('Show rewards'),
+              subtitle: const Text(
+                'Show scores, chip animations and new card offers',
+              ),
+              value: progress.showRewards,
+              onChanged: (v) => save(progress.copyWith(showRewards: v)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: const Text('Table sounds'),
               subtitle: const Text('Paper, felt and chips'),
               value: progress.sound,

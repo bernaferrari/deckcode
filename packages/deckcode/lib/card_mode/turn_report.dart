@@ -46,14 +46,24 @@ final _verifyCommand = RegExp(
   r'(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|check|typecheck|build)|'
   r'(?:make|gradle|\./gradlew)\s+(?:test|lint|check|build)|(?:swift|xcodebuild)\s+test)(?:\s|$)',
 );
+// Only && propagates failure from every step. Keep the original command
+// as the retry key, including the directory where the check ran.
+final _changeDirectory = RegExp(
+  r"""^cd[ \t]+(?:--[ \t]+)?(?:[^\s'";&|]+|'[^']+'|"[^"]+")$""",
+);
+final _notACheck = RegExp(
+  r'[;|\r\n]|\s(?:--help|-h|--version|--listTests|--collect-only|--dry-run)(?:\s|$)',
+);
 bool looksLikeVerification(String title) {
   final command = toolCommand(title);
-  if (RegExp(
-    r'[;&|\n]|\s(?:--help|-h|--version|--listTests|--collect-only|--dry-run)(?:\s|$)',
-  ).hasMatch(command)) {
-    return false;
+  if (_notACheck.hasMatch(command)) return false;
+  final steps = command.split('&&').map((step) => step.trim()).toList();
+  for (final (i, step) in steps.indexed) {
+    if (step.contains('&')) return false;
+    if (i < steps.length - 1 && _changeDirectory.hasMatch(step)) continue;
+    if (!_verifyCommand.hasMatch(step)) return false;
   }
-  return _verifyCommand.hasMatch(command);
+  return true;
 }
 
 ToolKind activityOf(ToolCallMessage call) => switch (call.kind) {

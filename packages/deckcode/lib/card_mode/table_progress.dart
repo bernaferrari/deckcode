@@ -24,6 +24,7 @@ class TableProgress {
   final Map<String, PromptCard> forged;
   final Set<String> favorites;
   final bool sound;
+  final bool showRewards;
   final bool practiced;
   final int verifiedHands;
   final Map<String, List<PromptCard>> savedHands;
@@ -41,6 +42,7 @@ class TableProgress {
     this.forged = const {},
     this.favorites = const {},
     this.sound = false,
+    this.showRewards = true,
     this.practiced = false,
     this.verifiedHands = 0,
     this.savedHands = const {},
@@ -59,6 +61,7 @@ class TableProgress {
     Map<String, PromptCard>? forged,
     Set<String>? favorites,
     bool? sound,
+    bool? showRewards,
     bool? practiced,
     int? verifiedHands,
     Map<String, List<PromptCard>>? savedHands,
@@ -75,6 +78,7 @@ class TableProgress {
     forged: forged ?? this.forged,
     favorites: favorites ?? this.favorites,
     sound: sound ?? this.sound,
+    showRewards: showRewards ?? this.showRewards,
     practiced: practiced ?? this.practiced,
     verifiedHands: verifiedHands ?? this.verifiedHands,
     savedHands: savedHands ?? this.savedHands,
@@ -89,6 +93,7 @@ class TableProgress {
     'goalsCleared': goalsCleared,
     'pins': pins.toList(),
     'sound': sound,
+    'showRewards': showRewards,
     'practiced': practiced,
     'verifiedHands': verifiedHands,
     'favorites': favorites.toList(),
@@ -175,6 +180,7 @@ class TableProgress {
     }
     return TableProgress(
       sound: json['sound'] == true,
+      showRewards: json['showRewards'] != false,
       practiced: json['practiced'] == true,
       verifiedHands: json['verifiedHands'] as int? ?? 0,
       recentHands: {

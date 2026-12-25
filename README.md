@@ -62,7 +62,7 @@ The hand is dealt from your repo, too. Cards marked **YOUR REPO** come from what
 
 ![Previewing two simulated requests with Minimal Diff](docs/screenshots/preview.png)
 
-The send button shows the request count. Click **Preview** or press **⌘⇧P** to inspect the requests in order. You can read the prompts and see how many requests the hand will send. With a real agent you can also inspect attached files and Git context. File mentions stay inside the selected folder. Mentions in backticks and terminal output are treated as literal text. Each action gets a fresh copy of the shared context when it runs. A hand made up entirely of context cards sends one inspection request.
+The send button shows the request count. Click **Preview** or press **⌘⇧P** to inspect the requests in order. You can read the prompts and see how many requests the hand will send. With a real agent you can also inspect attached files and Git context. File mentions stay inside the selected folder. Git cards and `@git`, `@git:staged`, `@git:status` and `@git:log` also use that folder. To include the whole repository, type `@git:repo`, `@git:repo:staged`, `@git:repo:status` or `@git:repo:log`. Mentions in backticks and terminal output are treated as literal text. Each action gets a fresh copy of the shared context when it runs. A hand made up entirely of context cards sends one inspection request.
 
 - **Pin to hand** keeps up to two deck cards available across plays, redraws and deck changes. Unpin a card in Preview before discarding it.
 - **Save hand** remembers the order of deck and forged cards. Open the starter deck menu to load it again, then add a note or change the house rules. Loading a hand never sends it. Open Preview again to update or forget it.
@@ -70,7 +70,7 @@ The send button shows the request count. Click **Preview** or press **⌘⇧P** 
 
 ## My collection
 
-Click the cards icon beside House rules to see discovered combinations, verified hands and completed goals. Hover over a combination for its recipe. Switch on **Table sounds** here for quiet cues when picking, discarding and completing cards.
+Click the cards icon beside House rules to see discovered combinations, verified hands and completed goals. Hover over a combination for its recipe. Turn off **Show rewards** to hide scores, chip animations and card offers. Check results and goal completions stay visible, progress still counts, and new rules are available under House rules. Switch on **Table sounds** here for quiet cues when picking, discarding and completing cards.
 
 - Star saved hands to put them within reach above the table. Deckcode remembers the starter deck you select for each project folder.
 - Press **F** to forge a card with a suit, illustration and prompt. It stays in the deck across launches. Repeat a typed request in a session and the table offers to turn it into a card.
@@ -82,6 +82,8 @@ Click the cards icon beside House rules to see discovered combinations, verified
 A hand describes the plan. For example, *Find Bugs → Patch Bug* is **Hunt & Fix**. Add shared context and a check after the patch to make **Safe Ship**. A **Full House** also needs a craft step.
 
 A reported review earns 20 chips. Passing checks earn 20 more. Each can count once per turn. The final request in a combination can multiply those chips.
+
+Deckcode recognizes checks run from subfolders, such as `cd packages/deckcode && flutter test`. The directory is part of the command, so passing the same check in another folder won’t clear a failure.
 
 An edit invalidates earlier passes. A failed check stays open for the rest of the turn until that command passes, even if a different command succeeds. Interrupted turns, unanswered questions and turns with outstanding check failures earn zero.
 
@@ -205,4 +207,4 @@ packages/
   acp_client/        Agent Client Protocol client, agent registry, demo agent
 ```
 
-Agents are spoken to over the [Agent Client Protocol](https://agentclientprotocol.com). Deckcode starts the agent's command, and everything (prompts, plans, tool calls, permission requests) goes over that one connection. The hand compiler lives in `card_deck.dart`. The score, follow-up cards and goal engine share the activity recorded in `turn_report.dart`.
+Agents are spoken to over the [Agent Client Protocol](https://agentclientprotocol.com). Deckcode starts the agent's command, and everything (prompts, plans, tool calls, permission requests) goes over that one connection. The hand compiler lives in `card_deck.dart`. `play_queue.dart` handles turn execution, cancellation and retries. `table_goals.dart` schedules follow-ups and tracks goal runs. The score, follow-up cards and goal engine share the activity recorded in `turn_report.dart`.

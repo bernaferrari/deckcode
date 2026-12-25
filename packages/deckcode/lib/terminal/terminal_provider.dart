@@ -935,7 +935,8 @@ class Terminal extends _$Terminal {
         '  @git              Add git diff to context\n'
         '  @git:staged       Add staged changes\n'
         '  @git:status       Add git status\n'
-        '  @git:log          Add last 10 commits\n\n'
+        '  @git:log          Add last 10 commits in this folder\n'
+        '  @git:repo         Whole repo diff (also :staged, :status, :log)\n\n'
         'Shell Commands:\n'
         '  Open Terminal with ⌘` to run local commands.\n\n'
         'Attachments need a project folder and a real agent.';

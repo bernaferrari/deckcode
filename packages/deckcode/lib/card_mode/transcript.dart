@@ -370,6 +370,7 @@ class _TurnStatusLineState extends State<TurnStatusLine> {
 
 class WorkFoldView extends StatefulWidget {
   final WorkFold fold;
+  final bool showRewards;
   final bool open;
   final VoidCallback onToggle;
   final Widget Function(Object item) build;
@@ -377,6 +378,7 @@ class WorkFoldView extends StatefulWidget {
   const WorkFoldView({
     super.key,
     required this.fold,
+    this.showRewards = true,
     required this.open,
     required this.onToggle,
     required this.build,
@@ -392,6 +394,8 @@ class _WorkFoldViewState extends State<WorkFoldView> {
   @override
   Widget build(BuildContext context) {
     final fold = widget.fold;
+    final showScore =
+        widget.showRewards && fold.score.total > 0 && fold.score.mult == 1;
     final evidence = fold.evidence;
     final checks = evidence.checks;
     final secs = fold.took.inSeconds;
@@ -439,7 +443,7 @@ class _WorkFoldViewState extends State<WorkFoldView> {
                         '  ·  ${fold.tools == 1 ? '1 tool' : '${fold.tools} tools'}',
                         style: AppType.sans(size: 13, color: color),
                       ),
-                    if (fold.score.total > 0 && fold.score.mult == 1) ...[
+                    if (showScore) ...[
                       Text(
                         '  ·  ',
                         style: AppType.sans(
@@ -487,7 +491,7 @@ class _WorkFoldViewState extends State<WorkFoldView> {
                         for (final item in fold.items) widget.build(item),
                         // Opened, a small hand shows how its chips were
                         // won; a big one already shows that below.
-                        if (fold.score.total > 0 && fold.score.mult == 1)
+                        if (showScore)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Align(

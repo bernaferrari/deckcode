@@ -262,10 +262,50 @@ void main() {
       '$input @git @git:diff @git:status',
       dir.path,
     );
-    expect('<git command="git diff">'.allMatches(resolved), hasLength(1));
+    expect('<git command="git diff -- .">'.allMatches(resolved), hasLength(1));
     expect(
-      '<git command="git status --short">'.allMatches(resolved),
+      '<git command="git status --short -- .">'.allMatches(resolved),
       hasLength(1),
     );
+  });
+
+  test('directory-scoped failures block scoring and goals until retried', () {
+    const command = 'cd packages/deckcode && flutter test';
+    final events = [
+      tool('Bash: $command', failed: true),
+      tool('dart analyze'),
+      tool('cd other && flutter test'),
+    ];
+    final report = TurnReport.fromHistory(events);
+    expect(report.checkFailed, isTrue);
+    expect(report.verified, isFalse);
+    expect(HandScore.ofTurn(events).total, 0);
+    final goal = GoalEngine.checkTurn(land, report, ok: true);
+    expect(goal.failedChecks, {command});
+    expect(goal.needs(GoalCheckKind.verify), isTrue);
+    expect(
+      GoalEngine.checkShell(goal, command, 0).needs(GoalCheckKind.verify),
+      isFalse,
+    );
+    expect(TurnReport.fromHistory([...events, tool(command)]).verified, isTrue);
+  });
+
+  test('only chains that propagate check results count', () {
+    expect(
+      looksLikeVerification('cd "My App" && dart analyze && flutter test'),
+      isTrue,
+    );
+    for (final command in [
+      'cd app && flutter test || true',
+      'flutter test | cat',
+      'flutter test; true',
+      'cd app && flutter test --help',
+      'cd app && echo flutter test',
+      'flutter test && echo done',
+      'cd app &&',
+      'dart test &',
+    ]) {
+      expect(looksLikeVerification(command), isFalse, reason: command);
+    }
   });
 }

@@ -120,14 +120,32 @@ class RepoRadar {
       final branchResult = await git(['symbolic-ref', '--short', '-q', 'HEAD']);
       final branch = branchResult.stdout.toString().trim();
 
+      // Keep checkout identity at worktree scope, but only deal cards and
+      // collect change evidence for paths under the selected project.
+      Future<ProcessResult> diff(String base, {bool stats = false}) => git([
+        '-c',
+        'core.quotePath=false',
+        'diff',
+        base,
+        if (stats) '--shortstat' else ...['-U0', '--no-color'],
+        '--',
+        '.',
+      ]);
       final results = await Future.wait([
         git(['rev-parse', 'HEAD']),
-        git(['status', '--porcelain']),
-        git(['diff', 'HEAD', '--shortstat']),
+        git([
+          'status',
+          '--porcelain=v1',
+          '-z',
+          '--untracked-files=all',
+          '--',
+          '.',
+        ]),
+        diff('HEAD', stats: true),
         git(['rev-list', '--count', '@{u}..HEAD']),
-        git(['diff', 'HEAD', '-U0', '--no-color']),
+        diff('HEAD'),
         git(['rev-parse', '--show-toplevel']),
-        git(['diff', '--shortstat']),
+        git(['diff', '--shortstat', '--', '.']),
         git(['reflog', '-1', '--format=%gs', 'HEAD']),
       ]);
       if (results[5].exitCode != 0 || results[1].exitCode != 0) {
@@ -140,25 +158,25 @@ class RepoRadar {
 
       // Diff against the empty tree for a repo's first commit.
       if (head == null) {
-        results[2] = await git(['diff', '--cached', '--shortstat']);
-        results[4] = await git(['diff', '--cached', '-U0', '--no-color']);
+        results[2] = await diff('--cached', stats: true);
+        results[4] = await diff('--cached');
       }
-      final lines = results[1].stdout
-          .toString()
-          .split('\n')
-          .where((l) => l.trim().isNotEmpty)
-          .toList();
+      // Porcelain v1 -z uses raw paths. A rename or copy is followed by a
+      // second NUL-delimited field containing the original path.
+      final fields = results[1].stdout.toString().split('\x00');
       var staged = 0;
-      var untracked = 0;
+      final untracked = <String>[];
       final changed = <String>[];
       final conflicted = <String>[];
-      for (final line in lines) {
+      for (var i = 0; i < fields.length; i++) {
+        final line = fields[i];
         if (line.length < 4) continue;
         final code = line.substring(0, 2);
-        final path = _pathOf(line.substring(3));
+        final path = line.substring(3);
+        if (code.contains('R') || code.contains('C')) i++;
         changed.add(path);
         if (code == '??') {
-          untracked++;
+          untracked.add(path);
         } else if (_conflictCodes.contains(code)) {
           conflicted.add(path);
         } else if (code[0] != ' ') {
@@ -182,16 +200,15 @@ class RepoRadar {
         // for new files which git diff against HEAD cannot see yet.
         changeSignature: [
           results[4].stdout.toString(),
-          for (final line in lines.where((l) => l.startsWith('?? ')))
-            ..._fileStamp(root, _pathOf(line.substring(3))),
+          for (final path in untracked) ..._fileStamp(root, path),
         ].join('\x00').hashCode,
         headIsCommit: RegExp(
           r'^commit(?: \([^)]+\))?:',
         ).hasMatch(results[7].stdout.toString()),
         unstagedStat: results[6].stdout.toString().trim(),
-        changedFileCount: lines.length,
+        changedFileCount: changed.length,
         stagedFileCount: staged,
-        untrackedCount: untracked,
+        untrackedCount: untracked.length,
         insertions: insMatch != null ? int.parse(insMatch.group(1)!) : 0,
         deletions: delMatch != null ? int.parse(delMatch.group(1)!) : 0,
         ahead: ahead,
@@ -297,13 +314,6 @@ class RepoRadar {
     } catch (e) {
       return '$e';
     }
-  }
-
-  /// Porcelain renames read "old -> new".
-  static String _pathOf(String raw) {
-    final arrow = raw.indexOf(' -> ');
-    final path = arrow == -1 ? raw : raw.substring(arrow + 4);
-    return path.replaceAll('"', '').trim();
   }
 
   /// TODOs on added lines of a unified diff with `-U0`.
